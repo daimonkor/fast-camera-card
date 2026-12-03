@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.3.1';
+const FCC_VERSION = '1.3.2';
 /* fast-camera-card — snapshot → sub (MSE, direct Frigate go2rtc) → HD on fullscreen.
    config: camera: front | frigate: 192.168.1.7:5000 | entity: camera.front | title */
 const CODECS = () => ['avc1.640029','avc1.64002A','avc1.640033','hvc1.1.6.L153.B0','mp4a.40.2','mp4a.40.5','flac','opus']
@@ -127,7 +127,7 @@ class FastCameraCard extends HTMLElement {
       <div class="name"></div><div class="st"></div>
     </div></ha-card>`;
     const $ = s => r.querySelector(s);
-    this.box = $('.box'); this.backEl = $('.back'); this.backEl.addEventListener('click', () => this._setMode('tile')); this.stage = $('.stage'); this.img = $('img'); this.ui = $('.ui'); this.st = $('.st');
+    this.box = $('.box'); this.backEl = $('.back'); this.backEl.addEventListener('click', () => { if (Date.now() - (this._openedAt || 0) > 500) this._setMode('tile'); });   // Android досылает click после двойного тапа — не закрываем сразу this.stage = $('.stage'); this.img = $('img'); this.ui = $('.ui'); this.st = $('.st');
     $('.name').textContent = this.c.title || this.c.camera;
     this.sub = new MseStream($('video.sub'), this.c.frigate, () => setTimeout(() => this._startSub(), 500));
     this.hd = new MseStream($('video.hd'), this.c.frigate, () => this.isFull && setTimeout(() => this.hd.start(this.c.camera), 500));
@@ -170,7 +170,7 @@ class FastCameraCard extends HTMLElement {
   }
   get isFull() { return this.mode === 'full' || this.mode === 'exp'; }
   _setMode(m) {
-    const prev = this.mode || 'tile'; if (m === prev) return; this.mode = m;
+    const prev = this.mode || 'tile'; if (m === prev) return; this.mode = m; this._openedAt = Date.now();
     this.box.classList.toggle('full', m === 'full'); this.box.classList.toggle('exp', m === 'exp'); this.backEl.classList.toggle('on', m === 'exp');
     const r = this.shadowRoot;
     r.querySelector('[data-a=full] ha-icon').setAttribute('icon', m === 'full' ? 'mdi:fullscreen-exit' : 'mdi:fullscreen');
