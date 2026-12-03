@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.4.1';
+const FCC_VERSION = '1.4.2';
 /* fast-camera-card — instant snapshot → live sub-stream (MSE over go2rtc WebSocket) → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, camera: <name>, url: http://<nvr-host>:5000 }. See README. */
 const CODECS = () => ['avc1.640029','avc1.64002A','avc1.640033','hvc1.1.6.L153.B0','mp4a.40.2','mp4a.40.5','flac','opus']
@@ -12,6 +12,8 @@ const I18N = {
 };
 const T = k => (I18N[(document.documentElement.lang || navigator.language || 'en').slice(0, 2)] || I18N.en)[k] || I18N.en[k];
 // "host:5000" or "http(s)://host:5000/" → { http: 'http://host:5000', ws: 'ws://host:5000' }
+// transparent poster: Android WebView otherwise paints a grey ▶ placeholder on an empty <video>
+const NOPOSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 const baseUrl = u => { u = String(u).trim().replace(/\/+$/, ''); if (!/^https?:\/\//.test(u)) u = 'http://' + u; return { http: u, ws: u.replace(/^http/, 'ws') }; };
 
 class MseStream {
@@ -95,7 +97,7 @@ class FastCameraCard extends HTMLElement {
       .stage{position:absolute;inset:0;transform-origin:0 0;pointer-events:none}
       img,video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
       .full img,.full video{object-fit:contain}
-      video{opacity:0;transition:opacity .25s}video.live{opacity:1}video.hd{z-index:1}
+      video{opacity:0}video.live{opacity:1;transition:opacity .2s}video.hd{z-index:1}   /* fade in only — hide instantly */
       img{opacity:0;transition:opacity .25s}.hasimg img{opacity:1}
       .box:not(.hasimg) .stage{background:linear-gradient(100deg,#0b0b0b 30%,#1d1d1d 50%,#0b0b0b 70%);background-size:300% 100%;animation:fcc-sh 1.4s linear infinite}
       .ld{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0;transition:opacity .35s}
@@ -136,7 +138,7 @@ class FastCameraCard extends HTMLElement {
       .view video,.view img{position:relative;flex:1;width:100%;min-height:0;object-fit:contain;pointer-events:auto;background:#000;opacity:1}
     </style>
     <div class="back"></div><ha-card><div class="box">
-      <div class="stage"><img><video class="sub" muted playsinline></video><video class="hd" muted playsinline></video></div>
+      <div class="stage"><img><video class="sub" muted playsinline poster="${NOPOSTER}"></video><video class="hd" muted playsinline poster="${NOPOSTER}"></video></div>
       <div class="ld"><div class="sp"></div><div class="pg"></div></div>
       <div class="ui">
         <div class="bar">
@@ -158,7 +160,7 @@ class FastCameraCard extends HTMLElement {
         </div>
       </div>
       <div class="gal"><div class="ghead"><button data-g="close" title="${T('live')}"><ha-icon icon="mdi:cctv"></ha-icon></button><span class="t">${T('events')}</span><button data-g="reload" title="${T('reload')}"><ha-icon icon="mdi:refresh"></ha-icon></button></div><div class="grid"></div></div>
-      <div class="view"><div class="ghead"><button data-g="back" title="${T('toEvents')}"><ha-icon icon="mdi:arrow-left"></ha-icon></button><span class="t"></span><button data-g="close" title="Live"><ha-icon icon="mdi:cctv"></ha-icon></button></div><video controls playsinline></video><img></div>
+      <div class="view"><div class="ghead"><button data-g="back" title="${T('toEvents')}"><ha-icon icon="mdi:arrow-left"></ha-icon></button><span class="t"></span><button data-g="close" title="Live"><ha-icon icon="mdi:cctv"></ha-icon></button></div><video controls playsinline poster="${NOPOSTER}"></video><img></div>
       <div class="name"></div><div class="st"></div>
     </div></ha-card>`;
     const $ = s => r.querySelector(s);
