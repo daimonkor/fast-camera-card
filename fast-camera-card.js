@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.15.0';
+const FCC_VERSION = '1.15.1';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -17,6 +17,7 @@ const T = k => (I18N[(document.documentElement.lang || navigator.language || 'en
 // transparent poster: Android WebView otherwise paints a grey ▶ placeholder on an empty <video>
 const NOPOSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 // "host:5000" or "http(s)://host:5000/" → { http: 'http://host:5000', ws: 'ws://host:5000' }
+const fullDate = t => new Date(t * 1000).toLocaleDateString([], { day: '2-digit', month: '2-digit', year: 'numeric' });
 const baseUrl = u => { u = String(u).trim().replace(/\/+$/, ''); if (!/^https?:\/\//.test(u)) u = 'http://' + u; return { http: u, ws: u.replace(/^http/, 'ws') }; };
 
 // MSE over a go2rtc WebSocket. urlFor(src) → Promise<ws url> (direct host or a signed Home Assistant proxy path)
@@ -343,9 +344,10 @@ class FastCameraCard extends HTMLElement {
       .exp:not(.nofrigate) .tl,.full:not(.nofrigate) .tl,.zoom:not(.nofrigate) .tl{display:flex}
       .ui.on .tl{pointer-events:auto}
       .notl .tl{display:none!important}
-      .exp:not(.nofrigate) .pad,.full:not(.nofrigate) .pad,.zoom:not(.nofrigate) .pad,.exp:not(.nofrigate) .oz,.full:not(.nofrigate) .oz,.zoom:not(.nofrigate) .oz{bottom:86px}
+      .exp:not(.nofrigate) .pad,.full:not(.nofrigate) .pad,.zoom:not(.nofrigate) .pad,.exp:not(.nofrigate) .oz,.full:not(.nofrigate) .oz,.zoom:not(.nofrigate) .oz{bottom:calc(var(--tlh,72px) + 14px)}   /* above the timeline, whatever its height */
       .notl .pad,.notl .oz{bottom:8px!important}
-      .tlb{display:flex;gap:6px;align-items:center}.tlb .sp{flex:1}
+      .tlb{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.tlb .sp{flex:1}
+      .tlb [data-t=dprev]{margin-left:auto}   /* narrow screens: ‹ date › and the window size wrap to a second line on the right */
       .tlb button{height:32px;min-width:32px;padding:0 9px}
       .tlb .dn{min-width:26px;padding:0 2px}.tlb button:disabled{opacity:.35}
       input.dayp{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;bottom:0;right:60px}
@@ -354,7 +356,8 @@ class FastCameraCard extends HTMLElement {
       .pb .ui.on .cpp{display:flex;pointer-events:auto}.pb.wait .cpp{display:none}
       .tlb .lv{background:#000a;letter-spacing:.5px}.tlb .lv::before{content:'';width:7px;height:7px;border-radius:50%;background:#888;margin-right:6px}
       .box:not(.pb) .tlb .lv{background:#e53935d9}.box:not(.pb) .tlb .lv::before{background:#fff;animation:fcc-blink 1.6s infinite}
-      .tlt{color:#fff;font:600 13px Roboto,sans-serif;background:#000a;border-radius:16px;padding:7px 10px;font-variant-numeric:tabular-nums}
+      .tlt{color:#fff;font:600 13px Roboto,sans-serif;background:#000a;border-radius:16px;padding:7px 10px;font-variant-numeric:tabular-nums;white-space:nowrap}.tlt:empty{display:none}
+      .tlb button{white-space:nowrap}
       .tlt:empty{display:none}
       .trk{position:relative;height:34px;border-radius:8px;background:#000b;overflow:hidden;touch-action:none;cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff1a}
       .trk .rec>i{position:absolute;top:0;bottom:0;background:#03a9f43d}
@@ -433,6 +436,7 @@ class FastCameraCard extends HTMLElement {
     [this.gal, this.view].forEach(el => ['pointerdown','pointerup','pointermove','dblclick','wheel'].forEach(t => el.addEventListener(t, e => e.stopPropagation())));
     this._gestures();
     this.pbV = $('video.pbv'); this.trk = $('.trk');
+    if (window.ResizeObserver) new ResizeObserver(() => { const h = $('.tl').offsetHeight; if (h) this.box.style.setProperty('--tlh', h + 'px'); }).observe($('.tl'));
     { const d = $('input.dayp'); ['pointerdown', 'pointerup', 'click'].forEach(n => d.addEventListener(n, e => e.stopPropagation()));
       d.addEventListener('change', () => { if (!d.value) return; const [y, m, dd] = d.value.split('-').map(Number); this._pickDay(new Date(y, m - 1, dd, 12).getTime() / 1000); this._showUi(true); }); }
     r.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); this._tlAct(b.dataset.t); this._showUi(true); }));
@@ -581,13 +585,13 @@ class FastCameraCard extends HTMLElement {
     R.querySelector('.rec').innerHTML = tl.ranges.map(([a, b]) => `<i style="left:${pct(this._tlX(a))};width:${pct(this._tlX(b) - this._tlX(a))}"></i>`).join('');
     R.querySelector('.evs').innerHTML = tl.ev.map(e => `<i class="${e.label || ''}" style="left:${pct(this._tlX(e.start_time))}" title="${e.label || ''}"></i>`).join('');
     const span = tl.now - tl.from, step = [60, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400].find(x => span / x <= 6) || 86400;
-    const fmt = t => { const d = new Date(t * 1000); return step >= 43200 && d.getHours() === 0 ? d.toLocaleDateString([], { day: '2-digit', month: '2-digit' }) : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
+    const fmt = t => { const d = new Date(t * 1000); return step >= 43200 && d.getHours() === 0 ? d.toLocaleDateString([], { day: '2-digit', month: '2-digit', year: '2-digit' }) : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
     let tks = ''; const tz = new Date().getTimezoneOffset() * 60; for (let t = Math.ceil((tl.from - tz) / step) * step + tz; t < tl.now - step / 3; t += step) { const x = this._tlX(t); if (x > 4 && x < 96) tks += `<b style="left:${pct(x)}"></b><i style="left:${pct(x)}">${fmt(t)}</i>`; }
     R.querySelector('.tks').innerHTML = tks; this._tlHead();
   }
   _tlHead() { const ph = this.shadowRoot.querySelector('.ph'), t = this._pbNow(); ph.style.left = (t == null ? 100 : this._tlX(t)) + '%';
     this.shadowRoot.querySelector('.tlt').textContent = t == null ? '' : new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) +
-      (new Date(t * 1000).toDateString() !== new Date().toDateString() ? ' · ' + new Date(t * 1000).toLocaleDateString([], { day: '2-digit', month: '2-digit' }) : ''); }
+      (new Date(t * 1000).toDateString() !== new Date().toDateString() ? ' · ' + fullDate(t) : ''); }
   // wall-clock time of the frame on screen: VOD glues recorded segments together, so walk the segment map
   _pbNow() { const p = this._pb; if (!p) return null; const c = this.pbV.currentTime || 0;
     if (!p.map || !p.map.length) return p.t0 + c;
@@ -599,7 +603,7 @@ class FastCameraCard extends HTMLElement {
   _tlGestures() {
     const trk = this.trk, hv = this.shadowRoot.querySelector('.hv'), lab = hv.querySelector('span');
     const show = x => { const t = this._tlT(x), r = trk.getBoundingClientRect(); hv.style.left = (x - r.left) + 'px';
-      lab.textContent = Date.now() / 1000 - t < 5 ? T('live') : new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      lab.textContent = Date.now() / 1000 - t < 5 ? T('live') : new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + (new Date(t * 1000).toDateString() !== new Date().toDateString() ? ' · ' + fullDate(t) : '');
       this.shadowRoot.querySelector('.tlt').textContent = lab.textContent; return t; };
     let down = false; const pts = new Map(); let pz = null;
     const dist = () => { const [a, b] = [...pts.values()]; return Math.abs(a - b) || 1; };
@@ -624,7 +628,7 @@ class FastCameraCard extends HTMLElement {
     this.shadowRoot.querySelector('[data-t=win]').textContent = FastCameraCard.winLabel(this._tlWin); this._dayLabel(); this._tlLoad(); }
   _dayLabel() { const b = this.shadowRoot.querySelector('[data-t=day]'); if (!b) return; const [f, e] = this._tlSpan(), now = Date.now() / 1000;
     const a = this._dayStart(f + 1), same = this._dayStart(e - 1) === a;
-    b.textContent = same && a === this._dayStart(now) ? T('today') : new Date((same ? a : f) * 1000).toLocaleDateString([], { day: '2-digit', month: '2-digit' }) + (same ? '' : '…');
+    b.textContent = same && a === this._dayStart(now) ? T('today') : fullDate(same ? a : f) + (same ? '' : '…');
     this.shadowRoot.querySelector('[data-t=dnext]').disabled = !this._tlFix; }
   _ppIcon() { const p = this.pbV.paused; this.shadowRoot.querySelectorAll('[data-t=pp]').forEach(b => { b.querySelector('ha-icon').setAttribute('icon', p ? 'mdi:play' : 'mdi:pause'); b.title = T(p ? 'play' : 'pause'); }); }
   _tlAct(a) {
@@ -651,7 +655,7 @@ class FastCameraCard extends HTMLElement {
       if (this._pb && v.readyState >= 2 && v.videoWidth) { try { c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0); this.box.classList.add('pbfz'); } catch (_) {} } }
     if (!this._pb) { this._stopAll(); this.box.classList.add('pb'); this._setOff(false); }
     this._pb = { t0: Math.floor(t) }; this._tlHead(); this.box.classList.add('wait'); this._showUi(true);   // controls stay while watching a recording
-    const fmt = x => new Date(x * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const fmt = x => new Date(x * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + (new Date(x * 1000).toDateString() !== new Date().toDateString() ? ' · ' + fullDate(x) : '');
     const pbt = this.shadowRoot.querySelector('.pbt'); pbt.classList.remove('msg'); pbt.textContent = `${T('recLoad')} · ${fmt(t)}`;
     const end = Math.min(Math.floor(now), Math.floor(t) + 3600);
     // which segments exist from t on: jump over a gap to the next recording, and map media time → wall time
@@ -695,7 +699,7 @@ class FastCameraCard extends HTMLElement {
       g.innerHTML = '';
       for (const e of ev) {
         const d = new Date(e.start_time * 1000), today = new Date().toDateString() === d.toDateString();
-        const tm = (today ? '' : d.toLocaleDateString([], { day: '2-digit', month: '2-digit' }) + ' ') + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const tm = (today ? '' : fullDate(d.getTime() / 1000) + ' ') + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const lab = (e.sub_label ? (Array.isArray(e.sub_label) ? e.sub_label[0] : e.sub_label) : e.label) || '';
         const it = document.createElement('div'); it.className = 'it ' + (e.label || '');
         it.innerHTML = `<img loading="lazy" src="${this._evUrl(e.id, 'thumbnail')}"><div class="cap"><span>${lab.charAt(0).toUpperCase() + lab.slice(1)}</span><span>${tm}</span></div>`;
