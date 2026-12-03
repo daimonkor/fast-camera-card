@@ -28,3 +28,8 @@ entity: camera.front     # камера для frigate.ptz (по умолчан�
 - Frigate с go2rtc, потоки `<camera>` (основной) и `<camera>_sub` (sub)
 - Рекомендуется `go2rtc.preload` для `<camera>_sub` и I-frame интервал камеры 1×
 - Браузер должен иметь прямой доступ к Frigate (локальная сеть / Tailscale)
+
+## Разработка и релизы
+- `main` — разработка, тестирование на тестовом дашборде
+- `release` — после тестов: `main` → `release`, GitHub Action создаёт релиз `v<FCC_VERSION>` и HACS предлагает обновление
+- Версия — константа `FCC_VERSION` в начале `fast-camera-card.js`; без поднятия версии релиз не создаётся

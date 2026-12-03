@@ -1,0 +1,29 @@
+name: Release
+# Пуш в ветку release (после тестов) → релиз vX.Y.Z из FCC_VERSION → HACS видит обновление
+on:
+  push:
+    branches: [release]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        id: v
+        run: |
+          V=$(grep -oP "FCC_VERSION = '\K[^']+" fast-camera-card.js)
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          node --check fast-camera-card.js
+      - name: Skip if tag exists
+        id: t
+        run: |
+          if git ls-remote --tags origin "refs/tags/v${{ steps.v.outputs.version }}" | grep -q .; then echo "exists=1" >> "$GITHUB_OUTPUT"; fi
+      - name: Create release
+        if: steps.t.outputs.exists != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.v.outputs.version }}" fast-camera-card.js \
+            --target "${{ github.sha }}" --title "v${{ steps.v.outputs.version }}" --generate-notes

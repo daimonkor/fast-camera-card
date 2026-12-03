@@ -1,3 +1,4 @@
+const FCC_VERSION = '1.2.1';
 /* fast-camera-card — snapshot → sub (MSE, direct Frigate go2rtc) → HD on fullscreen.
    config: camera: front | frigate: 192.168.1.7:5000 | entity: camera.front | title */
 const CODECS = () => ['avc1.640029','avc1.64002A','avc1.640033','hvc1.1.6.L153.B0','mp4a.40.2','mp4a.40.5','flac','opus']
@@ -206,4 +207,4 @@ class FastCameraCard extends HTMLElement {
 customElements.define('fast-camera-card', FastCameraCard);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: 'fast-camera-card', name: 'Fast Camera Card', description: 'Snapshot → sub → HD, напрямую из Frigate go2rtc' });
-console.info('%c fast-camera-card 1.2.1 ', 'background:#03a9f4;color:#fff');
+console.info(`%c fast-camera-card ${FCC_VERSION} `, 'background:#03a9f4;color:#fff');
