@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.2.1';
+const FCC_VERSION = '1.3.0';
 /* fast-camera-card — snapshot → sub (MSE, direct Frigate go2rtc) → HD on fullscreen.
    config: camera: front | frigate: 192.168.1.7:5000 | entity: camera.front | title */
 const CODECS = () => ['avc1.640029','avc1.64002A','avc1.640033','hvc1.1.6.L153.B0','mp4a.40.2','mp4a.40.5','flac','opus']
@@ -89,12 +89,24 @@ class FastCameraCard extends HTMLElement {
       .ui.on ~ .name{display:none}
       .st{position:absolute;right:8px;top:8px;z-index:2;color:#fff;font:11px Roboto,sans-serif;background:#0008;padding:1px 6px;border-radius:8px;opacity:.8}
       .hdtag{display:none}.full .hdtag{display:block}
+      .gal,.view{position:absolute;inset:0;z-index:5;background:#000;display:none;flex-direction:column}
+      .gal.on,.view.on{display:flex}
+      .ghead{display:flex;align-items:center;gap:6px;padding:6px;background:#111}
+      .ghead .t{flex:1;color:#fff;font:500 13px Roboto,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:3px;padding:3px;align-content:start;grid-auto-rows:max-content;min-height:0;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+      .it{position:relative;height:0;padding-bottom:75%;background:#222;border-radius:4px;overflow:hidden;cursor:pointer;border:2px solid transparent}
+      .it img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+      .it .cap{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;padding:1px 4px;background:#000a;color:#fff;font:500 11px Roboto,sans-serif}
+      .it.person{border-color:#e53935}.it.car{border-color:#fb8c00}
+      .msg{color:#aaa;font:13px Roboto,sans-serif;padding:16px;text-align:center}
+      .view video,.view img{position:relative;flex:1;width:100%;min-height:0;object-fit:contain;pointer-events:auto;background:#000;opacity:1}
     </style>
     <div class="back"></div><ha-card><div class="box">
       <div class="stage"><img><video class="sub" muted playsinline></video><video class="hd" muted playsinline></video></div>
       <div class="ui">
         <div class="bar">
           <button data-a="mute" title="Звук"><ha-icon icon="mdi:volume-off"></ha-icon></button>
+          <button data-a="media" title="События (медиа)"><ha-icon icon="mdi:filmstrip-box-multiple"></ha-icon></button>
           <button data-a="z1">1×</button><button data-a="z2">2×</button><button data-a="z4">4×</button>
           <span class="sp"></span>
           <button data-a="exp" title="Развернуть (HD)"><ha-icon icon="mdi:arrow-expand"></ha-icon></button>
@@ -110,6 +122,8 @@ class FastCameraCard extends HTMLElement {
           <button data-ptz="zoom:in"><ha-icon icon="mdi:magnify-plus"></ha-icon></button>
         </div>
       </div>
+      <div class="gal"><div class="ghead"><button data-g="close" title="Назад к live"><ha-icon icon="mdi:cctv"></ha-icon></button><span class="t">События</span><button data-g="reload" title="Обновить"><ha-icon icon="mdi:refresh"></ha-icon></button></div><div class="grid"></div></div>
+      <div class="view"><div class="ghead"><button data-g="back" title="К событиям"><ha-icon icon="mdi:arrow-left"></ha-icon></button><span class="t"></span><button data-g="close" title="Live"><ha-icon icon="mdi:cctv"></ha-icon></button></div><video controls playsinline></video><img></div>
       <div class="name"></div><div class="st"></div>
     </div></ha-card>`;
     const $ = s => r.querySelector(s);
@@ -125,6 +139,10 @@ class FastCameraCard extends HTMLElement {
       const stop = e => { e.stopPropagation(); this._ptz('stop'); };
       b.addEventListener('pointerdown', go); b.addEventListener('pointerup', stop); b.addEventListener('pointerleave', stop); b.addEventListener('pointercancel', stop);
     });
+    this.gal = $('.gal'); this.grid = $('.grid'); this.view = $('.view'); this.vv = $('.view video'); this.vi = $('.view img');
+    r.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const g = b.dataset.g;
+      if (g === 'close') this._closeMedia(); else if (g === 'back') this._closeView(); else if (g === 'reload') this._loadEvents(); }));
+    [this.gal, this.view].forEach(el => ['pointerdown','pointerup','pointermove','dblclick','wheel'].forEach(t => el.addEventListener(t, e => e.stopPropagation())));
     this._gestures();
     this._vis = () => document.visibilityState === 'visible' ? this._start() : this._stopAll();
   }
@@ -147,6 +165,7 @@ class FastCameraCard extends HTMLElement {
       b.querySelector('ha-icon').setAttribute('icon', this.muted ? 'mdi:volume-off' : 'mdi:volume-high'); }
     else if (a === 'full') this._setMode(this.mode === 'full' ? 'tile' : 'full');
     else if (a === 'exp') this._setMode(this.mode === 'exp' ? 'tile' : 'exp');
+    else if (a === 'media') this._openMedia();
     else if (a[0] === 'z') this._zoomTo(+a.slice(1));
   }
   get isFull() { return this.mode === 'full' || this.mode === 'exp'; }
@@ -163,9 +182,40 @@ class FastCameraCard extends HTMLElement {
     else if (this._fsx) document.removeEventListener('fullscreenchange', this._fsx);
     this._zoomTo(1);
     if (m === 'tile') { this.hd.stop(); this._st(''); document.removeEventListener('keydown', this._esc || (() => {})); return; }
-    this._esc = this._esc || (e => { if (e.key === 'Escape') this._setMode('tile'); }); document.addEventListener('keydown', this._esc);
+    this._esc = this._esc || (e => { if (e.key !== 'Escape') return; if (this.view.classList.contains('on')) this._closeView(); else if (this.gal.classList.contains('on')) this._closeMedia(); else this._setMode('tile'); }); document.addEventListener('keydown', this._esc);
     if (prev === 'tile') { this._snapshot(true); this._st('HD…'); this.hd.v.muted = this.muted;
       this.hd.start(this.c.camera, () => this._st('HD')); }               // sub играет, пока HD не дал кадр
+  }
+  async _openMedia() { this.gal.classList.add('on'); this.ui.classList.remove('on'); await this._loadEvents(); }
+  _closeMedia() { this._closeView(); this.gal.classList.remove('on'); }
+  _closeView() { this.vv.pause(); this.vv.removeAttribute('src'); this.vv.load(); this.vi.removeAttribute('src'); this.view.classList.remove('on');
+    if (this._pausedLive) { this._pausedLive = false; this._start(); } }
+  async _loadEvents() {
+    const g = this.grid; g.innerHTML = '<div class="msg">Загрузка…</div>';
+    if (!this._hass) { g.innerHTML = '<div class="msg">Нет связи с HA</div>'; return; }
+    try {
+      let ev = await this._hass.callWS({ type: 'frigate/events/get', instance_id: this.c.instance || 'frigate', cameras: [this.c.camera], limit: this.c.media_limit || 60 });
+      if (typeof ev === 'string') ev = JSON.parse(ev);
+      if (!ev.length) { g.innerHTML = '<div class="msg">Событий нет</div>'; return; }
+      g.innerHTML = '';
+      const f = `http://${this.c.frigate}/api/events`;
+      for (const e of ev) {
+        const d = new Date(e.start_time * 1000), today = new Date().toDateString() === d.toDateString();
+        const tm = (today ? '' : d.toLocaleDateString([], { day: '2-digit', month: '2-digit' }) + ' ') + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const lab = (e.sub_label ? (Array.isArray(e.sub_label) ? e.sub_label[0] : e.sub_label) : e.label) || '';
+        const it = document.createElement('div'); it.className = 'it ' + (e.label || '');
+        it.innerHTML = `<img loading="lazy" src="${f}/${e.id}/thumbnail.webp"><div class="cap"><span>${lab.charAt(0).toUpperCase() + lab.slice(1)}</span><span>${tm}</span></div>`;
+        it.addEventListener('click', ev2 => { ev2.stopPropagation(); this._play(e, `${lab} · ${tm}`); });
+        g.appendChild(it);
+      }
+    } catch (err) { g.innerHTML = `<div class="msg">Ошибка: ${err.message || err.code || err}</div>`; }
+  }
+  _play(e, title) {
+    const f = `http://${this.c.frigate}/api/events/${e.id}`;
+    this.view.querySelector('.t').textContent = title; this.view.classList.add('on');
+    this.sub.stop(); this.hd.stop(); this._pausedLive = true;           // не тратим канал на live, пока смотрим клип
+    if (e.has_clip) { this.vi.style.display = 'none'; this.vv.style.display = ''; this.vv.muted = this.muted; this.vv.src = `${f}/clip.mp4`; this.vv.play().catch(() => {}); }
+    else { this.vv.style.display = 'none'; this.vi.style.display = ''; this.vi.src = `${f}/snapshot.jpg`; }
   }
   _ptz(action, argument) {
     if (!this._hass) return;
