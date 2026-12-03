@@ -66,5 +66,6 @@ More: [docs/configuration.md](docs/configuration.md) · [docs/setup.md](docs/set
 ## Development and releases
 
 - `main` — development; changes are tested on a separate test dashboard first.
+- Tests: `tests/smoke.js` — a browser smoke test (35 checks: load timing, overlay, double-tap, HD stability, gallery, visibility, config). Load it on a dashboard with the card and run `await fccSmoke({ tag: 'fast-camera-card', longRun: 60 })` in the console.
 - `release` — only tested code. Pushing `main` → `release` makes a GitHub Action create release `v<FCC_VERSION>`; HACS then offers the update.
 - The version is the `FCC_VERSION` constant at the top of `fast-camera-card.js`; without bumping it no release is created.
