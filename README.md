@@ -65,7 +65,7 @@ entity: camera.driveway
 | `url` | — | Optional direct Frigate host, e.g. `http://192.168.1.10:5000` (LAN only, no HTTPS) |
 | `instance` | from the entity | Frigate integration `instance_id` |
 | `media_limit` | `60` | Number of events in the gallery |
-| `ui_timeout` | `3` | Seconds before the controls hide (`0` = never) |
+| `ui_timeout` | `6` | Seconds before the controls hide (`0` = never) |
 
 More: [docs/configuration.md](docs/configuration.md) · [docs/setup.md](docs/setup.md) · [docs/troubleshooting.md](docs/troubleshooting.md)
 

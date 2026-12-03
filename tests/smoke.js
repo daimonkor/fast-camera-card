@@ -35,7 +35,7 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
   // 2. overlay: tap toggles, auto-hides with countdown
   tap(1); await sleep(50); ok('tap shows controls', c.ui.classList.contains('on'));
   await sleep(450); tap(2); await sleep(50); ok('2nd tap hides controls', !c.ui.classList.contains('on'));
-  await sleep(450); c._showUi(); const tout = (c.c.ui_timeout ?? 3) * 1000;
+  await sleep(450); c._showUi(); const tout = (c.c.ui_timeout ?? 6) * 1000;
   await sleep(tout / 2); ok('countdown running', parseFloat(getComputedStyle(R.querySelector('.tmr')).width) > 0);
   await sleep(tout / 2 + 300); ok(`controls auto-hide after ${tout / 1000} s`, !c.ui.classList.contains('on'));
   if (frigate) {
@@ -65,6 +65,11 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
   ok(`${longRun} s HD: max lag < 2 s`, maxLag < 2, maxLag.toFixed(2) + ' s');
   ok('HD still live (no watchdog restart)', c.hd.live);
 
+  // 4b. slow link → falls back to the sub-stream instead of slow-motion HD (Frigate/MSE only)
+  if (c.hd.rate) { const real = c.hd.rate; c.hd.rate = () => 0.3; await sleep(3600);
+    ok('slow link → HD stopped, SD shown', !c.hd.live && c.st.textContent === 'SD' && c.sub.live, c.st.textContent);
+    ok('no HD loader in SD fallback', !box.classList.contains('hdwait'));
+    c.hd.rate = real; c._hdSlowUntil = 0; }
   // 5. close → instant hide, no placeholder
   c.backEl.click(); await sleep(30);
   ok('backdrop click closes', c.mode === 'tile', c.mode);

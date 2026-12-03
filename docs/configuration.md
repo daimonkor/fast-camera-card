@@ -37,7 +37,7 @@ media_limit: 60               # events in the gallery
 # optional direct mode (LAN, http only)
 url: http://192.168.1.10:5000
 
-ui_timeout: 3                 # seconds before controls hide (0 = never)
+ui_timeout: 6                 # seconds before controls hide (0 = never)
 ```
 
 `camera: driveway` (old style) is still accepted and means `entity: camera.driveway`.

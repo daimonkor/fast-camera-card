@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.5.0';
+const FCC_VERSION = '1.5.1';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -23,7 +23,7 @@ const baseUrl = u => { u = String(u).trim().replace(/\/+$/, ''); if (!/^https?:\
 class MseStream {
   constructor(video, urlFor, onStall) { this.v = video; this.urlFor = urlFor; this.onStall = onStall; }
   start(src, onFirst) {
-    this.stop(); const v = this.v; this.src = src; this.live = false; const tok = this.tok = {};
+    this.stop(); const v = this.v; this.src = src; this.live = false; const tok = this.tok = {}; this.arr = [];
     const ms = new MediaSource(); v.src = URL.createObjectURL(ms);
     ms.addEventListener('sourceopen', async () => {
       let url; try { url = await this.urlFor(src); } catch (e) { console.warn('fast-camera-card: stream url', e); }
@@ -41,6 +41,7 @@ class MseStream {
               if (q.length && !sb.updating) sb.appendBuffer(q.shift());
               if (v.buffered.length) {
                 const end = v.buffered.end(v.buffered.length - 1);
+                const now = performance.now(); this.arr.push([now, end]); while (this.arr.length > 2 && now - this.arr[0][0] > 8000) this.arr.shift();
                 // stay near the live edge: ~0.7 s lag is normal for MSE segments. Catch up smoothly with playbackRate;
                 // seek only on a big lag — every seek waits for a key-frame decode and freezes the picture.
                 const lag = end - v.currentTime;
@@ -75,6 +76,9 @@ class MseStream {
     }, 1000);
   }
   _stalled() { const s = this.src; this.stop(); this.onStall && this.onStall(s); }
+  // how fast media arrives vs real time over the last ≥4 s (1.0 = network keeps up); null = not enough data yet
+  rate() { const a = this.arr || []; if (a.length < 2) return null; const [t0, e0] = a[0], [t1, e1] = a[a.length - 1];
+    return t1 - t0 < 4000 ? null : (e1 - e0) / ((t1 - t0) / 1000); }
   stop() {
     clearInterval(this.wd); this.tok = null; const was = this.live; this.live = false; if (was && this.onChange) this.onChange();
     if (this.ws) { const w = this.ws; this.ws = null; w.onclose = null; try { w.close(); } catch (_) {} }
@@ -155,7 +159,7 @@ class FastCameraCard extends HTMLElement {
     const mk = (video, onStall) => frigate ? new MseStream(video, src => this._wsUrl(src), onStall) : new WebRtcStream(video, () => this._hass, onStall);
     [this.sub, this.hd].forEach(x => x && x.stop());
     this.sub = mk(this.subV, () => setTimeout(() => this._startSub(), 500)); this.sub.onChange = () => this._ld();
-    this.hd = mk(this.hdV, () => this.isFull && setTimeout(() => this.hd.start(this.hdSrc), 500)); this.hd.onChange = () => this._ld();
+    this.hd = mk(this.hdV, () => this.isFull && setTimeout(() => this._startHd(), 500)); this.hd.onChange = () => this._ld();
   }
   async _wsUrl(src) {
     if (this.base) return `${this.base.ws}/live/mse/api/ws?src=${encodeURIComponent(src)}`;
@@ -274,12 +278,29 @@ class FastCameraCard extends HTMLElement {
   disconnectedCallback() { document.removeEventListener('visibilitychange', this._vis); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._stopAll(); }
 
   _start() { if (!this.c || !this._hass || document.visibilityState !== 'visible') return; if (!this._kind) this._resolve();
-    this._snapshot(false); this._startSub(); if (this.isFull) this.hd.start(this.hdSrc, () => this._st('HD')); }
+    this._snapshot(false); this._startSub(); if (this.isFull) this._startHd(); }
+  // HD only when the link can carry it: if media arrives slower than real time, stay on the sub-stream
+  // (otherwise HD plays in slow motion, stalls and restarts). Retried after 2 minutes.
+  _startHd() {
+    if (!this.hd) return;
+    if (this._hdSlowUntil > Date.now()) { this._st('SD'); this._ld(); return; }
+    if (!this.sub?.live) this._snapshot(true);
+    this._st('HD…'); this.hdV.muted = this.muted; this.hd.start(this.hdSrc, () => this._st('HD')); this._ld();
+    clearInterval(this._hdChk); let bad = 0;
+    this._hdChk = setInterval(() => {
+      if (!this.isFull || !this.hd) return clearInterval(this._hdChk);
+      const r = this.hd.rate?.(); if (r == null) return;
+      bad = r < 0.85 ? bad + 1 : 0;
+      if (bad >= 3) { clearInterval(this._hdChk); this._hdSlowUntil = Date.now() + 120000;
+        console.info(`fast-camera-card: HD too slow for this link (${r.toFixed(2)}× real time) — staying on sub-stream`);
+        this.hd.stop(); this._st('SD'); this._ld(); }
+    }, 1000);
+  }
   _startSub() { this._st(''); this.box.classList.add('wait'); this.sub.start(this.subSrc, () => this._st('')); }
   _stopAll() { this.sub && this.sub.stop(); this.hd && this.hd.stop(); }
   // loading state: .wait = no live video yet (spinner + progress bar over the snapshot / skeleton), .hdwait = live sub, HD still loading
   _ld() { if (!this.box) return; const live = this.sub?.live || this.hd?.live;
-    this.box.classList.toggle('wait', !live); this.box.classList.toggle('hdwait', !!live && this.isFull && !this.hd?.live); }
+    this.box.classList.toggle('wait', !live); this.box.classList.toggle('hdwait', !!live && this.isFull && !this.hd?.live && !(this._hdSlowUntil > Date.now())); }
   _st(t) { this.st.textContent = t; this.st.style.display = t ? '' : 'none'; }
   _snapshot(full) {
     const i = new Image(); i.onload = () => { this.img.src = i.src; this.box.classList.add('hasimg'); };
@@ -310,10 +331,9 @@ class FastCameraCard extends HTMLElement {
       document.addEventListener('fullscreenchange', this._fsx); }
     else if (this._fsx) document.removeEventListener('fullscreenchange', this._fsx);
     this._zoomTo(1);
-    if (m === 'tile') { this.hd?.stop(); this._st(''); this._ld(); document.removeEventListener('keydown', this._esc || (() => {})); return; }
+    if (m === 'tile') { clearInterval(this._hdChk); this.hd?.stop(); this._st(''); this._ld(); document.removeEventListener('keydown', this._esc || (() => {})); return; }
     this._esc = this._esc || (e => { if (e.key !== 'Escape') return; if (this.view.classList.contains('on')) this._closeView(); else if (this.gal.classList.contains('on')) this._closeMedia(); else this._setMode('tile'); }); document.addEventListener('keydown', this._esc);
-    if (prev === 'tile') { this._snapshot(true); this._st('HD…'); this.hdV.muted = this.muted;
-      this.hd?.start(this.hdSrc, () => this._st('HD')); this._ld(); }   // sub keeps playing until HD has a frame
+    if (prev === 'tile') this._startHd();   // sub keeps playing until HD has a frame
   }
   async _openMedia() { this.gal.classList.add('on'); this.ui.classList.remove('on'); await this._loadEvents(); }
   _closeMedia() { this._closeView(); this.gal.classList.remove('on'); }
@@ -356,9 +376,9 @@ class FastCameraCard extends HTMLElement {
   _zoomTo(s, cx, cy) { const w = this.box.clientWidth, h = this.box.clientHeight, z = this.z;
     cx ??= w / 2; cy ??= h / 2; const k = s / z.s; z.x = cx - (cx - z.x) * k; z.y = cy - (cy - z.y) * k; z.s = s; this._clamp(); this._apply(); }
   _toggleUi() { if (this.ui.classList.contains('on')) { clearTimeout(this._uit); this.ui.classList.remove('on'); } else this._showUi(); }
-  // controls auto-hide after ui_timeout seconds (default 3, 0 = never); a thin line on top shows the countdown
+  // controls auto-hide after ui_timeout seconds (default 6, 0 = never); a thin line on top shows the countdown
   _showUi(hold) { this.ui.classList.add('on'); clearTimeout(this._uit);
-    const ms = (this.c.ui_timeout ?? 3) * 1000, t = this.shadowRoot.querySelector('.tmr');
+    const ms = (this.c.ui_timeout ?? 6) * 1000, t = this.shadowRoot.querySelector('.tmr');
     t.style.animation = 'none'; void t.offsetWidth;
     if (hold || !ms) { t.style.width = '0'; return; }
     t.style.animation = `fcc-tmr ${ms}ms linear forwards`;
