@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.15.2';
+const FCC_VERSION = '1.16.0';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -9,9 +9,9 @@ const CODECS = () => ['avc1.640029','avc1.64002A','avc1.640033','hvc1.1.6.L153.B
 
 const I18N = {
   en: { close: 'Close', mute: 'Sound', media: 'Events', exp: 'Expand (HD)', full: 'Fullscreen (HD)', live: 'Back to live', reload: 'Refresh', toEvents: 'Back to events',
-        events: 'Events', pause: 'Pause', play: 'Play', recLoad: 'Loading recording', noRec: 'No recording here', jump: 'no recording until', live: 'LIVE', now: 'now', back10: 'Back 10 s', fwd10: 'Forward 10 s', win: { 3600: '1 h', 21600: '6 h', 86400: '24 h' }, um: 'min', uh: 'h', ud: 'd', today: 'Today', day: 'Day', noSignal: 'No signal', retry: 'Retry', reconn: 'Reconnecting in {n} s…', conn: 'Connecting…', zin: 'Optical zoom in', zout: 'Optical zoom out', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) in the card config' },
+        events: 'Events', pause: 'Pause', play: 'Play', recLoad: 'Loading recording', noRec: 'No recording here', jump: 'no recording until', live: 'LIVE', now: 'now', back10: 'Back 10 s', fwd10: 'Forward 10 s', win: { 3600: '1 h', 21600: '6 h', 86400: '24 h' }, um: 'min', uh: 'h', ud: 'd', today: 'Today', day: 'Day', noSignal: 'No signal', retry: 'Retry', reconn: 'Reconnecting in {n} s…', conn: 'Connecting…', snap: 'Save photo', pip: 'Picture in picture', more: 'More', saved: 'Photo saved', snapErr: 'Could not take the photo', dzoom: 'Zoom', collapse: 'Collapse', zin: 'Optical zoom in', zout: 'Optical zoom out', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) in the card config' },
   ru: { close: 'Закрыть', mute: 'Звук', media: 'События', exp: 'Развернуть (HD)', full: 'На весь экран (HD)', live: 'Назад к live', reload: 'Обновить', toEvents: 'К событиям',
-        events: 'События', pause: 'Пауза', play: 'Воспроизвести', recLoad: 'Загрузка записи', noRec: 'Здесь нет записи', jump: 'нет записи до', live: 'LIVE', now: 'сейчас', back10: 'Назад 10 с', fwd10: 'Вперёд 10 с', win: { 3600: '1 ч', 21600: '6 ч', 86400: '24 ч' }, um: 'мин', uh: 'ч', ud: 'д', today: 'Сегодня', day: 'День', noSignal: 'Нет сигнала', retry: 'Повторить', reconn: 'Переподключение через {n} с…', conn: 'Подключение…', zin: 'Приблизить (объектив)', zout: 'Отдалить (объектив)', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) в настройках карточки' },
+        events: 'События', pause: 'Пауза', play: 'Воспроизвести', recLoad: 'Загрузка записи', noRec: 'Здесь нет записи', jump: 'нет записи до', live: 'LIVE', now: 'сейчас', back10: 'Назад 10 с', fwd10: 'Вперёд 10 с', win: { 3600: '1 ч', 21600: '6 ч', 86400: '24 ч' }, um: 'мин', uh: 'ч', ud: 'д', today: 'Сегодня', day: 'День', noSignal: 'Нет сигнала', retry: 'Повторить', reconn: 'Переподключение через {n} с…', conn: 'Подключение…', snap: 'Сохранить фото', pip: 'Картинка в картинке', more: 'Ещё', saved: 'Фото сохранено', snapErr: 'Не удалось сделать фото', dzoom: 'Зум', collapse: 'Свернуть', zin: 'Приблизить (объектив)', zout: 'Отдалить (объектив)', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) в настройках карточки' },
 };
 const T = k => (I18N[(document.documentElement.lang || navigator.language || 'en').slice(0, 2)] || I18N.en)[k] || I18N.en[k];
 // transparent poster: Android WebView otherwise paints a grey ▶ placeholder on an empty <video>
@@ -316,7 +316,25 @@ class FastCameraCard extends HTMLElement {
       @keyframes fcc-sh{from{background-position:100% 0}to{background-position:0 0}}
       .ui{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .2s}
       .ui.on{opacity:1}.ui.on .bar,.ui.on .pad,.ui.on .oz{pointer-events:auto}
-      .bar{position:absolute;left:6px;right:6px;top:6px;display:flex;gap:6px;flex-wrap:wrap}
+      .bar{position:absolute;left:4px;right:4px;top:4px;display:flex;gap:2px;flex-wrap:wrap}
+      /* YouTube-style chrome: soft scrims instead of a pill behind every button, flat icons, rarely used actions in the ⋮ menu */
+      .ui::before,.ui::after{content:'';position:absolute;left:0;right:0;pointer-events:none}
+      .ui::before{top:0;height:64px;background:linear-gradient(#0000008c,#0000)}
+      .exp:not(.nofrigate):not(.notl) .ui::after,.full:not(.nofrigate):not(.notl) .ui::after,.zoom:not(.nofrigate):not(.notl) .ui::after{bottom:0;height:calc(var(--tlh,72px) + 44px);background:linear-gradient(#0000,#000000a6)}
+      .bar button,.tlb button:not(.lv){background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;filter:drop-shadow(0 1px 2px #000d)}
+      .bar button:hover,.tlb button:not(.lv):hover{background:#ffffff26}.bar button:active,.tlb button:not(.lv):active{background:#ffffff40}
+      .bar [data-a=mute].on{background:transparent}
+      .bar ha-icon{--mdc-icon-size:22px}
+      .box[data-pip=no] [data-a=pip]{display:none}
+      .menu{position:absolute;top:46px;right:8px;z-index:6;display:none;flex-direction:column;gap:2px;min-width:200px;padding:6px;border-radius:12px;background:#1d1d1fee;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 8px 28px #000b;animation:fcc-in .12s}
+      .menu.on{display:flex}.ui.on .menu.on{pointer-events:auto}
+      .menu .mi{background:transparent;justify-content:flex-start;gap:14px;width:100%;height:42px;border-radius:8px;padding:0 12px;font:500 14px Roboto,sans-serif}
+      .menu .mi:hover,.menu .mi:active{background:#ffffff1c}
+      .mz{display:flex;align-items:center;gap:4px;height:42px;padding:0 4px 0 12px;color:#fff;font:500 14px Roboto,sans-serif}.mz span{flex:1;margin-left:14px}
+      .mz button{height:30px;min-width:40px;padding:0 8px;border-radius:15px;background:#ffffff17}.mz button.on{background:#03a9f4cc}
+      .fl{position:absolute;inset:0;z-index:7;background:#fff;opacity:0;pointer-events:none}.fl.go{animation:fcc-flash .4s ease-out}
+      @keyframes fcc-flash{0%{opacity:.75}100%{opacity:0}}
+      .toast{position:absolute;left:50%;top:54px;z-index:7;transform:translateX(-50%);max-width:90%;padding:7px 14px;border-radius:16px;background:#000c;color:#fff;font:600 13px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .25s;pointer-events:none}.toast.on{opacity:1}
       .bar .sp{flex:1}
       button{background:#000a;color:#fff;border:0;border-radius:18px;min-width:36px;height:36px;padding:0 10px;font:600 13px Roboto,sans-serif;display:flex;align-items:center;justify-content:center}
       button.on{background:#03a9f4cc}
@@ -356,7 +374,7 @@ class FastCameraCard extends HTMLElement {
       .pb .ui.on .cpp{display:flex;pointer-events:auto}.pb.wait .cpp{display:none}
       .tlb .lv{background:#000a;letter-spacing:.5px}.tlb .lv::before{content:'';width:7px;height:7px;border-radius:50%;background:#888;margin-right:6px}
       .box:not(.pb) .tlb .lv{background:#e53935d9}.box:not(.pb) .tlb .lv::before{background:#fff;animation:fcc-blink 1.6s infinite}
-      .tlt{color:#fff;font:600 13px Roboto,sans-serif;background:#000a;border-radius:16px;padding:7px 10px;font-variant-numeric:tabular-nums;white-space:nowrap}.tlt:empty{display:none}
+      .tlt{color:#fff;font:600 13px Roboto,sans-serif;text-shadow:0 1px 3px #000;border-radius:16px;padding:7px 6px;font-variant-numeric:tabular-nums;white-space:nowrap}.tlt:empty{display:none}
       .tlb button{white-space:nowrap}
       .tlt:empty{display:none}
       .trk{position:relative;height:34px;border-radius:8px;background:#000b;overflow:hidden;touch-action:none;cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff1a}
@@ -391,12 +409,17 @@ class FastCameraCard extends HTMLElement {
       <div class="ui"><div class="tmr"></div><button class="cpp" data-t="pp"><ha-icon icon="mdi:pause"></ha-icon></button>
         <div class="bar">
           <button data-a="mute" title="${T('mute')}"><ha-icon icon="mdi:volume-off"></ha-icon></button>
-          <button data-a="media" title="${T('media')}"><ha-icon icon="mdi:filmstrip-box-multiple"></ha-icon></button>
-          <button data-a="z1">1×</button><button data-a="z2">2×</button><button data-a="z4">4×</button>
           <span class="sp"></span>
-          <button data-a="exp" title="${T('exp')}"><ha-icon icon="mdi:arrow-expand"></ha-icon></button>
+          <button data-a="snap" title="${T('snap')}"><ha-icon icon="mdi:camera-outline"></ha-icon></button>
+          <button data-a="pip" title="${T('pip')}"><ha-icon icon="mdi:picture-in-picture-bottom-right"></ha-icon></button>
+          <button data-a="more" title="${T('more')}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button>
           <button data-a="full" title="${T('full')}"><ha-icon icon="mdi:fullscreen"></ha-icon></button>
           <button data-a="close" class="zclose" title="${T('close')}"><ha-icon icon="mdi:close"></ha-icon></button>
+        </div>
+        <div class="menu">
+          <button data-a="media" class="mi"><ha-icon icon="mdi:filmstrip-box-multiple"></ha-icon><span>${T('media')}</span></button>
+          <button data-a="exp" class="mi"><ha-icon icon="mdi:arrow-expand"></ha-icon><span>${T('exp')}</span></button>
+          <div class="mz"><ha-icon icon="mdi:magnify-plus-outline"></ha-icon><span>${T('dzoom')}</span><button data-a="z1" class="on">1×</button><button data-a="z2">2×</button><button data-a="z4">4×</button></div>
         </div>
         <div class="pad">
           <span></span><button data-ptz="move:up"><ha-icon icon="mdi:chevron-up"></ha-icon></button><span></span>
@@ -416,14 +439,17 @@ class FastCameraCard extends HTMLElement {
       </div>
       <div class="gal"><div class="ghead"><button data-g="close" title="${T('live')}"><ha-icon icon="mdi:cctv"></ha-icon></button><span class="t">${T('events')}</span><button data-g="reload" title="${T('reload')}"><ha-icon icon="mdi:refresh"></ha-icon></button></div><div class="grid"></div></div>
       <div class="view"><div class="ghead"><button data-g="back" title="${T('toEvents')}"><ha-icon icon="mdi:arrow-left"></ha-icon></button><span class="t"></span><button data-g="close" title="Live"><ha-icon icon="mdi:cctv"></ha-icon></button></div><video controls playsinline poster="${NOPOSTER}"></video><img></div>
-      <div class="name"></div><div class="st"></div>
+      <div class="name"></div><div class="st"></div><div class="fl"></div><div class="toast"></div>
     </div></ha-card>`;
     const $ = s => r.querySelector(s);
     this.card = $('ha-card'); this.box = $('.box'); this.backEl = $('.back'); this.backEl.addEventListener('click', () => { if (this.mode !== 'zoom' && Date.now() - (this._openedAt || 0) > 500) this._setMode('tile'); });  /* Android fires a ghost click right after a double-tap — ignore it */
     this.stage = $('.stage'); this.img = $('img'); this.ui = $('.ui'); this.st = $('.st');
     this.subV = $('video.sub'); this.hdV = $('video.hd');
     this.muted = true; this.z = { s: 1, x: 0, y: 0 };
-    r.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); this._act(b.dataset.a); this._showUi(); }));
+    r.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); this._act(b.dataset.a); this._showUi(this._menuOn); }));
+    if (!(document.pictureInPictureEnabled && HTMLVideoElement.prototype.requestPictureInPicture)) $('.box').dataset.pip = 'no';   // e.g. the HA Android app's WebView
+    $('.box').addEventListener('pointerdown', e => { if (this._menuOn && !e.composedPath().some(x => x.classList?.contains('menu') || x.dataset?.a === 'more')) { e.stopPropagation(); this._menu(false); } }, true);   // a tap outside closes the menu (and does nothing else)
+    [this.subV, this.hdV, $('video.pbv')].forEach(v => v.addEventListener('leavepictureinpicture', () => { if (document.visibilityState !== 'visible') this._vis(); else if (v === this.hdV && !this.isFull) this.hd?.stop(); }));
     r.querySelectorAll('[data-ptz]').forEach(b => {
       const [action, argument] = b.dataset.ptz.split(':');
       const go = e => { e.preventDefault(); e.stopPropagation(); this._ptz(action, argument); this._showUi(true); };   // keep UI while held
@@ -441,7 +467,8 @@ class FastCameraCard extends HTMLElement {
       d.addEventListener('change', () => { if (!d.value) return; const [y, m, dd] = d.value.split('-').map(Number); this._pickDay(new Date(y, m - 1, dd, 12).getTime() / 1000); this._showUi(true); }); }
     r.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); this._tlAct(b.dataset.t); this._showUi(true); }));
     this._tlGestures();
-    this._vis = () => { if (this._pb) { document.visibilityState === 'visible' ? this.pbV.play().catch(() => {}) : this.pbV.pause(); return; }
+    this._vis = () => { if (this._inPip()) return;   // picture in picture keeps playing while the app is in the background
+      if (this._pb) { document.visibilityState === 'visible' ? this.pbV.play().catch(() => {}) : this.pbV.pause(); return; }
       // a short hide (screen rotation, notification shade, quick app switch) does not drop the streams: stop only after hide_grace ms
       clearTimeout(this._hideT);
       if (document.visibilityState === 'visible') { if (this._hidStop || !this.sub?.live) { this._hidStop = false; this._start(); } }
@@ -519,10 +546,44 @@ class FastCameraCard extends HTMLElement {
       b.querySelector('ha-icon').setAttribute('icon', this.muted ? 'mdi:volume-off' : 'mdi:volume-high'); }
     else if (a === 'full') this._setMode(this.mode === 'full' ? 'tile' : 'full');
     else if (a === 'exp') this._setMode(this.mode === 'exp' ? 'tile' : 'exp');
+    else if (a === 'more') this._menu(!this._menuOn);
+    else if (a === 'snap') this._snap();
+    else if (a === 'pip') this._pip();
     else if (a === 'media') this._openMedia();
     else if (a === 'retry') this._retryNow();
     else if (a === 'close') this._setMode('tile');
     else if (a[0] === 'z') this._zoomTo(+a.slice(1));
+    if (a !== 'more' && this._menuOn) this._menu(false);
+  }
+  _menu(on) { this._menuOn = on; this.shadowRoot.querySelector('.menu').classList.toggle('on', on); this.shadowRoot.querySelector('[data-a=more]').classList.toggle('act', on); this._showUi(on); }
+  _toast(t, ms = 2200) { const e = this.shadowRoot.querySelector('.toast'); e.textContent = t; e.classList.add('on'); clearTimeout(this._tt); this._tt = setTimeout(() => e.classList.remove('on'), ms); }
+  _inPip() { const p = this.shadowRoot.pictureInPictureElement;   /* document's one is retargeted to the outer host */ return !!p && [this.subV, this.hdV, this.pbV].includes(p); }
+  // the video on screen now: recording, HD, or the sub-stream
+  _curVideo() { if (this._pb) return this.pbV; if (this.hd?.live && this.hdV.videoWidth) return this.hdV; return this.subV; }
+  async _pip() { try { if (this._inPip()) await document.exitPictureInPicture(); else { const v = this._curVideo(); if (!v.videoWidth) return this._toast(T('loading')); await v.requestPictureInPicture(); } }
+    catch (e) { console.warn('fast-camera-card pip', e); this._toast(T('error') + ': ' + (e.message || e)); } }
+  // photo of the current frame, full resolution: recording frame / HD frame / a fresh full-size camera picture (the sub-stream is small)
+  async _snap() {
+    const fl = this.shadowRoot.querySelector('.fl'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
+    const t = this._pb ? (this._pbNow() ?? Date.now() / 1000) : Date.now() / 1000;
+    const load = u => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = u; });
+    let el = null;
+    if (this._pb) el = this.pbV.readyState >= 2 && this.pbV.videoWidth ? this.pbV : (this.box.classList.contains('pbfz') ? this.shadowRoot.querySelector('canvas.pbf') : null);
+    else if (this.hd?.live && this.hdV.videoWidth) el = this.hdV;
+    else { const p = this.c.entity && this._hass.states[this.c.entity]?.attributes?.entity_picture;
+      if (p) el = await load(this._hass.hassUrl(`${p}${p.includes('?') ? '&' : '?'}t=${Date.now()}`)).catch(() => null);
+      if (!el && this.subV.videoWidth) el = this.subV; }
+    const w = el && (el.videoWidth || el.naturalWidth || el.width), h = el && (el.videoHeight || el.naturalHeight || el.height);
+    if (!w || !h) return this._toast(T('snapErr'));
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    let blob; try { cv.getContext('2d').drawImage(el, 0, 0, w, h); blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92)); } catch (e) { console.warn('fast-camera-card snap', e); }
+    if (!blob) return this._toast(T('snapErr'));
+    const d = new Date(t * 1000), z = n => String(n).padStart(2, '0');
+    const name = `${(this.c.title || this.cam || 'camera').replace(/[^\p{L}\p{N}_-]+/gu, '_')}_${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}-${z(d.getMinutes())}-${z(d.getSeconds())}.jpg`;
+    const file = new File([blob], name, { type: 'image/jpeg' });
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e.name === 'AbortError') return; } }   // phone: system share sheet (Gallery, Telegram…)
+    const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000);
+    this._toast(`${T('saved')} · ${w}×${h}`);
   }
   get isFull() { return this.mode === 'full' || this.mode === 'exp' || this.mode === 'zoom'; }
   _setMode(m) {
@@ -538,7 +599,7 @@ class FastCameraCard extends HTMLElement {
     this.box.classList.toggle('full', m === 'full'); this.box.classList.toggle('exp', m === 'exp'); this.box.classList.toggle('zoom', m === 'zoom'); this.backEl.classList.toggle('on', m === 'exp' || m === 'zoom');
     const r = this.shadowRoot;
     r.querySelector('[data-a=full] ha-icon').setAttribute('icon', m === 'full' ? 'mdi:fullscreen-exit' : 'mdi:fullscreen');
-    r.querySelector('[data-a=exp] ha-icon').setAttribute('icon', m === 'exp' ? 'mdi:arrow-collapse' : 'mdi:arrow-expand');
+    r.querySelector('[data-a=exp] ha-icon').setAttribute('icon', m === 'exp' ? 'mdi:arrow-collapse' : 'mdi:arrow-expand'); r.querySelector('[data-a=exp] span').textContent = T(m === 'exp' ? 'collapse' : 'exp');
     if (prev === 'full' && document.fullscreenElement) document.exitFullscreen().catch(() => {});
     if (m === 'full') { try { this.box.requestFullscreen && this.box.requestFullscreen().catch(() => {}); } catch (_) {}
       this._fsx = this._fsx || (() => { if (!document.fullscreenElement && this.mode === 'full') this._setMode('tile'); });
@@ -547,7 +608,7 @@ class FastCameraCard extends HTMLElement {
     this._zoomTo(1);
     if (m === 'tile' && this._pb) this._goLive(true);
     if (m !== 'tile' && prev === 'tile') this._tlLoad();
-    if (m === 'tile') { clearInterval(this._hdChk); clearInterval(this._tlIv); this.hd?.stop(); this._st(''); this._ld(); document.removeEventListener('keydown', this._esc || (() => {})); return; }
+    if (m === 'tile') { clearInterval(this._hdChk); clearInterval(this._tlIv); if (this.shadowRoot.pictureInPictureElement !== this.hdV) this.hd?.stop(); /* HD in picture-in-picture keeps going */ this._st(''); this._ld(); document.removeEventListener('keydown', this._esc || (() => {})); return; }
     this._esc = this._esc || (e => { if (e.key !== 'Escape') return; if (this.view.classList.contains('on')) this._closeView(); else if (this.gal.classList.contains('on')) this._closeMedia(); else this._setMode('tile'); }); document.addEventListener('keydown', this._esc);
     if (prev === 'tile') this._startHd();   // sub keeps playing until HD has a frame
   }
@@ -738,7 +799,8 @@ class FastCameraCard extends HTMLElement {
     this._hass.callService('frigate', 'ptz', data).catch(e => console.warn('ptz', e));
   }
 
-  _apply() { const z = this.z; this.stage.style.transform = `translate(${z.x}px,${z.y}px) scale(${z.s})`; }
+  _apply() { const z = this.z; this.stage.style.transform = `translate(${z.x}px,${z.y}px) scale(${z.s})`;
+    (this._zb ||= [...this.shadowRoot.querySelectorAll('.mz [data-a]')]).forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.a.slice(1) - z.s) < 0.05)); }
   // contain modes (full / zoom) letterbox the picture: clamp to the picture itself, centre it while it is smaller than the box
   _clamp() { const w = this.box.clientWidth, h = this.box.clientHeight, z = this.z;
     if (this.mode === 'zoom') { z.x = Math.min(0, Math.max(w - this._tileW * z.s, z.x)); z.y = Math.min(0, Math.max(h - this._tileH * z.s, z.y)); return; }
