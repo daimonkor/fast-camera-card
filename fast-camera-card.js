@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.13.0';
+const FCC_VERSION = '1.13.1';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -220,7 +220,7 @@ class FastCameraCard extends HTMLElement {
     if (!hd && !frigate) { const g = c.entity.replace(/_fluent$/, '_clear').replace(/_sub$/, '_main'); hd = h.states[g] ? g : c.entity; }
     this.hdSrc = hd || this.cam;
     this.shadowRoot.querySelector('.name').textContent = c.title || a.friendly_name || this.cam;
-    this.box.classList.toggle('nofrigate', !frigate); this._ptzCaps(frigate);
+    this.box.classList.toggle('nofrigate', !frigate); this.box.classList.toggle('notl', !!this.base); this._ptzCaps(frigate);   // timeline needs the HA Frigate integration (not in direct `url` mode)
     // transport per stream (hd_mode / sub_mode: auto | webrtc | mse | hls):
     //   Frigate: sub = MSE (the sub stream has no HA entity), HD = WebRTC through HA (≈1.2 s vs ≈2.8 s for MSE) → MSE fallback
     //   other cameras: WebRTC through HA's go2rtc → HLS fallback
@@ -327,7 +327,9 @@ class FastCameraCard extends HTMLElement {
       .tl{position:absolute;left:8px;right:8px;bottom:8px;display:none;flex-direction:column;gap:6px}
       .exp:not(.nofrigate) .tl,.full:not(.nofrigate) .tl,.zoom:not(.nofrigate) .tl{display:flex}
       .ui.on .tl{pointer-events:auto}
+      .notl .tl{display:none!important}
       .exp:not(.nofrigate) .pad,.full:not(.nofrigate) .pad,.zoom:not(.nofrigate) .pad,.exp:not(.nofrigate) .oz,.full:not(.nofrigate) .oz,.zoom:not(.nofrigate) .oz{bottom:86px}
+      .notl .pad,.notl .oz{bottom:8px!important}
       .tlb{display:flex;gap:6px;align-items:center}.tlb .sp{flex:1}
       .tlb button{height:32px;min-width:32px;padding:0 9px}
       .tlb .lv{background:#000a;letter-spacing:.5px}.tlb .lv::before{content:'';width:7px;height:7px;border-radius:50%;background:#888;margin-right:6px}
@@ -539,7 +541,7 @@ class FastCameraCard extends HTMLElement {
     this._tl = { from, now, ranges, ev: ev || [] }; this._tlDraw();
   }
   _tlX(t) { const { from, now } = this._tl || { from: 0, now: 1 }; return Math.max(0, Math.min(100, (t - from) / (now - from) * 100)); }
-  _tlT(clientX) { const r = this.trk.getBoundingClientRect(), { from, now } = this._tl; return from + Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * (now - from); }
+  _tlT(clientX) { if (!this._tl) return Date.now() / 1000; const r = this.trk.getBoundingClientRect(), { from, now } = this._tl; return from + Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * (now - from); }
   _tlDraw() {
     const tl = this._tl; if (!tl) return; const R = this.shadowRoot, pct = v => v.toFixed(3) + '%';
     R.querySelector('.rec').innerHTML = tl.ranges.map(([a, b]) => `<i style="left:${pct(this._tlX(a))};width:${pct(this._tlX(b) - this._tlX(a))}"></i>`).join('');

@@ -70,7 +70,7 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
   ok('HD still live (no watchdog restart)', c.hd.live);
 
   // 4b. slow link → falls back to the sub-stream instead of slow-motion HD (Frigate/MSE only)
-  if (c.hd.rate && c.hd.kind !== 'webrtc') { const real = c.hd.rate;   // WebRTC adapts its bitrate itself c.hd.rate = () => 0.3; await sleep(3600);
+  if (c.hd.rate && c.hd.kind !== 'webrtc') { const real = c.hd.rate;   /* WebRTC adapts its bitrate itself */ c.hd.rate = () => 0.3; await sleep(3600);
     ok('slow link → HD stopped, SD shown', !c.hd.live && c.st.textContent === 'SD' && c.sub.live, c.st.textContent);
     ok('no HD loader in SD fallback', !box.classList.contains('hdwait'));
     c.hd.rate = real; c._hdSlowUntil = 0; }
@@ -155,7 +155,9 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
     ok('retry → live again, screen gone', t >= 0, t + ' ms'); }
 
   // 7f. timeline (Frigate): shown in the expanded view, drag back → recording plays, LIVE → back to live
-  if (frigate) { c._setMode('exp'); await until(() => c._tl, 6000);
+  if (frigate && c.base) { c._setMode('exp'); await sleep(300);
+    ok('direct url mode: no timeline (needs the HA Frigate integration)', getComputedStyle(R.querySelector('.tl')).display === 'none'); c._setMode('tile'); }
+  if (frigate && !c.base) { c._setMode('exp'); await until(() => c._tl, 6000);
     const tl = R.querySelector('.tl'), shown = getComputedStyle(tl).display !== 'none';
     ok('timeline in the expanded view', shown && c._tl && R.querySelectorAll('.rec i').length > 0, (c._tl ? R.querySelectorAll('.rec i').length + ' recorded ranges, ' + c._tl.ev.length + ' events' : 'no data'));
     c._setMode('tile'); ok('no timeline on the tile', getComputedStyle(tl).display === 'none'); c._setMode('exp'); await until(() => c._tl, 6000);
