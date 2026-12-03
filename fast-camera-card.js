@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.4.0';
+const FCC_VERSION = '1.4.1';
 /* fast-camera-card — instant snapshot → live sub-stream (MSE over go2rtc WebSocket) → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, camera: <name>, url: http://<nvr-host>:5000 }. See README. */
 const CODECS = () => ['avc1.640029','avc1.64002A','avc1.640033','hvc1.1.6.L153.B0','mp4a.40.2','mp4a.40.5','flac','opus']
@@ -32,7 +32,7 @@ class MseStream {
               if (q.length && !sb.updating) sb.appendBuffer(q.shift());
               if (v.buffered.length) {
                 const end = v.buffered.end(v.buffered.length - 1);
-                if (end - v.currentTime > 1.5) v.currentTime = end - 0.3;          // stay at the live edge
+                if (end - v.currentTime > 1.0) v.currentTime = end - 0.2;          // stay at the live edge
                 if (!sb.updating && v.currentTime - v.buffered.start(0) > 10) try { sb.remove(v.buffered.start(0), v.currentTime - 5); } catch (_) {}
               }
             });
@@ -43,8 +43,16 @@ class MseStream {
       };
       ws.onclose = () => { if (this.ws === ws) this._stalled(); };
     }, { once: true });
-    const first = () => { this.live = true; v.classList.add('live'); onFirst && onFirst(); this.onChange && this.onChange(); };
-    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(first); else v.addEventListener('playing', first, { once: true });
+    // go2rtc starts the stream from its cached key frame (up to a GOP old). Don't reveal the video while it is
+    // replaying that backlog: jump to the live edge first and show it only once the shown frame is near the edge.
+    let tries = 0; const tok = this.tok = {};
+    const wait = () => v.requestVideoFrameCallback ? v.requestVideoFrameCallback(first) : v.addEventListener('playing', first, { once: true });
+    const first = () => {
+      if (this.tok !== tok || !this.ws) return;              // stream was restarted / stopped
+      const lag = v.buffered.length ? v.buffered.end(v.buffered.length - 1) - v.currentTime : 0;
+      if (lag > 0.5 && tries++ < 20) { v.currentTime = v.buffered.end(v.buffered.length - 1) - 0.1; return wait(); }
+      this.live = true; v.classList.add('live'); onFirst && onFirst(); this.onChange && this.onChange(); };
+    wait();
     v.play().catch(() => {});
     clearInterval(this.wd); let last = -1, stall = 0;
     this.wd = setInterval(() => {
