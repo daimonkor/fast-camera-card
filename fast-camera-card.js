@@ -127,7 +127,8 @@ class FastCameraCard extends HTMLElement {
       <div class="name"></div><div class="st"></div>
     </div></ha-card>`;
     const $ = s => r.querySelector(s);
-    this.box = $('.box'); this.backEl = $('.back'); this.backEl.addEventListener('click', () => { if (Date.now() - (this._openedAt || 0) > 500) this._setMode('tile'); });   // Android досылает click после двойного тапа — не закрываем сразу this.stage = $('.stage'); this.img = $('img'); this.ui = $('.ui'); this.st = $('.st');
+    this.box = $('.box'); this.backEl = $('.back'); this.backEl.addEventListener('click', () => { if (Date.now() - (this._openedAt || 0) > 500) this._setMode('tile'); });  /* Android досылает click после двойного тапа — не закрываем сразу */
+    this.stage = $('.stage'); this.img = $('img'); this.ui = $('.ui'); this.st = $('.st');
     $('.name').textContent = this.c.title || this.c.camera;
     this.sub = new MseStream($('video.sub'), this.c.frigate, () => setTimeout(() => this._startSub(), 500));
     this.hd = new MseStream($('video.hd'), this.c.frigate, () => this.isFull && setTimeout(() => this.hd.start(this.c.camera), 500));
