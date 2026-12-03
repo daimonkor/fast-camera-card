@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.5.1';
+const FCC_VERSION = '1.13.0';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -8,10 +8,10 @@ const CODECS = () => ['avc1.640029','avc1.64002A','avc1.640033','hvc1.1.6.L153.B
   .filter(c => window.MediaSource && MediaSource.isTypeSupported(`video/mp4; codecs="${c}"`)).join(',');
 
 const I18N = {
-  en: { mute: 'Sound', media: 'Events', exp: 'Expand (HD)', full: 'Fullscreen (HD)', live: 'Back to live', reload: 'Refresh', toEvents: 'Back to events',
-        events: 'Events', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) in the card config' },
-  ru: { mute: 'Звук', media: 'События', exp: 'Развернуть (HD)', full: 'На весь экран (HD)', live: 'Назад к live', reload: 'Обновить', toEvents: 'К событиям',
-        events: 'События', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) в настройках карточки' },
+  en: { close: 'Close', mute: 'Sound', media: 'Events', exp: 'Expand (HD)', full: 'Fullscreen (HD)', live: 'Back to live', reload: 'Refresh', toEvents: 'Back to events',
+        events: 'Events', live: 'LIVE', now: 'now', back10: 'Back 10 s', fwd10: 'Forward 10 s', win: { 3600: '1 h', 21600: '6 h', 86400: '24 h' }, noSignal: 'No signal', retry: 'Retry', reconn: 'Reconnecting in {n} s…', conn: 'Connecting…', zin: 'Optical zoom in', zout: 'Optical zoom out', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) in the card config' },
+  ru: { close: 'Закрыть', mute: 'Звук', media: 'События', exp: 'Развернуть (HD)', full: 'На весь экран (HD)', live: 'Назад к live', reload: 'Обновить', toEvents: 'К событиям',
+        events: 'События', live: 'LIVE', now: 'сейчас', back10: 'Назад 10 с', fwd10: 'Вперёд 10 с', win: { 3600: '1 ч', 21600: '6 ч', 86400: '24 ч' }, noSignal: 'Нет сигнала', retry: 'Повторить', reconn: 'Переподключение через {n} с…', conn: 'Подключение…', zin: 'Приблизить (объектив)', zout: 'Отдалить (объектив)', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) в настройках карточки' },
 };
 const T = k => (I18N[(document.documentElement.lang || navigator.language || 'en').slice(0, 2)] || I18N.en)[k] || I18N.en[k];
 // transparent poster: Android WebView otherwise paints a grey ▶ placeholder on an empty <video>
@@ -96,12 +96,14 @@ class WebRtcStream {
     if (this.tok !== tok) return;
     const pc = this.pc = new RTCPeerConnection(cfg.configuration || {});
     pc.addTransceiver('video', { direction: 'recvonly' }); pc.addTransceiver('audio', { direction: 'recvonly' });
-    const media = new MediaStream(); pc.ontrack = e => media.addTrack(e.track); v.srcObject = media;
+    // (re)assign srcObject on every track: Firefox does not always pick up tracks added to a stream that is already attached
+    const media = new MediaStream(); pc.ontrack = e => { media.addTrack(e.track); v.srcObject = media; v.play().catch(() => {}); }; v.srcObject = media;
     let sid = null; const pending = [];
     const send = c => h.callWS({ type: 'camera/webrtc/candidate', entity_id: entity, session_id: sid,
       candidate: { candidate: c.candidate, sdp_m_line_index: c.sdpMLineIndex ?? 0 } }).catch(() => {});
-    pc.onicecandidate = e => { if (e.candidate) sid ? send(e.candidate) : pending.push(e.candidate); };
-    pc.onconnectionstatechange = () => { if (this.pc === pc && ['failed', 'closed'].includes(pc.connectionState)) this._stalled(); };
+    pc.onicecandidate = e => { if (e.candidate && e.candidate.candidate) sid ? send(e.candidate) : pending.push(e.candidate); };   // Firefox: empty end-of-candidates entry
+    pc.oniceconnectionstatechange = () => console.debug('[fcc] webrtc', entity, 'ice', pc.iceConnectionState);
+    pc.onconnectionstatechange = () => { console.debug('[fcc] webrtc', entity, pc.connectionState); if (this.pc === pc && ['failed', 'closed'].includes(pc.connectionState)) this._stalled(); };
     const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
     if (this.tok !== tok) return;
     try {
@@ -111,7 +113,7 @@ class WebRtcStream {
         else if (m.type === 'answer') await pc.setRemoteDescription({ type: 'answer', sdp: m.answer }).catch(e => console.warn('webrtc answer', e));
         else if (m.type === 'candidate') { const c = m.candidate || {};
           await pc.addIceCandidate({ candidate: c.candidate, sdpMid: c.sdpMid ?? c.sdp_mid, sdpMLineIndex: c.sdpMLineIndex ?? c.sdp_m_line_index ?? 0 }).catch(() => {}); }
-        else if (m.type === 'error') { console.warn('fast-camera-card webrtc', m.message || m); this._stalled(); }
+        else if (m.type === 'error') { console.warn('fast-camera-card webrtc', entity, m.message || m); this._stalled(); }
       }, { type: 'camera/webrtc/offer', entity_id: entity, offer: offer.sdp });
       if (this.tok !== tok) unsub(); else this.unsub = unsub;
     } catch (e) { console.warn('fast-camera-card webrtc', e); if (this.tok === tok) setTimeout(() => this.tok === tok && this._stalled(), 2000); return; }
@@ -128,6 +130,69 @@ class WebRtcStream {
     if (this.pc) { try { this.pc.close(); } catch (_) {} this.pc = null; }
     this.v.classList.remove('live'); this.v.srcObject = null; this.v.removeAttribute('src'); this.v.load();
   }
+}
+
+// HLS through Home Assistant's stream integration — fallback for browsers / links where WebRTC does not work.
+// Native HLS (Safari, Android) or hls.js (Firefox, desktop Chrome) loaded on demand.
+let HLSJS = null;
+const loadHls = () => HLSJS ||= import('https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.mjs').then(m => m.default).catch(e => { HLSJS = null; throw e; });
+class HlsStream {
+  constructor(video, getHass, onStall) { this.v = video; this.getHass = getHass; this.onStall = onStall; }
+  async start(entity, onFirst) {
+    this.stop(); const v = this.v, h = this.getHass(); this.src = entity; this.live = false; const tok = this.tok = {};
+    if (!h) return;
+    let url; try { url = h.hassUrl((await h.callWS({ type: 'camera/stream', entity_id: entity, format: 'hls' })).url); } catch (e) { console.warn('fast-camera-card hls', entity, e.message || e); }
+    if (this.tok !== tok) return;
+    if (!url) { setTimeout(() => this.tok === tok && this._stalled(), 3000); return; }
+    const Hls = v.canPlayType('application/vnd.apple.mpegurl') ? null : await loadHls().catch(() => null);
+    if (this.tok !== tok) return;
+    if (Hls && Hls.isSupported()) {
+      const hls = this.hls = new Hls({ lowLatencyMode: true, liveSyncDurationCount: 2, liveMaxLatencyDurationCount: 5, backBufferLength: 10, maxBufferLength: 10 });
+      hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal && this.hls === hls) this._stalled(); });
+      hls.loadSource(url); hls.attachMedia(v);
+    } else v.src = url;
+    const first = () => { if (this.tok !== tok) return; this.live = true; v.classList.add('live'); onFirst && onFirst(); this.onChange && this.onChange(); };
+    v.requestVideoFrameCallback ? v.requestVideoFrameCallback(first) : v.addEventListener('playing', first, { once: true });
+    v.play().catch(() => {});
+    clearInterval(this.wd); let last = -1, stall = 0;
+    this.wd = setInterval(() => { if (!this.live) return; if (v.currentTime === last) { if (++stall >= 8) this._stalled(); } else stall = 0; last = v.currentTime; }, 1000);
+  }
+  _stalled() { const s = this.src; this.stop(); this.onStall && this.onStall(s); }
+  stop() {
+    clearInterval(this.wd); this.tok = null; const was = this.live; this.live = false; if (was && this.onChange) this.onChange();
+    if (this.hls) { try { this.hls.destroy(); } catch (_) {} this.hls = null; }
+    this.v.classList.remove('live'); this.v.removeAttribute('src'); this.v.load();
+  }
+}
+
+// WebRTC first, fallback stream if WebRTC gives no picture: no first frame within FIRST_MS or it fails before the first frame.
+// Once WebRTC has failed in this browser the page goes straight to the fallback (retried after 10 min).
+const FIRST_MS = 6000;
+class AutoStream {
+  constructor(prim, primSrc, fb, fbSrc, onStall) {
+    Object.assign(this, { prim, primSrc, fb, fbSrc, onStall });
+    prim.onStall = () => { if (this.cur !== prim) return; if (this.got) this.onStall(); else this._fallback('failed'); };
+    fb.onStall = () => { if (this.cur === fb) this.onStall(); };
+    prim.onChange = fb.onChange = () => this.onChange && this.onChange();
+  }
+  get live() { return !!this.cur?.live; }
+  get pc() { return this.cur?.pc; }
+  get kind() { return this.cur === this.prim ? 'webrtc' : this.cur ? 'fallback' : ''; }
+  rate() { return this.cur?.rate?.() ?? null; }
+  start(_, onFirst) {
+    this.stop(); const tok = this.tok = {}; this.onFirst = onFirst; this.got = false;
+    if (AutoStream.badUntil > Date.now()) { this.cur = this.fb; this.fb.start(this.fbSrc, onFirst); return; }
+    this.cur = this.prim;
+    this.prim.start(this.primSrc, () => { clearTimeout(this.to); this.got = true; AutoStream.badUntil = 0; onFirst && onFirst(); });
+    this.to = setTimeout(() => { if (this.tok === tok && !this.got) this._fallback('no picture in ' + FIRST_MS / 1000 + ' s'); }, FIRST_MS);
+  }
+  _fallback(why) {
+    clearTimeout(this.to); if (this.cur !== this.prim) return;
+    console.warn(`fast-camera-card: WebRTC ${this.primSrc} — ${why}, switching to ${this.fb.constructor.name} (${this.fbSrc})`);
+    AutoStream.badUntil = Date.now() + 600000;
+    this.prim.stop(); this.cur = this.fb; this.fb.start(this.fbSrc, this.onFirst);
+  }
+  stop() { clearTimeout(this.to); this.tok = null; this.prim.stop(); this.fb.stop(); this.cur = null; }
 }
 
 class FastCameraCard extends HTMLElement {
@@ -155,11 +220,23 @@ class FastCameraCard extends HTMLElement {
     if (!hd && !frigate) { const g = c.entity.replace(/_fluent$/, '_clear').replace(/_sub$/, '_main'); hd = h.states[g] ? g : c.entity; }
     this.hdSrc = hd || this.cam;
     this.shadowRoot.querySelector('.name').textContent = c.title || a.friendly_name || this.cam;
-    this.box.classList.toggle('nofrigate', !frigate);
-    const mk = (video, onStall) => frigate ? new MseStream(video, src => this._wsUrl(src), onStall) : new WebRtcStream(video, () => this._hass, onStall);
+    this.box.classList.toggle('nofrigate', !frigate); this._ptzCaps(frigate);
+    // transport per stream (hd_mode / sub_mode: auto | webrtc | mse | hls):
+    //   Frigate: sub = MSE (the sub stream has no HA entity), HD = WebRTC through HA (≈1.2 s vs ≈2.8 s for MSE) → MSE fallback
+    //   other cameras: WebRTC through HA's go2rtc → HLS fallback
+    const g = () => this._hass, mse = v => new MseStream(v, src => this._wsUrl(src), null);
+    const mk = (video, mode, rtcSrc, fbSrc, onStall) => {
+      const fb = frigate ? mse(video) : new HlsStream(video, g, null), rtc = new WebRtcStream(video, g, null);
+      const s = mode === 'webrtc' ? rtc : mode === 'mse' && frigate || mode === 'hls' && !frigate ? fb
+        : mode === 'auto' && (!frigate || this.base == null) ? new AutoStream(rtc, rtcSrc, fb, fbSrc, onStall) : fb;
+      if (!(s instanceof AutoStream)) s.onStall = onStall;
+      return { s, src: s === rtc ? rtcSrc : fbSrc };
+    };
     [this.sub, this.hd].forEach(x => x && x.stop());
-    this.sub = mk(this.subV, () => setTimeout(() => this._startSub(), 500)); this.sub.onChange = () => this._ld();
-    this.hd = mk(this.hdV, () => this.isFull && setTimeout(() => this._startHd(), 500)); this.hd.onChange = () => this._ld();
+    const sub = mk(this.subV, c.sub_mode || (frigate ? 'mse' : 'auto'), c.entity, this.subSrc, () => this._subFailed());
+    const hdS = mk(this.hdV, c.hd_mode || 'auto', frigate ? c.entity : this.hdSrc, this.hdSrc, () => this.isFull && setTimeout(() => this._startHd(), 500));
+    this.sub = sub.s; this.subSrc = sub.src; this.sub.onChange = () => this._ld();
+    this.hd = hdS.s; this.hdSrc = hdS.src; this.hd.onChange = () => this._ld();
   }
   async _wsUrl(src) {
     if (this.base) return `${this.base.ws}/live/mse/api/ws?src=${encodeURIComponent(src)}`;
@@ -178,15 +255,36 @@ class FastCameraCard extends HTMLElement {
     r.innerHTML = `<style>
       :host{display:block}
       ha-card{overflow:hidden;background:#000}
-      .box{position:relative;aspect-ratio:4/3;background:#000;touch-action:none;user-select:none;-webkit-user-select:none}
+      .box{position:relative;aspect-ratio:4/3;background:#000;touch-action:pan-y;user-select:none;-webkit-user-select:none}   /* tile: one finger scrolls the page, two fingers pinch */
+      .box.zoom,.box.exp,.box.full{touch-action:none}
       .box.full{position:fixed;inset:0;z-index:9999;aspect-ratio:auto}
+      .box.zoom{position:fixed;z-index:9999;aspect-ratio:auto;overflow:hidden;border-radius:12px;box-shadow:0 10px 40px #000}   /* pinch: popup over the page that grows with the pinch (max 96% × 90% of the screen); the page layout does not move */
       .box.exp{position:fixed;z-index:9999;left:50%;top:50%;transform:translate(-50%,-50%);width:min(96vw,calc(92vh*4/3));aspect-ratio:4/3;border-radius:12px;overflow:hidden;box-shadow:0 10px 40px #000}
       .back{display:none;position:fixed;inset:0;z-index:9998;background:#000c}.back.on{display:block}
       .stage{position:absolute;inset:0;transform-origin:0 0;pointer-events:none}
       img,video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
       .full img,.full video{object-fit:contain}
       video{opacity:0}video.live{opacity:1;transition:opacity .2s}video.hd{z-index:1}   /* fade in only — hide instantly */
-      img{opacity:0;transition:opacity .25s}.hasimg img{opacity:1}
+      img{opacity:0;transition:opacity .25s,filter .4s}.hasimg img{opacity:1}
+      .stage img:not([src]){visibility:hidden}   /* an <img> without a picture: Firefox draws a frame around it */
+      /* stream down: blurred last snapshot (or a dark animated backdrop) + "no signal", countdown and a retry button */
+      .off-ov{position:absolute;inset:0;z-index:2;display:none;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#fff;font:500 14px Roboto,sans-serif;text-align:center;pointer-events:none;overflow:hidden;
+        background:radial-gradient(ellipse at 50% 40%,#16202c 0%,#080a0d 75%)}
+      .off .off-ov{display:flex;animation:fcc-in .4s ease-out}
+      .hasimg.off .off-ov{background:#0000005c}
+      .off.hasimg .stage img{filter:blur(7px) grayscale(.7) brightness(.45);transform:scale(1.08)}
+      .box.off:not(.hasimg) .off-ov::before{content:'';position:absolute;inset:-50% 0;background:repeating-linear-gradient(0deg,#ffffff07 0 1px,transparent 1px 4px);animation:fcc-scan 8s linear infinite}
+      .off-ov .ic{position:relative;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:#ffffff14;margin-bottom:4px}
+      .off-ov .ic::before,.off-ov .ic::after{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid #03a9f4;opacity:0;animation:fcc-ping 2.4s ease-out infinite}
+      .off-ov .ic::after{animation-delay:1.2s}
+      .off-ov .ic ha-icon{--mdc-icon-size:28px;color:#ffffffe0}
+      .off-ov .t2{font-size:12px;opacity:.65;min-height:15px}
+      .off-ov button{pointer-events:auto;margin-top:6px;background:#ffffff1f;padding:0 14px}
+      .off-ov button ha-icon{--mdc-icon-size:18px}
+      .off .ld{opacity:0 !important}
+      @keyframes fcc-ping{0%{transform:scale(1);opacity:.75}100%{transform:scale(2);opacity:0}}
+      @keyframes fcc-scan{from{transform:translateY(0)}to{transform:translateY(50%)}}
+      @keyframes fcc-in{from{opacity:0}to{opacity:1}}
       .box:not(.hasimg) .stage{background:linear-gradient(100deg,#0b0b0b 30%,#1d1d1d 50%,#0b0b0b 70%);background-size:300% 100%;animation:fcc-sh 1.4s linear infinite}
       .ld{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0;transition:opacity .35s}
       .wait .ld,.hdwait .ld{opacity:1}
@@ -201,13 +299,20 @@ class FastCameraCard extends HTMLElement {
       @keyframes fcc-bar{from{left:-40%}to{left:100%}}
       @keyframes fcc-sh{from{background-position:100% 0}to{background-position:0 0}}
       .ui{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .2s}
-      .ui.on{opacity:1}.ui.on .bar,.ui.on .pad{pointer-events:auto}
+      .ui.on{opacity:1}.ui.on .bar,.ui.on .pad,.ui.on .oz{pointer-events:auto}
       .bar{position:absolute;left:6px;right:6px;top:6px;display:flex;gap:6px;flex-wrap:wrap}
       .bar .sp{flex:1}
       button{background:#000a;color:#fff;border:0;border-radius:18px;min-width:36px;height:36px;padding:0 10px;font:600 13px Roboto,sans-serif;display:flex;align-items:center;justify-content:center}
       button.on{background:#03a9f4cc}
       ha-icon{--mdc-icon-size:20px}
-      .pad{position:absolute;right:8px;bottom:8px;display:grid;grid-template-columns:repeat(3,38px);grid-template-rows:repeat(3,38px);gap:4px}
+      .pad{position:absolute;right:56px;bottom:8px;display:grid;grid-template-columns:repeat(3,38px);grid-template-rows:repeat(3,38px);gap:4px}
+      .nozoom .pad,.nofrigate .pad{right:8px}
+      /* optical zoom: one vertical pill (+ over −), bottom right — like a map zoom control */
+      .oz{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;background:#000a;border-radius:20px;overflow:hidden;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 1px 4px #0006}
+      .oz button{background:transparent;border-radius:0;width:40px;min-width:40px;height:40px;padding:0}
+      .oz button+button{border-top:1px solid #ffffff2e}
+      .oz button:active{background:#ffffff26}
+      .oz ha-icon{--mdc-icon-size:22px}
       .pad button{min-width:38px;height:38px;padding:0;border-radius:50%}
       .zoomv{position:absolute;left:8px;bottom:8px;display:flex;flex-direction:column;gap:6px}
       .zoomv button{pointer-events:auto}
@@ -216,6 +321,32 @@ class FastCameraCard extends HTMLElement {
       .st{position:absolute;right:8px;top:8px;z-index:2;color:#fff;font:11px Roboto,sans-serif;background:#0008;padding:1px 6px;border-radius:8px;opacity:.8}
       .hdtag{display:none}.full .hdtag{display:block}
       .nofrigate [data-a=media],.nofrigate .pad{display:none}
+      .noptz .pad,.nozoom .oz,.nofrigate .oz{display:none}
+      .zclose{display:none}.zoom .zclose{display:flex}   /* the pinch popup closes only with this button */
+      /* timeline (Frigate recordings) — in the expanded / fullscreen / pinch views, not on the tile */
+      .tl{position:absolute;left:8px;right:8px;bottom:8px;display:none;flex-direction:column;gap:6px}
+      .exp:not(.nofrigate) .tl,.full:not(.nofrigate) .tl,.zoom:not(.nofrigate) .tl{display:flex}
+      .ui.on .tl{pointer-events:auto}
+      .exp:not(.nofrigate) .pad,.full:not(.nofrigate) .pad,.zoom:not(.nofrigate) .pad,.exp:not(.nofrigate) .oz,.full:not(.nofrigate) .oz,.zoom:not(.nofrigate) .oz{bottom:86px}
+      .tlb{display:flex;gap:6px;align-items:center}.tlb .sp{flex:1}
+      .tlb button{height:32px;min-width:32px;padding:0 9px}
+      .tlb .lv{background:#000a;letter-spacing:.5px}.tlb .lv::before{content:'';width:7px;height:7px;border-radius:50%;background:#888;margin-right:6px}
+      .box:not(.pb) .tlb .lv{background:#e53935d9}.box:not(.pb) .tlb .lv::before{background:#fff;animation:fcc-blink 1.6s infinite}
+      .tlt{color:#fff;font:600 13px Roboto,sans-serif;background:#000a;border-radius:16px;padding:7px 10px;font-variant-numeric:tabular-nums}
+      .tlt:empty{display:none}
+      .trk{position:relative;height:34px;border-radius:8px;background:#000b;overflow:hidden;touch-action:none;cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff1a}
+      .trk .rec>i{position:absolute;top:0;bottom:0;background:#03a9f43d}
+      .trk .evs>i{position:absolute;top:4px;height:12px;width:3px;margin-left:-1px;border-radius:2px;background:#ffffffb0}
+      .trk .evs>i.person{background:#ff9800}.trk .evs>i.car{background:#4caf50}.trk .evs>i.dog,.trk .evs>i.cat{background:#ab47bc}
+      .trk .tks>i{position:absolute;bottom:2px;transform:translateX(-50%);color:#ffffff8c;font:10px Roboto,sans-serif;font-style:normal;white-space:nowrap}
+      .trk .tks>b{position:absolute;bottom:0;height:5px;width:1px;background:#ffffff40}
+      .trk .ph{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 6px #fff;right:0}
+      .box:not(.pb) .trk .ph{background:#e53935;box-shadow:0 0 6px #e53935}
+      .trk .hv{position:absolute;top:0;bottom:0;width:1px;background:#ffeb3b;display:none}
+      .trk .hv span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%)}
+      .trk.drag .hv{display:block}
+      video.pbv{z-index:2}.pb video.pbv{opacity:1}
+      @keyframes fcc-blink{50%{opacity:.25}}   /* ptz / ptz_zoom: auto | true | false */
       .gal,.view{position:absolute;inset:0;z-index:5;background:#000;display:none;flex-direction:column}
       .gal.on,.view.on{display:flex}
       .ghead{display:flex;align-items:center;gap:6px;padding:6px;background:#111}
@@ -229,8 +360,9 @@ class FastCameraCard extends HTMLElement {
       .view video,.view img{position:relative;flex:1;width:100%;min-height:0;object-fit:contain;pointer-events:auto;background:#000;opacity:1}
     </style>
     <div class="back"></div><ha-card><div class="box">
-      <div class="stage"><img><video class="sub" muted playsinline poster="${NOPOSTER}"></video><video class="hd" muted playsinline poster="${NOPOSTER}"></video></div>
+      <div class="stage"><img><video class="sub" muted playsinline poster="${NOPOSTER}"></video><video class="hd" muted playsinline poster="${NOPOSTER}"></video><video class="pbv" muted playsinline poster="${NOPOSTER}"></video></div>
       <div class="ld"><div class="sp"></div><div class="pg"></div></div>
+      <div class="off-ov"><div class="ic"><ha-icon icon="mdi:video-off-outline"></ha-icon></div><div class="t1">${T('noSignal')}</div><div class="t2"></div><button data-a="retry"><ha-icon icon="mdi:refresh"></ha-icon>&nbsp;${T('retry')}</button></div>
       <div class="ui"><div class="tmr"></div>
         <div class="bar">
           <button data-a="mute" title="${T('mute')}"><ha-icon icon="mdi:volume-off"></ha-icon></button>
@@ -239,15 +371,22 @@ class FastCameraCard extends HTMLElement {
           <span class="sp"></span>
           <button data-a="exp" title="${T('exp')}"><ha-icon icon="mdi:arrow-expand"></ha-icon></button>
           <button data-a="full" title="${T('full')}"><ha-icon icon="mdi:fullscreen"></ha-icon></button>
+          <button data-a="close" class="zclose" title="${T('close')}"><ha-icon icon="mdi:close"></ha-icon></button>
         </div>
         <div class="pad">
           <span></span><button data-ptz="move:up"><ha-icon icon="mdi:chevron-up"></ha-icon></button><span></span>
           <button data-ptz="move:left"><ha-icon icon="mdi:chevron-left"></ha-icon></button>
           <span></span>
           <button data-ptz="move:right"><ha-icon icon="mdi:chevron-right"></ha-icon></button>
-          <button data-ptz="zoom:out"><ha-icon icon="mdi:magnify-minus"></ha-icon></button>
-          <button data-ptz="move:down"><ha-icon icon="mdi:chevron-down"></ha-icon></button>
-          <button data-ptz="zoom:in"><ha-icon icon="mdi:magnify-plus"></ha-icon></button>
+          <span></span><button data-ptz="move:down"><ha-icon icon="mdi:chevron-down"></ha-icon></button><span></span>
+        </div>
+        <div class="tl">
+          <div class="tlb"><button data-t="live" class="lv">${T('live')}</button><button data-t="back" title="${T('back10')}"><ha-icon icon="mdi:rewind-10"></ha-icon></button><button data-t="fwd" title="${T('fwd10')}"><ha-icon icon="mdi:fast-forward-10"></ha-icon></button><button data-t="rate">1×</button><span class="tlt"></span><span class="sp"></span><button data-t="win">${T('win')[3600]}</button></div>
+          <div class="trk"><div class="rec"></div><div class="evs"></div><div class="ph"></div><div class="hv"><span></span></div><div class="tks"></div></div>
+        </div>
+        <div class="oz">
+          <button data-ptz="zoom:in" title="${T('zin')}"><ha-icon icon="mdi:plus"></ha-icon></button>
+          <button data-ptz="zoom:out" title="${T('zout')}"><ha-icon icon="mdi:minus"></ha-icon></button>
         </div>
       </div>
       <div class="gal"><div class="ghead"><button data-g="close" title="${T('live')}"><ha-icon icon="mdi:cctv"></ha-icon></button><span class="t">${T('events')}</span><button data-g="reload" title="${T('reload')}"><ha-icon icon="mdi:refresh"></ha-icon></button></div><div class="grid"></div></div>
@@ -255,7 +394,7 @@ class FastCameraCard extends HTMLElement {
       <div class="name"></div><div class="st"></div>
     </div></ha-card>`;
     const $ = s => r.querySelector(s);
-    this.box = $('.box'); this.backEl = $('.back'); this.backEl.addEventListener('click', () => { if (Date.now() - (this._openedAt || 0) > 500) this._setMode('tile'); });  /* Android fires a ghost click right after a double-tap — ignore it */
+    this.card = $('ha-card'); this.box = $('.box'); this.backEl = $('.back'); this.backEl.addEventListener('click', () => { if (this.mode !== 'zoom' && Date.now() - (this._openedAt || 0) > 500) this._setMode('tile'); });  /* Android fires a ghost click right after a double-tap — ignore it */
     this.stage = $('.stage'); this.img = $('img'); this.ui = $('.ui'); this.st = $('.st');
     this.subV = $('video.sub'); this.hdV = $('video.hd');
     this.muted = true; this.z = { s: 1, x: 0, y: 0 };
@@ -271,11 +410,34 @@ class FastCameraCard extends HTMLElement {
       if (g === 'close') this._closeMedia(); else if (g === 'back') this._closeView(); else if (g === 'reload') this._loadEvents(); }));
     [this.gal, this.view].forEach(el => ['pointerdown','pointerup','pointermove','dblclick','wheel'].forEach(t => el.addEventListener(t, e => e.stopPropagation())));
     this._gestures();
-    this._vis = () => document.visibilityState === 'visible' ? this._start() : this._stopAll();
+    this.pbV = $('video.pbv'); this.trk = $('.trk');
+    r.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); this._tlAct(b.dataset.t); this._showUi(true); }));
+    this._tlGestures();
+    this._vis = () => { if (this._pb) { document.visibilityState === 'visible' ? this.pbV.play().catch(() => {}) : this.pbV.pause(); return; }
+      // a short hide (screen rotation, notification shade, quick app switch) does not drop the streams: stop only after hide_grace ms
+      clearTimeout(this._hideT);
+      if (document.visibilityState === 'visible') { if (this._hidStop || !this.sub?.live) { this._hidStop = false; this._start(); } }
+      else { const g = this._hideGrace ?? 2500; const stop = () => { this._hidStop = true; this._stopAll(); }; g ? this._hideT = setTimeout(stop, g) : stop(); } };
   }
 
-  connectedCallback() { document.addEventListener('visibilitychange', this._vis); this._start(); }
-  disconnectedCallback() { document.removeEventListener('visibilitychange', this._vis); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._stopAll(); }
+  connectedCallback() { document.addEventListener('visibilitychange', this._vis); this._start();
+    // phone rotation (like YouTube): an open view (expanded / pinch popup) goes fullscreen in landscape and comes back in portrait;
+    // any viewport change re-fits the popup
+    this._mq = this._mq || matchMedia('(orientation: landscape)');
+    this._orient = this._orient || (() => this._onOrient(this._mq.matches));
+    this._refit = this._refit || (() => { if (this.mode === 'zoom') { const w = this.card.getBoundingClientRect().width;   // the tile may have a new size (rotation / window resize)
+        if (w > 0 && Math.abs(w - this._tileW) > 1) { this._tileH *= w / this._tileW; this._tileW = w; Object.assign(this.stage.style, { width: w + 'px', height: this._tileH + 'px' }); }
+        this._zoomTo(this.z.s); } else if (this.mode === 'full' || this.mode === 'exp') { this._clamp(); this._apply(); } });
+    this._mq.addEventListener?.('change', this._orient); addEventListener('resize', this._refit); window.visualViewport?.addEventListener('resize', this._refit); }
+  _onOrient(landscape, force) {
+    if (!force && !matchMedia('(pointer: coarse)').matches) return;          // phones / tablets only
+    if (landscape && (this.mode === 'exp' || this.mode === 'zoom')) { this._autoFull = this.mode; this._setMode('full'); }
+    else if (!landscape && this._autoFull && this.mode === 'full') { const back = this._autoFull; this._autoFull = null;
+      if (back === 'zoom') this._zoomKeep = { w: this._tileW, h: this._tileH };   // the box is fullscreen now — reuse the tile size
+      this._setMode(back); }
+    else if (!landscape) this._autoFull = null;
+  }
+  disconnectedCallback() { document.removeEventListener('visibilitychange', this._vis); this._mq?.removeEventListener?.('change', this._orient); removeEventListener('resize', this._refit); window.visualViewport?.removeEventListener('resize', this._refit); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._stopAll(); }
 
   _start() { if (!this.c || !this._hass || document.visibilityState !== 'visible') return; if (!this._kind) this._resolve();
     this._snapshot(false); this._startSub(); if (this.isFull) this._startHd(); }
@@ -296,8 +458,22 @@ class FastCameraCard extends HTMLElement {
         this.hd.stop(); this._st('SD'); this._ld(); }
     }, 1000);
   }
-  _startSub() { this._st(''); this.box.classList.add('wait'); this.sub.start(this.subSrc, () => this._st('')); }
-  _stopAll() { this.sub && this.sub.stop(); this.hd && this.hd.stop(); }
+  _startSub() { this._st(''); this.box.classList.add('wait'); clearTimeout(this._offT);
+    this._offT = setTimeout(() => { if (!this.sub?.live) this._setOff(true, T('conn')); }, 9000);     // no picture after 9 s → "no signal" screen
+    this.sub.start(this.subSrc, () => { this._st(''); this._fails = 0; this._setOff(false); }); }
+  // sub-stream dropped / failed: retry with back-off (0.5, 1, 2, 4, 8, 15 s…); from the 3rd failure in a row show the "no signal" screen
+  _subFailed() { if (document.visibilityState !== 'visible' || !this.isConnected) return;
+    const n = this._fails = (this._fails || 0) + 1, ms = Math.min(15000, 500 * 2 ** (n - 1));
+    if (n >= 3 || this.box.classList.contains('off')) this._setOff(true, null, ms);
+    clearTimeout(this._rt); this._rt = setTimeout(() => this._startSub(), ms); }
+  _setOff(on, text, ms) { const b = this.box, t2 = this.shadowRoot.querySelector('.off-ov .t2');
+    clearInterval(this._cd); clearInterval(this._offSnap);
+    b.classList.toggle('off', !!on); if (!on) return;
+    if (ms) { const end = Date.now() + ms, tick = () => { const n = Math.ceil((end - Date.now()) / 1000); t2.textContent = n > 0 ? T('reconn').replace('{n}', n) : T('conn'); };
+      tick(); this._cd = setInterval(tick, 500); } else t2.textContent = text || '';
+    this._snapshot(false); this._offSnap = setInterval(() => this._snapshot(false), 15000); }   // keep the still picture fresh while the stream is down
+  _retryNow() { clearTimeout(this._rt); this._fails = 0; this._setOff(true, T('conn')); this.sub.stop(); this._startSub(); }
+  _stopAll() { clearTimeout(this._rt); clearTimeout(this._offT); clearInterval(this._cd); clearInterval(this._offSnap); this.sub && this.sub.stop(); this.hd && this.hd.stop(); }
   // loading state: .wait = no live video yet (spinner + progress bar over the snapshot / skeleton), .hdwait = live sub, HD still loading
   _ld() { if (!this.box) return; const live = this.sub?.live || this.hd?.live;
     this.box.classList.toggle('wait', !live); this.box.classList.toggle('hdwait', !!live && this.isFull && !this.hd?.live && !(this._hdSlowUntil > Date.now())); }
@@ -316,12 +492,22 @@ class FastCameraCard extends HTMLElement {
     else if (a === 'full') this._setMode(this.mode === 'full' ? 'tile' : 'full');
     else if (a === 'exp') this._setMode(this.mode === 'exp' ? 'tile' : 'exp');
     else if (a === 'media') this._openMedia();
+    else if (a === 'retry') this._retryNow();
+    else if (a === 'close') this._setMode('tile');
     else if (a[0] === 'z') this._zoomTo(+a.slice(1));
   }
-  get isFull() { return this.mode === 'full' || this.mode === 'exp'; }
+  get isFull() { return this.mode === 'full' || this.mode === 'exp' || this.mode === 'zoom'; }
   _setMode(m) {
     const prev = this.mode || 'tile'; if (m === prev) return; this.mode = m; this._openedAt = Date.now();
-    this.box.classList.toggle('full', m === 'full'); this.box.classList.toggle('exp', m === 'exp'); this.backEl.classList.toggle('on', m === 'exp');
+    if (m === 'zoom') { const r = this.box.getBoundingClientRect();      // picture keeps the tile geometry, the popup grows around it from the tile's place
+      this._tileW = r.width; this._tileH = r.height; this._tileCx = r.left + r.width / 2; this._tileCy = r.top + r.height / 2;
+      if (this._zoomKeep) { const k = this._zoomKeep, w = this.card.getBoundingClientRect().width || k.w; this._tileW = w; this._tileH = k.h * w / k.w; this._zoomKeep = null; }
+      this.card.style.minHeight = this.card.getBoundingClientRect().height + 'px';      // the tile keeps its place in the page
+      Object.assign(this.box.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+      Object.assign(this.stage.style, { width: this._tileW + 'px', height: this._tileH + 'px', right: 'auto', bottom: 'auto' }); }
+    if (prev === 'zoom') { Object.assign(this.box.style, { left: '', top: '', height: '', width: '' }); Object.assign(this.stage.style, { height: '', width: '', right: '', bottom: '' });
+      this.card.style.minHeight = ''; }
+    this.box.classList.toggle('full', m === 'full'); this.box.classList.toggle('exp', m === 'exp'); this.box.classList.toggle('zoom', m === 'zoom'); this.backEl.classList.toggle('on', m === 'exp' || m === 'zoom');
     const r = this.shadowRoot;
     r.querySelector('[data-a=full] ha-icon').setAttribute('icon', m === 'full' ? 'mdi:fullscreen-exit' : 'mdi:fullscreen');
     r.querySelector('[data-a=exp] ha-icon').setAttribute('icon', m === 'exp' ? 'mdi:arrow-collapse' : 'mdi:arrow-expand');
@@ -331,9 +517,87 @@ class FastCameraCard extends HTMLElement {
       document.addEventListener('fullscreenchange', this._fsx); }
     else if (this._fsx) document.removeEventListener('fullscreenchange', this._fsx);
     this._zoomTo(1);
-    if (m === 'tile') { clearInterval(this._hdChk); this.hd?.stop(); this._st(''); this._ld(); document.removeEventListener('keydown', this._esc || (() => {})); return; }
+    if (m === 'tile' && this._pb) this._goLive(true);
+    if (m !== 'tile' && prev === 'tile') this._tlLoad();
+    if (m === 'tile') { clearInterval(this._hdChk); clearInterval(this._tlIv); this.hd?.stop(); this._st(''); this._ld(); document.removeEventListener('keydown', this._esc || (() => {})); return; }
     this._esc = this._esc || (e => { if (e.key !== 'Escape') return; if (this.view.classList.contains('on')) this._closeView(); else if (this.gal.classList.contains('on')) this._closeMedia(); else this._setMode('tile'); }); document.addEventListener('keydown', this._esc);
     if (prev === 'tile') this._startHd();   // sub keeps playing until HD has a frame
+  }
+  // ───── timeline: Frigate recordings (continuous) + event marks; drag to go back in time, LIVE to return ─────
+  get _win() { return this._tlWin || 3600; }
+  async _tlLoad() {
+    if (this._kind !== 'frigate' || this.base) return;
+    clearInterval(this._tlIv); this._tlIv = setInterval(() => this._tlLoad(), 60000);
+    const now = Date.now() / 1000, from = now - this._win, h = this._hass, k = this._tlKey = {};
+    const J = r => typeof r === 'string' ? JSON.parse(r) : r;
+    const [rec, ev] = await Promise.all([
+      h.callWS({ type: 'frigate/recordings/get', instance_id: this.inst, camera: this.cam, after: Math.floor(from), before: Math.ceil(now) }).then(J).catch(() => []),
+      h.callWS({ type: 'frigate/events/get', instance_id: this.inst, cameras: [this.cam], after: Math.floor(from), before: Math.ceil(now), limit: 300 }).then(J).catch(() => []) ]);
+    if (this._tlKey !== k) return;
+    const ranges = []; for (const g of (rec || []).map(x => [x.start_time, x.end_time]).sort((a, b) => a[0] - b[0])) {
+      const l = ranges[ranges.length - 1]; if (l && g[0] - l[1] < Math.max(3, this._win / 600)) l[1] = Math.max(l[1], g[1]); else ranges.push([...g]); }
+    this._tl = { from, now, ranges, ev: ev || [] }; this._tlDraw();
+  }
+  _tlX(t) { const { from, now } = this._tl || { from: 0, now: 1 }; return Math.max(0, Math.min(100, (t - from) / (now - from) * 100)); }
+  _tlT(clientX) { const r = this.trk.getBoundingClientRect(), { from, now } = this._tl; return from + Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * (now - from); }
+  _tlDraw() {
+    const tl = this._tl; if (!tl) return; const R = this.shadowRoot, pct = v => v.toFixed(3) + '%';
+    R.querySelector('.rec').innerHTML = tl.ranges.map(([a, b]) => `<i style="left:${pct(this._tlX(a))};width:${pct(this._tlX(b) - this._tlX(a))}"></i>`).join('');
+    R.querySelector('.evs').innerHTML = tl.ev.map(e => `<i class="${e.label || ''}" style="left:${pct(this._tlX(e.start_time))}" title="${e.label || ''}"></i>`).join('');
+    const step = this._win <= 3600 ? 900 : this._win <= 21600 ? 3600 : 4 * 3600, fmt = t => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    let tks = ''; for (let t = Math.ceil(tl.from / step) * step; t < tl.now - step / 3; t += step) { const x = this._tlX(t); if (x > 4 && x < 96) tks += `<b style="left:${pct(x)}"></b><i style="left:${pct(x)}">${fmt(t)}</i>`; }
+    R.querySelector('.tks').innerHTML = tks; this._tlHead();
+  }
+  _tlHead() { const ph = this.shadowRoot.querySelector('.ph'), t = this._pbNow(); ph.style.left = (t == null ? 100 : this._tlX(t)) + '%';
+    this.shadowRoot.querySelector('.tlt').textContent = t == null ? '' : new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) +
+      (new Date(t * 1000).toDateString() !== new Date().toDateString() ? ' · ' + new Date(t * 1000).toLocaleDateString([], { day: '2-digit', month: '2-digit' }) : ''); }
+  _pbNow() { return this._pb ? this._pb.t0 + (this.pbV.currentTime || 0) : null; }
+  _tlGestures() {
+    const trk = this.trk, hv = this.shadowRoot.querySelector('.hv'), lab = hv.querySelector('span');
+    const show = x => { const t = this._tlT(x), r = trk.getBoundingClientRect(); hv.style.left = (x - r.left) + 'px';
+      lab.textContent = Date.now() / 1000 - t < 5 ? T('live') : new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      this.shadowRoot.querySelector('.tlt').textContent = lab.textContent; return t; };
+    let down = false;
+    ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'dblclick', 'click'].forEach(n => trk.addEventListener(n, e => e.stopPropagation()));
+    trk.addEventListener('pointerdown', e => { if (!this._tl) return; down = true; trk.setPointerCapture?.(e.pointerId); trk.classList.add('drag'); show(e.clientX); this._showUi(true); });
+    trk.addEventListener('pointermove', e => { if (down) show(e.clientX); });
+    const end = e => { if (!down) return; down = false; trk.classList.remove('drag'); const t = this._tlT(e.clientX); this._showUi();
+      if (e.type === 'pointerup') this._seek(t); else this._tlHead(); };
+    trk.addEventListener('pointerup', end); trk.addEventListener('pointercancel', end);
+  }
+  _tlAct(a) {
+    const now = Date.now() / 1000, cur = this._pbNow() ?? now;
+    if (a === 'live') this._goLive();
+    else if (a === 'back') this._seek(cur - 10);
+    else if (a === 'fwd') this._pb && this._seek(cur + 10);
+    else if (a === 'rate') { const r = [1, 2, 4, 8], n = r[(r.indexOf(this._rate || 1) + 1) % r.length]; this._rate = n; this.pbV.playbackRate = n;
+      this.shadowRoot.querySelector('[data-t=rate]').textContent = n + '×'; }
+    else if (a === 'win') { const w = [3600, 21600, 86400], n = w[(w.indexOf(this._win) + 1) % w.length]; this._tlWin = n;
+      this.shadowRoot.querySelector('[data-t=win]').textContent = T('win')[n]; this._tlLoad(); }
+  }
+  // play recordings from time t (Frigate VOD = HLS through the HA Frigate proxy); within 5 s of now → live
+  async _seek(t) {
+    const now = Date.now() / 1000; if (t >= now - 5) return this._goLive();
+    t = Math.max(t, now - 86400 * 30); const k = this._pbKey = {};
+    if (!this._pb) { this._stopAll(); this.box.classList.add('pb'); this._setOff(false); }
+    this._pb = { t0: Math.floor(t) }; this._tlHead(); this.box.classList.add('wait'); this._showUi(true);   // controls stay while watching a recording
+    const end = Math.min(Math.floor(now), Math.floor(t) + 3600);
+    let url; try { url = this._hass.hassUrl((await this._hass.callWS({ type: 'auth/sign_path', path: `/api/frigate/${this.inst}/vod/${this.cam}/start/${Math.floor(t)}/end/${end}/index.m3u8`, expires: 3600 })).path); } catch (e) { console.warn('fast-camera-card vod', e); }
+    if (this._pbKey !== k || !url) return;
+    const v = this.pbV; this._pbHls?.destroy(); this._pbHls = null;
+    const Hls = v.canPlayType('application/vnd.apple.mpegurl') ? null : await loadHls().catch(() => null);
+    if (this._pbKey !== k) return;
+    if (Hls && Hls.isSupported()) { const hls = this._pbHls = new Hls({ maxBufferLength: 20 }); hls.loadSource(url); hls.attachMedia(v); } else v.src = url;
+    v.muted = this.muted; v.playbackRate = this._rate || 1;
+    v.onplaying = () => { if (this._pbKey === k) { this.box.classList.remove('wait'); v.playbackRate = this._rate || 1; } };
+    v.ontimeupdate = () => { if (this._pbKey === k) this._tlHead(); };
+    v.onended = () => { if (this._pbKey === k) this._seek(this._pb.t0 + (v.duration || 0) + 0.5); };   // next hour, or live once we reach now
+    v.play().catch(() => {});
+  }
+  _goLive(quiet) {
+    this._pbKey = null; this._pbHls?.destroy(); this._pbHls = null; const v = this.pbV; v.onended = v.ontimeupdate = v.onplaying = null; v.removeAttribute('src'); v.load();
+    const was = !!this._pb; this._pb = null; this.box.classList.remove('pb'); this._tlHead();
+    if (was && !quiet) { this._start(); this._showUi(); } else if (was) { this._snapshot(false); this._startSub(); }
   }
   async _openMedia() { this.gal.classList.add('on'); this.ui.classList.remove('on'); await this._loadEvents(); }
   _closeMedia() { this._closeView(); this.gal.classList.remove('on'); }
@@ -364,6 +628,17 @@ class FastCameraCard extends HTMLElement {
     if (e.has_clip) { this.vi.style.display = 'none'; this.vv.style.display = ''; this.vv.muted = this.muted; this.vv.src = this._evUrl(e.id, 'clip'); this.vv.play().catch(() => {}); }
     else { this.vv.style.display = 'none'; this.vi.style.display = ''; this.vi.src = this._evUrl(e.id, 'snapshot'); }
   }
+  // PTZ buttons: `ptz` (pan/tilt arrows) and `ptz_zoom` (optical zoom ±): auto = what Frigate reports for the camera (ONVIF), true / false = force.
+  // Note: some cameras report pan/tilt over ONVIF without having motors (e.g. Reolink RLC-511WA) — set `ptz: false` for those.
+  async _ptzCaps(frigate) {
+    const c = this.c, b = this.box, set = (pt, zm) => { b.classList.toggle('noptz', !pt); b.classList.toggle('nozoom', !zm); };
+    const want = v => v === true || v === 'true' ? true : v === false || v === 'false' ? false : null;
+    let pt = want(c.ptz), zm = want(c.ptz_zoom); set(!!pt, !!zm);
+    if (!frigate || (pt !== null && zm !== null)) return;
+    let f = []; try { let r = await this._hass.callWS({ type: 'frigate/ptz/info', instance_id: this.inst, camera: this.cam });
+      if (typeof r === 'string') r = JSON.parse(r); f = r?.features || []; } catch (_) {}
+    set(pt ?? f.includes('pt'), zm ?? (f.includes('zoom') || f.includes('zoom-r')));
+  }
   _ptz(action, argument) {
     if (!this._hass || this._kind === 'webrtc') return;
     const data = { entity_id: this.c.entity, action }; if (argument) data.argument = argument;
@@ -371,10 +646,28 @@ class FastCameraCard extends HTMLElement {
   }
 
   _apply() { const z = this.z; this.stage.style.transform = `translate(${z.x}px,${z.y}px) scale(${z.s})`; }
+  // contain modes (full / zoom) letterbox the picture: clamp to the picture itself, centre it while it is smaller than the box
   _clamp() { const w = this.box.clientWidth, h = this.box.clientHeight, z = this.z;
-    z.x = Math.min(0, Math.max(w - w * z.s, z.x)); z.y = Math.min(0, Math.max(h - h * z.s, z.y)); }
+    if (this.mode === 'zoom') { z.x = Math.min(0, Math.max(w - this._tileW * z.s, z.x)); z.y = Math.min(0, Math.max(h - this._tileH * z.s, z.y)); return; }
+    if (this.mode !== 'full') { z.x = Math.min(0, Math.max(w - w * z.s, z.x)); z.y = Math.min(0, Math.max(h - h * z.s, z.y)); return; }
+    const v = this.hd?.live ? this.hdV : this.sub?.live ? this.subV : null;
+    const ar = (v && v.videoWidth && v.videoHeight) ? v.videoWidth / v.videoHeight : (this.img.naturalWidth ? this.img.naturalWidth / this.img.naturalHeight : 4 / 3);
+    const cw = Math.min(w, h * ar), ch = cw / ar, ox = (w - cw) / 2, oy = (h - ch) / 2;
+    const fit = (pos, o, c, size) => c * z.s <= size ? (size - c * z.s) / 2 - o * z.s : Math.min(-o * z.s, Math.max(size - (o + c) * z.s, pos));
+    z.x = fit(z.x, ox, cw, w); z.y = fit(z.y, oy, ch, h); }
   _zoomTo(s, cx, cy) { const w = this.box.clientWidth, h = this.box.clientHeight, z = this.z;
-    cx ??= w / 2; cy ??= h / 2; const k = s / z.s; z.x = cx - (cx - z.x) * k; z.y = cy - (cy - z.y) * k; z.s = s; this._clamp(); this._apply(); }
+    cx ??= w / 2; cy ??= h / 2; const k = s / z.s; z.x = cx - (cx - z.x) * k; z.y = cy - (cy - z.y) * k; z.s = s;
+    // pinch popup: size follows the pinch (tile × zoom), max 96% of the screen width and 90% of its height;
+    // always centred on the screen (from 1× on); the picture stays under the fingers while it grows
+    if (this.mode === 'zoom') { const vv = window.visualViewport, vh = vv?.height || innerHeight, vw = vv?.width || innerWidth, b = this.box;
+      const x0 = parseFloat(b.style.left) || 0, y0 = parseFloat(b.style.top) || 0;
+      const W = Math.round(Math.min(vw * 0.96, Math.max(this._tileW, this._tileW * s))), H = Math.round(Math.min(vh * 0.9, Math.max(this._tileH, this._tileH * s)));   // never wider / taller than the screen (e.g. right after a rotation)
+      const fit = (c, size, view) => size >= view ? (view - size) / 2 : Math.max(Math.min(8, (view - size) / 2), Math.min(view - size - Math.min(8, (view - size) / 2), c - size / 2));
+      const cx = vw / 2, cy = vh / 2;
+      const x = Math.round(fit(cx, W, vw)), y = Math.round(fit(cy, H, vh));
+      Object.assign(b.style, { left: x + 'px', top: y + 'px', width: W + 'px', height: H + 'px' });
+      z.x -= x - x0; z.y -= y - y0; }
+    this._clamp(); this._apply(); }
   _toggleUi() { if (this.ui.classList.contains('on')) { clearTimeout(this._uit); this.ui.classList.remove('on'); } else this._showUi(); }
   // controls auto-hide after ui_timeout seconds (default 6, 0 = never); a thin line on top shows the countdown
   _showUi(hold) { this.ui.classList.add('on'); clearTimeout(this._uit);
@@ -386,26 +679,47 @@ class FastCameraCard extends HTMLElement {
   _gestures() {
     const pts = new Map(); let start = null, lastTap = 0, moved = false;
     const box = this.box;
-    const P = e => { const r = box.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    // pointer positions are kept in client coords: the box itself moves/grows when the zoom view opens mid-gesture
+    const P = e => ({ x: e.clientX, y: e.clientY });
+    const L = p => { const r = box.getBoundingClientRect(); return { x: p.x - r.left, y: p.y - r.top }; };
+    const rebase = () => { start = { z: { ...this.z }, pts: new Map([...pts].map(([k, v]) => [k, { ...v }])) }; };
     box.addEventListener('pointerdown', e => { this._ptype = e.pointerType; if (e.target.closest && e.target.closest('button')) return;
-      box.setPointerCapture(e.pointerId); pts.set(e.pointerId, P(e)); moved = false;
-      start = { z: { ...this.z }, pts: new Map([...pts].map(([k, v]) => [k, { ...v }])) }; });
+      box.setPointerCapture(e.pointerId); pts.set(e.pointerId, P(e)); moved = false; rebase(); });
     box.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, P(e));
       const a = [...start.pts.values()], b = [...pts.values()];
       if (b.length >= 2 && a.length >= 2) { moved = true;
         const d0 = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), d1 = Math.hypot(b[0].x - b[1].x, b[0].y - b[1].y);
-        const s = Math.min(8, Math.max(1, start.z.s * d1 / d0)); const cx = (b[0].x + b[1].x) / 2, cy = (b[0].y + b[1].y) / 2;
-        this.z = { ...start.z }; this._zoomTo(s, cx, cy);
-      } else if (b.length === 1 && this.z.s > 1) { const dx = b[0].x - a[0].x, dy = b[0].y - a[0].y;
+        // pinch-out on a tile: open the zoom view (all available height, HD starts loading) and keep zooming from there
+        if ((this.mode || 'tile') === 'tile' && d1 / d0 > 1.1) { this._setMode('zoom'); rebase(); return; }
+        const s = Math.min(8, Math.max(1, start.z.s * d1 / d0)); const c = L({ x: (b[0].x + b[1].x) / 2, y: (b[0].y + b[1].y) / 2 });
+        this.z = { ...start.z }; this._zoomTo(s, c.x, c.y);
+      } else if (b.length === 1 && Math.abs(b[0].x - a[0].x) + Math.abs(b[0].y - a[0].y) > 10) moved = true;   // a drag is not a tap
+      if (b.length === 1 && this.z.s > 1) { const dx = b[0].x - a[0].x, dy = b[0].y - a[0].y;
         if (Math.abs(dx) + Math.abs(dy) > 4) moved = true; this.z.x = start.z.x + dx; this.z.y = start.z.y + dy; this._clamp(); this._apply(); } });
-    const up = e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId);
-      start = { z: { ...this.z }, pts: new Map([...pts].map(([k, v]) => [k, { ...v }])) };
+    const up = e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); rebase();
+      // zoom view pinched back to 1× and released → back to the tile (stops HD)
+      if (pts.size === 0 && moved && this.mode === 'zoom' && this.z.s <= 1.02) { this._zoomTo(1); return; }   // pinched back to 1×: the popup stays (close button only)
       if (pts.size === 0 && !moved && e.pointerType === 'mouse') { this._toggleUi(); return; }
       if (pts.size === 0 && !moved) { const now = Date.now();
         if (now - lastTap < 350) { this._setMode(this.mode === 'tile' || !this.mode ? 'exp' : 'tile');; lastTap = 0; } else { lastTap = now; this._toggleUi(); } } };
     box.addEventListener('dblclick', e => { if (this._ptype && this._ptype !== 'mouse') return; if (e.target.closest && e.target.closest('button')) return; this._setMode(this.mode === 'tile' || !this.mode ? 'exp' : 'tile'); });
-    box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
-    box.addEventListener('wheel', e => { e.preventDefault(); { const p = P(e); this._zoomTo(Math.min(8, Math.max(1, this.z.s * (e.deltaY < 0 ? 1.2 : 1 / 1.2))), p.x, p.y); }; }, { passive: false });
+    // tile is touch-action:pan-y so one finger scrolls the page. A second finger must not let the browser start a scroll
+    // (that would cancel the pinch): with 2+ touches the touch events are taken here.
+    const two = e => { if (e.touches.length >= 2 && e.cancelable) e.preventDefault(); };
+    box.addEventListener('touchstart', two, { passive: false }); box.addEventListener('touchmove', two, { passive: false });
+    box.addEventListener('pointerup', up);
+    // pointercancel = the browser took the gesture (page scroll over a tile): forget the finger, never treat it as a tap
+    box.addEventListener('pointercancel', e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); moved = true; rebase(); });
+    // wheel: trackpad pinch / Ctrl+wheel zooms smoothly (scale follows the gesture, not a fixed step per event — a trackpad
+    // fires dozens of events per pinch). On a tile a plain wheel scrolls the page; only a pinch opens the zoom view.
+    box.addEventListener('wheel', e => {
+      const pinch = e.ctrlKey, tile = (this.mode || 'tile') === 'tile';
+      if (tile && !pinch) return;
+      e.preventDefault();
+      const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+      if (tile) { if (dy >= 0) return; this._setMode('zoom'); }
+      const s = Math.min(8, Math.max(1, this.z.s * Math.exp(-dy * (pinch ? 0.01 : 0.002))));
+      const p = L(P(e)); this._zoomTo(s, p.x, p.y); }, { passive: false });
   }
 }
 customElements.define('fast-camera-card', FastCameraCard);

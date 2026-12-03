@@ -38,13 +38,17 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
   await sleep(450); c._showUi(); const tout = (c.c.ui_timeout ?? 6) * 1000;
   await sleep(tout / 2); ok('countdown running', parseFloat(getComputedStyle(R.querySelector('.tmr')).width) > 0);
   await sleep(tout / 2 + 300); ok(`controls auto-hide after ${tout / 1000} s`, !c.ui.classList.contains('on'));
+  { const hid = sel => !R.querySelector(sel).getClientRects().length, cfg = c.c.ptz;
+    ok('PTZ arrows follow config (ptz: ' + (cfg ?? 'auto') + ')', cfg === false ? hid('[data-ptz="move:up"]') : cfg === true ? !hid('[data-ptz="move:up"]') : true, hid('[data-ptz="move:up"]') ? 'hidden' : 'shown'); }
   if (frigate) {
+  const ptzCls = [...c.box.classList].filter(x => x === 'noptz' || x === 'nozoom'); c.box.classList.remove('noptz', 'nozoom');   // press logic tested even when the buttons are off
   const up = R.querySelector('[data-ptz="move:up"]'); c._showUi();
   up.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, bubbles: true }));
   await sleep(tout + 500); ok('controls stay while PTZ held', c.ui.classList.contains('on'));
   up.dispatchEvent(new PointerEvent('pointerup', { pointerId: 9, bubbles: true }));
   ok('PTZ move + stop sent (mocked)', ptzCalls.join() === 'move:up,stop', ptzCalls.join());
   await sleep(tout + 300); ok('controls hide after PTZ release', !c.ui.classList.contains('on'));
+  c.box.classList.add(...ptzCls);
   } else ok('PTZ / events hidden for non-Frigate camera', getComputedStyle(R.querySelector('.pad')).display === 'none');
 
   // 3. double-tap → expand, Android ghost click ignored, HD comes up without backlog replay
@@ -66,7 +70,7 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
   ok('HD still live (no watchdog restart)', c.hd.live);
 
   // 4b. slow link → falls back to the sub-stream instead of slow-motion HD (Frigate/MSE only)
-  if (c.hd.rate) { const real = c.hd.rate; c.hd.rate = () => 0.3; await sleep(3600);
+  if (c.hd.rate && c.hd.kind !== 'webrtc') { const real = c.hd.rate;   // WebRTC adapts its bitrate itself c.hd.rate = () => 0.3; await sleep(3600);
     ok('slow link → HD stopped, SD shown', !c.hd.live && c.st.textContent === 'SD' && c.sub.live, c.st.textContent);
     ok('no HD loader in SD fallback', !box.classList.contains('hdwait'));
     c.hd.rate = real; c._hdSlowUntil = 0; }
@@ -83,6 +87,97 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
 
   // 7. digital zoom
   c._zoomTo(2); ok('zoom 2×', c.z.s === 2); c._zoomTo(1); ok('zoom back 1×', c.z.s === 1);
+  // 7b. pinch on a tile → zoom view (full height, HD), pinch back to 1× + release → tile
+  { let O = null;   // fingers stay where they touched (screen coords) — the popup moves under them
+    const pe = (t, id, x, y) => { if (!O) { const r = box.getBoundingClientRect(); O = { x: r.left + r.width / 2, y: r.top + r.height / 2 }; } box.dispatchEvent(new PointerEvent(t, { pointerId: id, pointerType: 'touch', clientX: O.x + x, clientY: O.y + y, bubbles: true })); };
+    if (c.mode && c.mode !== 'tile') c._setMode('tile');
+    const host0 = c.getBoundingClientRect();
+    pe('pointerdown', 31, -30, 0); pe('pointerdown', 32, 30, 0);
+    for (let i = 1; i <= 8; i++) { pe('pointermove', 31, -30 - i * 10, 0); pe('pointermove', 32, 30 + i * 10, 0); }
+    ok('pinch opens zoom view', c.mode === 'zoom');
+    { const h1 = c.getBoundingClientRect(), r = box.getBoundingClientRect(), vh = window.visualViewport?.height || innerHeight;
+      ok('pinch opens a popup — page layout does not move', Math.abs(h1.height - host0.height) < 1 && Math.abs(h1.top - host0.top) < 1 && getComputedStyle(box).position === 'fixed' && c.backEl.classList.contains('on'), `card ${Math.round(host0.height)}→${Math.round(h1.height)} px`);
+      ok('popup stays on screen', r.top >= -1 && r.bottom <= vh + 1, `y ${Math.round(r.top)}–${Math.round(r.bottom)} of ${Math.round(vh)}`);
+      const vw = window.visualViewport?.width || innerWidth, full = r.height >= vh * 0.9 - 2 || r.width >= vw * 0.96 - 2;
+      ok('popup is centred on screen', (Math.abs(r.left + r.width / 2 - vw / 2) < 3 && Math.abs(r.top + r.height / 2 - vh / 2) < 3), `centre ${Math.round(r.left + r.width / 2)},${Math.round(r.top + r.height / 2)} vs ${Math.round(vw / 2)},${Math.round(vh / 2)}`); }
+    { const hb = box.getBoundingClientRect().height, vh = window.visualViewport?.height || innerHeight, want = Math.min(c._tileH * c.z.s, vh * 0.9);
+      ok('card height follows the pinch (max 90% of screen)', Math.abs(hb - Math.max(c._tileH, want)) < 3 && hb <= vh * 0.9 + 1, `${Math.round(hb)} px, tile ${c._tileH} × ${c.z.s.toFixed(2)}, 90% = ${Math.round(vh * 0.9)}`); }
+    { const r = box.getBoundingClientRect(), st = c.stage.getBoundingClientRect();
+      ok('zoomed picture stays inside the card frame', getComputedStyle(box).overflow === 'hidden' && st.left <= r.left + 1 && st.right >= r.right - 1 && st.top <= r.top + 1 && st.bottom >= r.bottom - 1, `card ${Math.round(r.height)} px, picture ${Math.round(st.height)} px`); }
+    ok('pinch keeps zooming in the zoom view', c.z.s > 1.2, c.z.s.toFixed(2));
+    { const wb = box.getBoundingClientRect(), vw = window.visualViewport?.width || innerWidth, want = Math.max(c._tileW, Math.min(c._tileW * c.z.s, vw * 0.96));
+      ok('card width follows the pinch (max 96%, on screen)', Math.abs(wb.width - want) < 3 && wb.left >= -1 && wb.right <= vw + 1, `${Math.round(wb.width)} px, want ${Math.round(want)}, x ${Math.round(wb.left)}–${Math.round(wb.right)} of ${Math.round(vw)}`); }
+    const tHdZ = await until(() => c.hd.live, 10000); ok('HD in zoom view < 6 s', tHdZ >= 0 && tHdZ < 6000, tHdZ + ' ms');
+    for (let i = 1; i <= 12; i++) { pe('pointermove', 31, -110 + i * 9, 0); pe('pointermove', 32, 110 - i * 9, 0); }
+    pe('pointerup', 31, -2, 0); pe('pointerup', 32, 2, 0); await sleep(100);
+    ok('pinch back to 1× keeps the popup open', c.mode === 'zoom' && c.z.s === 1, c.mode + ' z=' + c.z.s.toFixed(2));
+    c.backEl.click(); await sleep(50); ok('backdrop tap does not close the popup', c.mode === 'zoom', c.mode);
+    R.querySelector('[data-a=close]').click(); await sleep(100); ok('close button → tile, HD stopped', (c.mode || 'tile') === 'tile' && !c.hd.live, c.mode); }
+
+  // 7d. one finger over a tile scrolls the page (browser takes the gesture → pointercancel, no tap)
+  { if (c.mode && c.mode !== 'tile') c._setMode('tile'); await sleep(50);
+    ok('tile lets the page scroll (touch-action pan-y)', getComputedStyle(box).touchAction === 'pan-y', getComputedStyle(box).touchAction);
+    { const r = box.getBoundingClientRect(); let el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), chain = [];
+      while (el && el.shadowRoot) { const inner = el.shadowRoot.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!inner || inner === el) break; el = inner; }
+      let bad = null; for (let e = el, i = 0; e && i < 40; i++) { const ta = e.nodeType === 1 ? getComputedStyle(e).touchAction : ''; const ov = e.nodeType === 1 ? getComputedStyle(e).overflowY : '';
+        chain.push((e.tagName || '#') + (e.className && typeof e.className === 'string' ? '.' + e.className.split(' ')[0] : '') + ':' + ta + (ov !== 'visible' && ov ? '/' + ov : ''));
+        if (ta && ta !== 'auto' && ta !== 'pan-y' && ta !== 'manipulation' && !bad) bad = e.tagName; e = e.parentNode?.host || e.parentNode; if (e === document) break; }
+      ok('nothing above the tile blocks scrolling', !bad, (bad ? 'blocked by ' + bad + ' · ' : '') + chain.slice(0, 14).join(' > ')); }
+    const uiOn = c.ui.classList.contains('on'), r = box.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    box.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 41, pointerType: 'touch', clientX: x, clientY: y, bubbles: true }));
+    box.dispatchEvent(new PointerEvent('pointermove', { pointerId: 41, pointerType: 'touch', clientX: x, clientY: y - 30, bubbles: true }));
+    box.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 41, pointerType: 'touch', clientX: x, clientY: y - 30, bubbles: true }));
+    await sleep(50); ok('scroll gesture is not a tap', c.ui.classList.contains('on') === uiOn && (c.mode || 'tile') === 'tile', c.mode);
+    c._setMode('zoom'); await sleep(50); ok('popup blocks page scroll (touch-action none)', getComputedStyle(box).touchAction === 'none');
+    { const r = box.getBoundingClientRect(), vw = window.visualViewport?.width || innerWidth, vh = window.visualViewport?.height || innerHeight;
+      ok('popup at 1× is centred too', c.z.s === 1 && Math.abs(r.left + r.width / 2 - vw / 2) < 3 && Math.abs(r.top + r.height / 2 - vh / 2) < 3, `centre ${Math.round(r.left + r.width / 2)},${Math.round(r.top + r.height / 2)} vs ${Math.round(vw / 2)},${Math.round(vh / 2)}`); }
+    c._setMode('tile'); }
+  // 7c. wheel: plain wheel on a tile scrolls the page; a small trackpad pinch (Ctrl+wheel) zooms a little, not to 90% at once
+  { const we = (dy, ctrl) => { const r = box.getBoundingClientRect(); const ev = new WheelEvent('wheel', { deltaY: dy, ctrlKey: ctrl, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true, cancelable: true }); box.dispatchEvent(ev); return ev.defaultPrevented; };
+    if (c.mode && c.mode !== 'tile') c._setMode('tile');
+    const prevented = we(-100, false); ok('plain wheel on a tile scrolls the page', (c.mode || 'tile') === 'tile' && !prevented, c.mode);
+    for (let i = 0; i < 5; i++) we(-3, true);
+    ok('small trackpad pinch → small zoom', c.mode === 'zoom' && c.z.s > 1.05 && c.z.s < 1.4, c.mode + ' z=' + c.z.s.toFixed(2));
+    for (let i = 0; i < 40 && c.mode === 'zoom'; i++) we(10, true);
+    ok('pinch back with the trackpad → 1×, popup stays', c.mode === 'zoom' && c.z.s === 1, c.mode + ' z=' + c.z.s.toFixed(2)); c._setMode('tile'); }
+
+  // 7e. stream down → "no signal" screen (blurred snapshot, countdown, retry), retry brings the picture back
+  { if (c.mode && c.mode !== 'tile') c._setMode('tile');
+    const realStart = c.sub.start.bind(c.sub); c.sub.start = () => {};          // the stream "cannot connect" for a moment
+    c._fails = 2; c.sub.stop(); c._subFailed(); await sleep(150);
+    const ov = R.querySelector('.off-ov'), vis = el => getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0;
+    ok('stream down → "no signal" screen', box.classList.contains('off') && vis(ov), R.querySelector('.off-ov .t2').textContent);
+    ok('no empty / broken picture behind it', !c.img.getAttribute('src') ? getComputedStyle(c.img).visibility === 'hidden' : getComputedStyle(c.img).filter.includes('blur'), c.img.getAttribute('src') ? 'blurred snapshot' : 'no snapshot → backdrop');
+    ok('retry button visible', vis(R.querySelector('[data-a=retry]')));
+    c.sub.start = realStart; clearTimeout(c._rt);
+    R.querySelector('[data-a=retry]').click();
+    const t = await until(() => c.sub.live && !box.classList.contains('off'), 10000);
+    ok('retry → live again, screen gone', t >= 0, t + ' ms'); }
+
+  // 7f. timeline (Frigate): shown in the expanded view, drag back → recording plays, LIVE → back to live
+  if (frigate) { c._setMode('exp'); await until(() => c._tl, 6000);
+    const tl = R.querySelector('.tl'), shown = getComputedStyle(tl).display !== 'none';
+    ok('timeline in the expanded view', shown && c._tl && R.querySelectorAll('.rec i').length > 0, (c._tl ? R.querySelectorAll('.rec i').length + ' recorded ranges, ' + c._tl.ev.length + ' events' : 'no data'));
+    c._setMode('tile'); ok('no timeline on the tile', getComputedStyle(tl).display === 'none'); c._setMode('exp'); await until(() => c._tl, 6000);
+    const trk = c.trk.getBoundingClientRect(), x = trk.left + trk.width * 0.5, pe = (t, cx) => c.trk.dispatchEvent(new PointerEvent(t, { pointerId: 51, pointerType: 'touch', clientX: cx, clientY: trk.top + trk.height / 2, bubbles: true }));
+    const t0 = performance.now(); pe('pointerdown', x); pe('pointermove', x + 3); pe('pointerup', x + 3);
+    const tp = await until(() => c._pb && c.pbV.currentTime > 0.2 && !c.pbV.paused, 10000);
+    const want = c._tlT(x + 3), got = c._pbNow();
+    ok('drag on the timeline → recording plays < 6 s', tp >= 0 && tp < 6000 && c.box.classList.contains('pb'), tp + ' ms, ' + (c.pbV.videoWidth + '×' + c.pbV.videoHeight));
+    ok('plays the chosen moment', got != null && Math.abs(got - want) < 15, got ? Math.round(got - want) + ' s off' : '-');
+    ok('live streams stopped while watching a recording', !c.sub.live && !c.hd.live);
+    R.querySelector('[data-t=live]').click();
+    const tl2 = await until(() => !c._pb && (c.sub.live || c.hd.live), 10000);
+    ok('LIVE → back to live', tl2 >= 0 && !c.box.classList.contains('pb'), tl2 + ' ms');
+    c._setMode('tile'); }
+
+  // 7g. rotation logic (simulated; the real one: ?fcc_rotate): open view → fullscreen in landscape → back in portrait; tile stays
+  { c._setMode('exp'); c._onOrient(true, true); ok('rotate: expanded → fullscreen', c.mode === 'full', c.mode);
+    c._onOrient(false, true); ok('rotate back: fullscreen → expanded', c.mode === 'exp', c.mode); c._setMode('tile');
+    c._setMode('zoom'); c._zoomTo(1.5); c._onOrient(true, true); ok('rotate: popup → fullscreen', c.mode === 'full', c.mode);
+    c._onOrient(false, true); const r = box.getBoundingClientRect(), vw = window.visualViewport?.width || innerWidth, vh = window.visualViewport?.height || innerHeight;
+    ok('rotate back: popup again, tile-sized & centred', c.mode === 'zoom' && Math.abs(r.width - c._tileW) < 3 && Math.abs(r.left + r.width / 2 - vw / 2) < 3 && Math.abs(r.top + r.height / 2 - vh / 2) < 3, `${c.mode} ${Math.round(r.width)}×${Math.round(r.height)}`);
+    c._setMode('tile'); c._onOrient(true, true); ok('rotate: tile stays a tile', (c.mode || 'tile') === 'tile', c.mode); c._onOrient(false, true); }
 
   // 8. events gallery (Frigate only)
   if (frigate) {
@@ -94,6 +189,7 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
   }
 
   // 9. tab hidden → visible restarts streams
+  c._hideGrace = 0;   // no grace period in the test
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); c._vis && c._vis();
   await sleep(300); const stopped = !c.sub.live;
   delete document.visibilityState; c._vis && c._vis(); const tVis = await until(() => c.sub.live, 6000);

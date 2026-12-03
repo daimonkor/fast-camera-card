@@ -28,6 +28,9 @@ Optionally `url` points the card **directly** at a Frigate host on the LAN (skip
 - Tap — show/hide controls; double-tap / double-click — expand; tap outside or `Esc` — close
 - Digital zoom: 1× / 2× / 4× buttons, pinch, mouse wheel, drag to pan
 - **PTZ** buttons (pan/tilt/optical zoom, hold to move) through the Frigate integration
+- **Timeline** of recordings (Frigate cameras) in expanded / fullscreen / zoom views: drag back in time, ⟲10 / ⟳10 s, 1–8× speed, 1 / 6 / 24 h window, LIVE to return
+- **Pinch on the tile** opens a zoom popup over the page; rotating the phone switches expanded / popup views to fullscreen and back
+- HD over WebRTC through Home Assistant (~1 s), automatic fallback to MSE / HLS; "no signal" screen with retry
 - **Events gallery**: recent events of the camera with thumbnails, label and time; tap to play the clip
 - Sound on/off
 - English and Russian UI (follows the Home Assistant language)
@@ -66,12 +69,14 @@ entity: camera.driveway
 | `instance` | from the entity | Frigate integration `instance_id` |
 | `media_limit` | `60` | Number of events in the gallery |
 | `ui_timeout` | `6` | Seconds before the controls hide (`0` = never) |
+| `ptz` / `ptz_zoom` | `auto` | Show PTZ arrows / zoom buttons: `auto`, `true`, `false` |
+| `hd_mode` / `sub_mode` | `auto` | Transport for HD / tile: `auto`, `webrtc`, `mse`, `hls` |
 
 More: [docs/configuration.md](docs/configuration.md) · [docs/setup.md](docs/setup.md) · [docs/troubleshooting.md](docs/troubleshooting.md)
 
 ## Development and releases
 
 - `main` — development; changes are tested on a separate test dashboard first.
-- Tests: `tests/smoke.js` — a browser smoke test (35 checks: load timing, overlay, double-tap, HD stability, gallery, visibility, config). Load it on a dashboard with the card and run `await fccSmoke({ tag: 'fast-camera-card', longRun: 60 })` in the console.
+- Tests (run in the browser on a dashboard with the card): `tests/smoke.js` (card behaviour), `tests/perf.js` (speed), `tests/rotate.js` (phone rotation). Load one and call `await fccSmoke({ tag: 'fast-camera-card' })`, `fccPerf(...)` or `fccRotate(...)`.
 - `release` — only tested code. Pushing `main` → `release` makes a GitHub Action create release `v<FCC_VERSION>`; HACS then offers the update.
 - The version is the `FCC_VERSION` constant at the top of `fast-camera-card.js`; without bumping it no release is created.
