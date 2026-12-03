@@ -29,6 +29,9 @@ Optionally `url` points the card **directly** at a Frigate host on the LAN (skip
 - Digital zoom: 1× / 2× / 4× buttons, pinch, mouse wheel, drag to pan
 - **PTZ** buttons (pan/tilt/optical zoom, hold to move) through the Frigate integration
 - **Timeline** of recordings (Frigate cameras) in expanded / fullscreen / zoom views: drag back in time, ⟲10 / ⟳10 s, 1–8× speed, 1 / 6 / 24 h window, LIVE to return
+  - pinch (or mouse wheel) on the timeline zooms the time scale from 10 min to 4 days; ‹ date › picks any day of the archive (00:00–24:00)
+  - pause / play (centre button like YouTube), ⟲10 / ⟳10 seek inside the loaded piece without reloading, the last frame stays while the next piece loads
+  - motion-only recordings: a tap in a gap jumps to the next recording and says so
 - **Pinch on the tile** opens a zoom popup over the page; rotating the phone switches expanded / popup views to fullscreen and back
 - HD over WebRTC through Home Assistant (~1 s), automatic fallback to MSE / HLS; "no signal" screen with retry
 - **Events gallery**: recent events of the camera with thumbnails, label and time; tap to play the clip
@@ -69,6 +72,7 @@ entity: camera.driveway
 | `instance` | from the entity | Frigate integration `instance_id` |
 | `media_limit` | `60` | Number of events in the gallery |
 | `ui_timeout` | `6` | Seconds before the controls hide (`0` = never) |
+| `rtsp` / `rtsp_hd` | — | Play any RTSP URL without a camera entity (tile / HD). Pulled by Frigate's go2rtc through the HA Frigate integration (or directly with `url`) |
 | `ptz` / `ptz_zoom` | `auto` | Show PTZ arrows / zoom buttons: `auto`, `true`, `false` |
 | `hd_mode` / `sub_mode` | `auto` | Transport for HD / tile: `auto`, `webrtc`, `mse`, `hls` |
 

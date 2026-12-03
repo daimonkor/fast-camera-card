@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.14.0';
+const FCC_VERSION = '1.15.0';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -9,9 +9,9 @@ const CODECS = () => ['avc1.640029','avc1.64002A','avc1.640033','hvc1.1.6.L153.B
 
 const I18N = {
   en: { close: 'Close', mute: 'Sound', media: 'Events', exp: 'Expand (HD)', full: 'Fullscreen (HD)', live: 'Back to live', reload: 'Refresh', toEvents: 'Back to events',
-        events: 'Events', recLoad: 'Loading recording', noRec: 'No recording here', jump: 'no recording until', live: 'LIVE', now: 'now', back10: 'Back 10 s', fwd10: 'Forward 10 s', win: { 3600: '1 h', 21600: '6 h', 86400: '24 h' }, noSignal: 'No signal', retry: 'Retry', reconn: 'Reconnecting in {n} s…', conn: 'Connecting…', zin: 'Optical zoom in', zout: 'Optical zoom out', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) in the card config' },
+        events: 'Events', pause: 'Pause', play: 'Play', recLoad: 'Loading recording', noRec: 'No recording here', jump: 'no recording until', live: 'LIVE', now: 'now', back10: 'Back 10 s', fwd10: 'Forward 10 s', win: { 3600: '1 h', 21600: '6 h', 86400: '24 h' }, um: 'min', uh: 'h', ud: 'd', today: 'Today', day: 'Day', noSignal: 'No signal', retry: 'Retry', reconn: 'Reconnecting in {n} s…', conn: 'Connecting…', zin: 'Optical zoom in', zout: 'Optical zoom out', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) in the card config' },
   ru: { close: 'Закрыть', mute: 'Звук', media: 'События', exp: 'Развернуть (HD)', full: 'На весь экран (HD)', live: 'Назад к live', reload: 'Обновить', toEvents: 'К событиям',
-        events: 'События', recLoad: 'Загрузка записи', noRec: 'Здесь нет записи', jump: 'нет записи до', live: 'LIVE', now: 'сейчас', back10: 'Назад 10 с', fwd10: 'Вперёд 10 с', win: { 3600: '1 ч', 21600: '6 ч', 86400: '24 ч' }, noSignal: 'Нет сигнала', retry: 'Повторить', reconn: 'Переподключение через {n} с…', conn: 'Подключение…', zin: 'Приблизить (объектив)', zout: 'Отдалить (объектив)', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) в настройках карточки' },
+        events: 'События', pause: 'Пауза', play: 'Воспроизвести', recLoad: 'Загрузка записи', noRec: 'Здесь нет записи', jump: 'нет записи до', live: 'LIVE', now: 'сейчас', back10: 'Назад 10 с', fwd10: 'Вперёд 10 с', win: { 3600: '1 ч', 21600: '6 ч', 86400: '24 ч' }, um: 'мин', uh: 'ч', ud: 'д', today: 'Сегодня', day: 'День', noSignal: 'Нет сигнала', retry: 'Повторить', reconn: 'Переподключение через {n} с…', conn: 'Подключение…', zin: 'Приблизить (объектив)', zout: 'Отдалить (объектив)', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) в настройках карточки' },
 };
 const T = k => (I18N[(document.documentElement.lang || navigator.language || 'en').slice(0, 2)] || I18N.en)[k] || I18N.en[k];
 // transparent poster: Android WebView otherwise paints a grey ▶ placeholder on an empty <video>
@@ -198,7 +198,7 @@ class AutoStream {
 class FastCameraCard extends HTMLElement {
   setConfig(c) {
     const entity = c.entity || (c.camera && `camera.${c.camera}`);
-    if (!entity) throw new Error(T('noEntity'));
+    if (!entity && !c.rtsp) throw new Error(T('noEntity'));   // rtsp: any RTSP URL, played through Frigate's go2rtc
     const url = c.url || c.frigate;                       // optional direct host; "frigate" = legacy alias of "url"
     this.c = { media_limit: 60, ...c, entity };
     this.base = url ? baseUrl(url) : null; this._kind = null;
@@ -211,6 +211,16 @@ class FastCameraCard extends HTMLElement {
   // decide how to reach the camera — needs hass (entity registry / state attributes)
   _resolve() {
     const h = this._hass, c = this.c, st = h.states[c.entity], a = st?.attributes || {};
+    if (c.rtsp) {   // standalone RTSP: go2rtc (inside Frigate) pulls the URL itself; reached through the HA Frigate proxy, or directly with `url`
+      this._kind = 'rtsp'; this.cam = c.title || 'RTSP';
+      this.inst = c.instance || Object.values(h.states).find(x => x.attributes && 'camera_name' in x.attributes && 'client_id' in x.attributes)?.attributes.client_id || 'frigate';
+      this.subSrc = c.rtsp; this.hdSrc = c.rtsp_hd || c.rtsp;
+      this.shadowRoot.querySelector('.name').textContent = this.cam;
+      this.box.classList.add('nofrigate', 'notl'); this._ptzCaps(false);
+      [this.sub, this.hd].forEach(x => x && x.stop());
+      this.sub = new MseStream(this.subV, src => this._wsUrl(src), null); this.sub.onStall = () => this._subFailed(); this.sub.onChange = () => this._ld();
+      this.hd = new MseStream(this.hdV, src => this._wsUrl(src), null); this.hd.onStall = () => this.isFull && setTimeout(() => this._startHd(), 500); this.hd.onChange = () => this._ld();
+      return; }
     const frigate = !!this.base || c.backend === 'frigate' || h.entities?.[c.entity]?.platform === 'frigate' || 'camera_name' in a && 'client_id' in a;
     this._kind = this.base ? 'direct' : frigate ? 'frigate' : 'webrtc';
     this.cam = c.camera || a.camera_name || c.entity.split('.')[1];
@@ -289,7 +299,9 @@ class FastCameraCard extends HTMLElement {
       .ld{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0;transition:opacity .35s}
       .wait .ld,.hdwait .ld{opacity:1}
       .pb .stage img,.pb video.sub,.pb video.hd{visibility:hidden}   /* recording mode: the live picture must not show through */
-      .pbt{position:absolute;left:0;right:0;top:50%;margin-top:34px;z-index:3;display:none;text-align:center;color:#fff;font:600 14px system-ui;text-shadow:0 1px 3px #000;pointer-events:none}
+      .pbt{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;display:none;max-width:90%;padding:7px 14px;border-radius:16px;background:#000b;text-align:center;color:#fff;font:600 14px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+      .pb .ld .sp{display:none}
+      canvas.pbf{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:3;display:none;pointer-events:none}.pbfz canvas.pbf{display:block}
       .pb .pbt{display:block}.pb:not(.wait) .pbt:not(.msg){display:none}
       .ld .sp{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;box-sizing:border-box;border-radius:50%;border:3px solid #ffffff26;border-top-color:#03a9f4;border-right-color:#03a9f4aa;animation:fcc-spin .8s linear infinite;filter:drop-shadow(0 0 8px #03a9f4aa)}
       .hasimg .ld .sp{left:auto;top:auto;right:10px;bottom:10px;margin:0;width:20px;height:20px;border-width:2px}
@@ -335,6 +347,11 @@ class FastCameraCard extends HTMLElement {
       .notl .pad,.notl .oz{bottom:8px!important}
       .tlb{display:flex;gap:6px;align-items:center}.tlb .sp{flex:1}
       .tlb button{height:32px;min-width:32px;padding:0 9px}
+      .tlb .dn{min-width:26px;padding:0 2px}.tlb button:disabled{opacity:.35}
+      input.dayp{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;bottom:0;right:60px}
+      .box:not(.pb) [data-t=pp]{display:none}
+      .cpp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;padding:0;display:none;--mdc-icon-size:38px;z-index:1}
+      .pb .ui.on .cpp{display:flex;pointer-events:auto}.pb.wait .cpp{display:none}
       .tlb .lv{background:#000a;letter-spacing:.5px}.tlb .lv::before{content:'';width:7px;height:7px;border-radius:50%;background:#888;margin-right:6px}
       .box:not(.pb) .tlb .lv{background:#e53935d9}.box:not(.pb) .tlb .lv::before{background:#fff;animation:fcc-blink 1.6s infinite}
       .tlt{color:#fff;font:600 13px Roboto,sans-serif;background:#000a;border-radius:16px;padding:7px 10px;font-variant-numeric:tabular-nums}
@@ -365,10 +382,10 @@ class FastCameraCard extends HTMLElement {
       .view video,.view img{position:relative;flex:1;width:100%;min-height:0;object-fit:contain;pointer-events:auto;background:#000;opacity:1}
     </style>
     <div class="back"></div><ha-card><div class="box">
-      <div class="stage"><img><video class="sub" muted playsinline poster="${NOPOSTER}"></video><video class="hd" muted playsinline poster="${NOPOSTER}"></video><video class="pbv" muted playsinline poster="${NOPOSTER}"></video></div>
+      <div class="stage"><img><video class="sub" muted playsinline poster="${NOPOSTER}"></video><video class="hd" muted playsinline poster="${NOPOSTER}"></video><canvas class="pbf"></canvas><video class="pbv" muted playsinline poster="${NOPOSTER}"></video></div>
       <div class="ld"><div class="sp"></div><div class="pg"></div></div><div class="pbt"></div>
       <div class="off-ov"><div class="ic"><ha-icon icon="mdi:video-off-outline"></ha-icon></div><div class="t1">${T('noSignal')}</div><div class="t2"></div><button data-a="retry"><ha-icon icon="mdi:refresh"></ha-icon>&nbsp;${T('retry')}</button></div>
-      <div class="ui"><div class="tmr"></div>
+      <div class="ui"><div class="tmr"></div><button class="cpp" data-t="pp"><ha-icon icon="mdi:pause"></ha-icon></button>
         <div class="bar">
           <button data-a="mute" title="${T('mute')}"><ha-icon icon="mdi:volume-off"></ha-icon></button>
           <button data-a="media" title="${T('media')}"><ha-icon icon="mdi:filmstrip-box-multiple"></ha-icon></button>
@@ -386,7 +403,7 @@ class FastCameraCard extends HTMLElement {
           <span></span><button data-ptz="move:down"><ha-icon icon="mdi:chevron-down"></ha-icon></button><span></span>
         </div>
         <div class="tl">
-          <div class="tlb"><button data-t="live" class="lv">${T('live')}</button><button data-t="back" title="${T('back10')}"><ha-icon icon="mdi:rewind-10"></ha-icon></button><button data-t="fwd" title="${T('fwd10')}"><ha-icon icon="mdi:fast-forward-10"></ha-icon></button><button data-t="rate">1×</button><span class="tlt"></span><span class="sp"></span><button data-t="win">${T('win')[3600]}</button></div>
+          <div class="tlb"><button data-t="live" class="lv">${T('live')}</button><button data-t="pp" title="${T('pause')}"><ha-icon icon="mdi:pause"></ha-icon></button><button data-t="back" title="${T('back10')}"><ha-icon icon="mdi:rewind-10"></ha-icon></button><button data-t="fwd" title="${T('fwd10')}"><ha-icon icon="mdi:fast-forward-10"></ha-icon></button><button data-t="rate">1×</button><span class="tlt"></span><span class="sp"></span><button data-t="dprev" class="dn" title="−1 ${T('ud')}"><ha-icon icon="mdi:chevron-left"></ha-icon></button><button data-t="day" title="${T('day')}">${T('today')}</button><button data-t="dnext" class="dn" title="+1 ${T('ud')}" disabled><ha-icon icon="mdi:chevron-right"></ha-icon></button><input class="dayp" type="date" tabindex="-1"><button data-t="win">${T('win')[3600]}</button></div>
           <div class="trk"><div class="rec"></div><div class="evs"></div><div class="ph"></div><div class="hv"><span></span></div><div class="tks"></div></div>
         </div>
         <div class="oz">
@@ -416,6 +433,8 @@ class FastCameraCard extends HTMLElement {
     [this.gal, this.view].forEach(el => ['pointerdown','pointerup','pointermove','dblclick','wheel'].forEach(t => el.addEventListener(t, e => e.stopPropagation())));
     this._gestures();
     this.pbV = $('video.pbv'); this.trk = $('.trk');
+    { const d = $('input.dayp'); ['pointerdown', 'pointerup', 'click'].forEach(n => d.addEventListener(n, e => e.stopPropagation()));
+      d.addEventListener('change', () => { if (!d.value) return; const [y, m, dd] = d.value.split('-').map(Number); this._pickDay(new Date(y, m - 1, dd, 12).getTime() / 1000); this._showUi(true); }); }
     r.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); this._tlAct(b.dataset.t); this._showUi(true); }));
     this._tlGestures();
     this._vis = () => { if (this._pb) { document.visibilityState === 'visible' ? this.pbV.play().catch(() => {}) : this.pbV.pause(); return; }
@@ -530,10 +549,22 @@ class FastCameraCard extends HTMLElement {
   }
   // ───── timeline: Frigate recordings (continuous) + event marks; drag to go back in time, LIVE to return ─────
   get _win() { return this._tlWin || 3600; }
+  static winLabel(w) { return w < 3600 ? `${Math.round(w / 60)} ${T('um')}` : w < 86400 * 1.5 ? `${Math.round(w / 3600)} ${T('uh')}` : `${Math.round(w / 86400)} ${T('ud')}`; }
+  // pinch / wheel on the timeline: zoom the time window (10 min … 4 days, Frigate keeps 4 days); data reloads after a short pause
+  _tlSpan() { const now = Date.now() / 1000; if (this._tlFix) { const [a, b] = this._tlFix; return [a, Math.min(b, now)]; } return [now - this._win, now]; }
+  // anchor = wall time that stays under the fingers (pinch centre); without it the window keeps its right edge
+  _tlZoom(w, anchor) { w = Math.max(600, Math.min(4 * 86400, w)); const now = Date.now() / 1000, [f0, e0] = this._tlSpan(), w0 = e0 - f0;
+    if (anchor == null) anchor = e0;
+    let from = anchor - (anchor - f0) * w / w0, end = from + w;
+    if (end >= now - 5 || (!this._tlFix && anchor >= e0 - 1)) { this._tlFix = null; end = now; from = now - w; }   // reaches "now" → live window again
+    else { from = Math.max(from, now - 4 * 86400 - 3600); this._tlFix = [from, from + w]; }
+    this._tlWin = w; this.shadowRoot.querySelector('[data-t=win]').textContent = FastCameraCard.winLabel(w); this._dayLabel();
+    if (this._tl) { this._tl.from = from; this._tl.now = Math.min(end, now); this._tlDraw(); }
+    clearTimeout(this._tlZt); this._tlZt = setTimeout(() => this._tlLoad(), 350); }
   async _tlLoad() {
     if (this._kind !== 'frigate' || this.base) return;
     clearInterval(this._tlIv); this._tlIv = setInterval(() => this._tlLoad(), 60000);
-    const now = Date.now() / 1000, from = now - this._win, h = this._hass, k = this._tlKey = {};
+    const [from, now] = this._tlSpan(), h = this._hass, k = this._tlKey = {};
     const J = r => typeof r === 'string' ? JSON.parse(r) : r;
     const [rec, ev] = await Promise.all([
       h.callWS({ type: 'frigate/recordings/get', instance_id: this.inst, camera: this.cam, after: Math.floor(from), before: Math.ceil(now) }).then(J).catch(() => []),
@@ -549,8 +580,9 @@ class FastCameraCard extends HTMLElement {
     const tl = this._tl; if (!tl) return; const R = this.shadowRoot, pct = v => v.toFixed(3) + '%';
     R.querySelector('.rec').innerHTML = tl.ranges.map(([a, b]) => `<i style="left:${pct(this._tlX(a))};width:${pct(this._tlX(b) - this._tlX(a))}"></i>`).join('');
     R.querySelector('.evs').innerHTML = tl.ev.map(e => `<i class="${e.label || ''}" style="left:${pct(this._tlX(e.start_time))}" title="${e.label || ''}"></i>`).join('');
-    const step = this._win <= 3600 ? 900 : this._win <= 21600 ? 3600 : 4 * 3600, fmt = t => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    let tks = ''; for (let t = Math.ceil(tl.from / step) * step; t < tl.now - step / 3; t += step) { const x = this._tlX(t); if (x > 4 && x < 96) tks += `<b style="left:${pct(x)}"></b><i style="left:${pct(x)}">${fmt(t)}</i>`; }
+    const span = tl.now - tl.from, step = [60, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400].find(x => span / x <= 6) || 86400;
+    const fmt = t => { const d = new Date(t * 1000); return step >= 43200 && d.getHours() === 0 ? d.toLocaleDateString([], { day: '2-digit', month: '2-digit' }) : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
+    let tks = ''; const tz = new Date().getTimezoneOffset() * 60; for (let t = Math.ceil((tl.from - tz) / step) * step + tz; t < tl.now - step / 3; t += step) { const x = this._tlX(t); if (x > 4 && x < 96) tks += `<b style="left:${pct(x)}"></b><i style="left:${pct(x)}">${fmt(t)}</i>`; }
     R.querySelector('.tks').innerHTML = tks; this._tlHead();
   }
   _tlHead() { const ph = this.shadowRoot.querySelector('.ph'), t = this._pbNow(); ph.style.left = (t == null ? 100 : this._tlX(t)) + '%';
@@ -560,34 +592,63 @@ class FastCameraCard extends HTMLElement {
   _pbNow() { const p = this._pb; if (!p) return null; const c = this.pbV.currentTime || 0;
     if (!p.map || !p.map.length) return p.t0 + c;
     let m = p.map[0]; for (const x of p.map) { if (x[1] <= c) m = x; else break; } return m[0] + Math.min(c - m[1], m[2]); }
+  _mediaAt(t) { const p = this._pb, v = this.pbV; if (!p || !p.map || !p.map.length || !(v.duration > 0) || t < p.map[0][0] - 1) return null;   // before the loaded piece → reload
+    for (const [w, m, d] of p.map) { if (t < w) return m <= v.duration - 0.5 ? m : null;   // in a gap → next recording
+      if (t < w + d) { const x = m + (t - w); return x <= v.duration - 0.5 ? x : null; } }
+    return null; }
   _tlGestures() {
     const trk = this.trk, hv = this.shadowRoot.querySelector('.hv'), lab = hv.querySelector('span');
     const show = x => { const t = this._tlT(x), r = trk.getBoundingClientRect(); hv.style.left = (x - r.left) + 'px';
       lab.textContent = Date.now() / 1000 - t < 5 ? T('live') : new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       this.shadowRoot.querySelector('.tlt').textContent = lab.textContent; return t; };
-    let down = false;
+    let down = false; const pts = new Map(); let pz = null;
+    const dist = () => { const [a, b] = [...pts.values()]; return Math.abs(a - b) || 1; };
+    const mid = () => { const [a, b] = [...pts.values()]; return (a + b) / 2; };
+    trk.addEventListener('pointerdown', e => { pts.set(e.pointerId, e.clientX); if (pts.size === 2) { down = false; clearTimeout(this._scrubT); trk.classList.remove('drag'); pz = { d: dist(), w: this._win, t: this._tlT(mid()) }; } }, true);
+    trk.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e.clientX); if (pz && pts.size === 2) this._tlZoom(pz.w * pz.d / dist(), pz.t); }, true);
+    const lift = e => { pts.delete(e.pointerId); if (pts.size < 2) pz = null; };
+    trk.addEventListener('pointerup', lift, true); trk.addEventListener('pointercancel', lift, true);
+    trk.addEventListener('wheel', e => { e.preventDefault(); this._tlZoom(this._win * Math.pow(1.0015, e.deltaY), this._tlT(e.clientX)); }, { passive: false });
     ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'dblclick', 'click'].forEach(n => trk.addEventListener(n, e => e.stopPropagation()));
-    trk.addEventListener('pointerdown', e => { if (!this._tl) return; down = true; trk.setPointerCapture?.(e.pointerId); trk.classList.add('drag'); show(e.clientX); this._showUi(true); });
-    trk.addEventListener('pointermove', e => { if (!down) return; const t = show(e.clientX); clearTimeout(this._scrubT);
+    trk.addEventListener('pointerdown', e => { if (!this._tl || pts.size > 1) return; down = true; trk.setPointerCapture?.(e.pointerId); trk.classList.add('drag'); show(e.clientX); this._showUi(true); });
+    trk.addEventListener('pointermove', e => { if (!down || pz) return; const t = show(e.clientX); clearTimeout(this._scrubT);
       this._scrubT = setTimeout(() => { if (down && Date.now() / 1000 - t > 5) this._seek(t); }, 400); });   // preview the moment while still dragging
     const end = e => { if (!down) return; down = false; clearTimeout(this._scrubT); trk.classList.remove('drag'); const t = this._tlT(e.clientX); this._showUi();
       if (e.type === 'pointerup') this._seek(t); else this._tlHead(); };
     trk.addEventListener('pointerup', end); trk.addEventListener('pointercancel', end);
   }
+  _dayStart(t) { const d = new Date(t * 1000); d.setHours(0, 0, 0, 0); return d.getTime() / 1000; }
+  // calendar: show one whole day (00:00–24:00, today up to now) on the timeline
+  _pickDay(t) { const now = Date.now() / 1000, a = this._dayStart(Math.max(Math.min(t, now), now - 4 * 86400)), b = a + 86400;
+    if (b >= now) { this._tlFix = null; this._tlWin = now - a; } else { this._tlFix = [a, b]; this._tlWin = 86400; }
+    this.shadowRoot.querySelector('[data-t=win]').textContent = FastCameraCard.winLabel(this._tlWin); this._dayLabel(); this._tlLoad(); }
+  _dayLabel() { const b = this.shadowRoot.querySelector('[data-t=day]'); if (!b) return; const [f, e] = this._tlSpan(), now = Date.now() / 1000;
+    const a = this._dayStart(f + 1), same = this._dayStart(e - 1) === a;
+    b.textContent = same && a === this._dayStart(now) ? T('today') : new Date((same ? a : f) * 1000).toLocaleDateString([], { day: '2-digit', month: '2-digit' }) + (same ? '' : '…');
+    this.shadowRoot.querySelector('[data-t=dnext]').disabled = !this._tlFix; }
+  _ppIcon() { const p = this.pbV.paused; this.shadowRoot.querySelectorAll('[data-t=pp]').forEach(b => { b.querySelector('ha-icon').setAttribute('icon', p ? 'mdi:play' : 'mdi:pause'); b.title = T(p ? 'play' : 'pause'); }); }
   _tlAct(a) {
     const now = Date.now() / 1000, cur = this._pbNow() ?? now;
-    if (a === 'live') this._goLive();
+    if (a === 'live') { this._tlFix = null; this._tlWin = Math.min(this._win, 86400); this._tlZoom(this._win); this._goLive(); }
+    else if (a === 'pp') { const v = this.pbV; if (!this._pb) return; v.paused ? v.play().catch(() => {}) : v.pause(); this._ppIcon(); }
     else if (a === 'back') this._seek(cur - 10);
     else if (a === 'fwd') this._pb && this._seek(cur + 10);
     else if (a === 'rate') { const r = [1, 2, 4, 8], n = r[(r.indexOf(this._rate || 1) + 1) % r.length]; this._rate = n; this.pbV.playbackRate = n;
       this.shadowRoot.querySelector('[data-t=rate]').textContent = n + '×'; }
-    else if (a === 'win') { const w = [3600, 21600, 86400], n = w[(w.indexOf(this._win) + 1) % w.length]; this._tlWin = n;
-      this.shadowRoot.querySelector('[data-t=win]').textContent = T('win')[n]; this._tlLoad(); }
+    else if (a === 'win') { const w = [3600, 21600, 86400, 4 * 86400]; this._tlFix = null; this._tlZoom(w.find(x => x > this._win + 1) || w[0]); }
+    else if (a === 'day') { const d = this.shadowRoot.querySelector('input.dayp'); const day = x => new Date(x * 1000 - new Date(x * 1000).getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      const now = Date.now() / 1000; d.max = day(now); d.min = day(now - 4 * 86400); d.value = day(this._tlSpan()[0] + 1);
+      try { d.showPicker(); } catch (_) { d.click(); } }
+    else if (a === 'dprev' || a === 'dnext') this._pickDay(this._dayStart(this._tlSpan()[0] + 1) + (a === 'dprev' ? -86400 : 86400) + 3600);
   }
   // play recordings from time t (Frigate VOD = HLS through the HA Frigate proxy); within 5 s of now → live
   async _seek(t) {
     const now = Date.now() / 1000; if (t >= now - 5) return this._goLive();
-    t = Math.max(t, now - 86400 * 30); const k = this._pbKey = {};
+    t = Math.max(t, now - 86400 * 30);
+    { const m = this._mediaAt(t); if (m != null) { this.pbV.currentTime = m; this._tlHead(); this._showUi(true); return; } }   // already loaded: just seek, no reload
+    const k = this._pbKey = {};
+    { const v = this.pbV, c = this.shadowRoot.querySelector('canvas.pbf');   // keep the last frame on screen instead of black while the next piece loads
+      if (this._pb && v.readyState >= 2 && v.videoWidth) { try { c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0); this.box.classList.add('pbfz'); } catch (_) {} } }
     if (!this._pb) { this._stopAll(); this.box.classList.add('pb'); this._setOff(false); }
     this._pb = { t0: Math.floor(t) }; this._tlHead(); this.box.classList.add('wait'); this._showUi(true);   // controls stay while watching a recording
     const fmt = x => new Date(x * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -595,11 +656,12 @@ class FastCameraCard extends HTMLElement {
     const end = Math.min(Math.floor(now), Math.floor(t) + 3600);
     // which segments exist from t on: jump over a gap to the next recording, and map media time → wall time
     let segs = []; try { const r = await this._hass.callWS({ type: 'frigate/recordings/get', instance_id: this.inst, camera: this.cam, after: Math.floor(t) - 12, before: end });
-      segs = (typeof r === 'string' ? JSON.parse(r) : r || []).map(x => [x.start_time, x.end_time]).filter(x => x[1] > t).sort((a, b) => a[0] - b[0]); } catch (_) {}
+      segs = (typeof r === 'string' ? JSON.parse(r) : r || []).map(x => [x.start_time, x.end_time]).filter(x => x[1] > t && x[0] < end).sort((a, b) => a[0] - b[0]); } catch (_) {}   // the API may return segments outside the range
     if (this._pbKey !== k) return;
-    if (!segs.length) { pbt.classList.add('msg'); pbt.textContent = `${T('noRec')} · ${fmt(t)}`; this.box.classList.remove('wait');
-      setTimeout(() => { if (this._pbKey === k) this._goLive(); }, 2500); return; }
-    if (segs[0][0] > t + 1) { const t2 = segs[0][0]; pbt.textContent = `${fmt(t)} — ${T('jump')} ${fmt(t2)}`; t = t2; this._pb.t0 = Math.floor(t2); }
+    if (!segs.length) { this.box.classList.remove('pbfz'); this._pbHls?.destroy(); this._pbHls = null; { const v = this.pbV; v.onended = v.ontimeupdate = v.onplaying = null; v.removeAttribute('src'); v.load(); } pbt.classList.add('msg'); pbt.textContent = `${T('noRec')} · ${fmt(t)}`; this.box.classList.remove('wait');
+      return; }   // stay on the chosen time (history browsing); LIVE / another point on the timeline moves on
+    if (segs[0][0] > t + 1) { const t2 = segs[0][0]; pbt.textContent = `${fmt(t)} — ${T('jump')} ${fmt(t2)}`; pbt.classList.add('msg'); setTimeout(() => { if (this._pbKey === k) pbt.classList.remove('msg'); }, 3500);   // keep the hint readable after playback starts
+      t = t2; this._pb.t0 = Math.floor(t2); }
     { let acc = 0; this._pb.map = segs.map(([a, b]) => { const s0 = Math.max(a, Math.floor(t)), d = Math.max(0, b - s0), e = [s0, acc, d]; acc += d; return e; }); }
     let url; try { url = this._hass.hassUrl((await this._hass.callWS({ type: 'auth/sign_path', path: `/api/frigate/${this.inst}/vod/${this.cam}/start/${Math.floor(t)}/end/${end}/index.m3u8`, expires: 3600 })).path); } catch (e) { console.warn('fast-camera-card vod', e); }
     if (this._pbKey !== k || !url) return;
@@ -608,14 +670,15 @@ class FastCameraCard extends HTMLElement {
     if (this._pbKey !== k) return;
     if (Hls && Hls.isSupported()) { const hls = this._pbHls = new Hls({ maxBufferLength: 20 }); hls.loadSource(url); hls.attachMedia(v); } else v.src = url;
     v.muted = this.muted; v.playbackRate = this._rate || 1;
-    v.onplaying = () => { if (this._pbKey === k) { this.box.classList.remove('wait'); v.playbackRate = this._rate || 1; } };
+    v.onplaying = () => { if (this._pbKey === k) { this.box.classList.remove('wait', 'pbfz'); v.playbackRate = this._rate || 1; this._ppIcon(); } };
+    v.onpause = () => this._ppIcon();
     v.ontimeupdate = () => { if (this._pbKey === k) this._tlHead(); };
     v.onended = () => { if (this._pbKey === k) this._seek((this._pbNow() ?? this._pb.t0) + 1); };   // next hour, or live once we reach now
     v.play().catch(() => {});
   }
   _goLive(quiet) {
     this._pbKey = null; this._pbHls?.destroy(); this._pbHls = null; const v = this.pbV; v.onended = v.ontimeupdate = v.onplaying = null; v.removeAttribute('src'); v.load();
-    const was = !!this._pb; this._pb = null; this.box.classList.remove('pb'); this._tlHead();
+    const was = !!this._pb; this._pb = null; this.box.classList.remove('pb', 'pbfz'); this._tlHead();
     if (was && !quiet) { this._start(); this._showUi(); } else if (was) { this._snapshot(false); this._startSub(); this.ui.classList.remove('on'); clearTimeout(this._uit); }   // quiet = closing: don't leave controls pinned
   }
   async _openMedia() { this.gal.classList.add('on'); this.ui.classList.remove('on'); await this._loadEvents(); }
