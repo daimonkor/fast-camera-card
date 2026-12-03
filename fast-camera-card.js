@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.3.0';
+const FCC_VERSION = '1.3.1';
 /* fast-camera-card — snapshot → sub (MSE, direct Frigate go2rtc) → HD on fullscreen.
    config: camera: front | frigate: 192.168.1.7:5000 | entity: camera.front | title */
 const CODECS = () => ['avc1.640029','avc1.64002A','avc1.640033','hvc1.1.6.L153.B0','mp4a.40.2','mp4a.40.5','flac','opus']
@@ -228,12 +228,13 @@ class FastCameraCard extends HTMLElement {
     z.x = Math.min(0, Math.max(w - w * z.s, z.x)); z.y = Math.min(0, Math.max(h - h * z.s, z.y)); }
   _zoomTo(s, cx, cy) { const w = this.box.clientWidth, h = this.box.clientHeight, z = this.z;
     cx ??= w / 2; cy ??= h / 2; const k = s / z.s; z.x = cx - (cx - z.x) * k; z.y = cy - (cy - z.y) * k; z.s = s; this._clamp(); this._apply(); }
+  _toggleUi() { if (this.ui.classList.contains('on')) { clearTimeout(this._uit); this.ui.classList.remove('on'); } else this._showUi(); }
   _showUi() { this.ui.classList.add('on'); clearTimeout(this._uit); this._uit = setTimeout(() => this.ui.classList.remove('on'), 5000); }
   _gestures() {
     const pts = new Map(); let start = null, lastTap = 0, moved = false;
     const box = this.box;
     const P = e => { const r = box.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-    box.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('button')) return;
+    box.addEventListener('pointerdown', e => { this._ptype = e.pointerType; if (e.target.closest && e.target.closest('button')) return;
       box.setPointerCapture(e.pointerId); pts.set(e.pointerId, P(e)); moved = false;
       start = { z: { ...this.z }, pts: new Map([...pts].map(([k, v]) => [k, { ...v }])) }; });
     box.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, P(e));
@@ -246,10 +247,10 @@ class FastCameraCard extends HTMLElement {
         if (Math.abs(dx) + Math.abs(dy) > 4) moved = true; this.z.x = start.z.x + dx; this.z.y = start.z.y + dy; this._clamp(); this._apply(); } });
     const up = e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId);
       start = { z: { ...this.z }, pts: new Map([...pts].map(([k, v]) => [k, { ...v }])) };
-      if (pts.size === 0 && !moved && e.pointerType === 'mouse') { this._showUi(); return; }
+      if (pts.size === 0 && !moved && e.pointerType === 'mouse') { this._toggleUi(); return; }
       if (pts.size === 0 && !moved) { const now = Date.now();
-        if (now - lastTap < 300) { this._setMode(this.mode === 'tile' || !this.mode ? 'exp' : 'tile');; lastTap = 0; } else { lastTap = now; this._showUi(); } } };
-    box.addEventListener('dblclick', e => { if (e.target.closest && e.target.closest('button')) return; this._setMode(this.mode === 'tile' || !this.mode ? 'exp' : 'tile'); });
+        if (now - lastTap < 350) { this._setMode(this.mode === 'tile' || !this.mode ? 'exp' : 'tile');; lastTap = 0; } else { lastTap = now; this._toggleUi(); } } };
+    box.addEventListener('dblclick', e => { if (this._ptype && this._ptype !== 'mouse') return; if (e.target.closest && e.target.closest('button')) return; this._setMode(this.mode === 'tile' || !this.mode ? 'exp' : 'tile'); });
     box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
     box.addEventListener('wheel', e => { e.preventDefault(); { const p = P(e); this._zoomTo(Math.min(8, Math.max(1, this.z.s * (e.deltaY < 0 ? 1.2 : 1 / 1.2))), p.x, p.y); }; }, { passive: false });
   }
