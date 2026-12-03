@@ -12,6 +12,7 @@ sub_stream: driveway_sub      # optional — tile stream (default: <camera>_sub)
 entity: camera.driveway       # optional — entity for PTZ (default: camera.<camera>)
 instance: frigate             # optional — Frigate integration instance_id
 media_limit: 60               # optional — events in the gallery
+ui_timeout: 3                 # optional — seconds before controls hide (0 = never)
 ```
 
 `url` accepts `http://host:port`, `https://host:port` or just `host:port` (then `http://` is assumed).

@@ -59,6 +59,7 @@ url: http://nvr.local:5000
 | `entity` | no | `camera.<camera>` | Camera entity used for PTZ |
 | `instance` | no | `frigate` | Frigate integration `instance_id` (events gallery) |
 | `media_limit` | no | `60` | Number of events in the gallery |
+| `ui_timeout` | no | `3` | Seconds before the controls hide (`0` = never) |
 
 More: [docs/configuration.md](docs/configuration.md) · [docs/setup.md](docs/setup.md) · [docs/troubleshooting.md](docs/troubleshooting.md)
 

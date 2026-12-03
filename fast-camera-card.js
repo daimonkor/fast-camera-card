@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.4.2';
+const FCC_VERSION = '1.4.3';
 /* fast-camera-card — instant snapshot → live sub-stream (MSE over go2rtc WebSocket) → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, camera: <name>, url: http://<nvr-host>:5000 }. See README. */
 const CODECS = () => ['avc1.640029','avc1.64002A','avc1.640033','hvc1.1.6.L153.B0','mp4a.40.2','mp4a.40.5','flac','opus']
@@ -34,7 +34,11 @@ class MseStream {
               if (q.length && !sb.updating) sb.appendBuffer(q.shift());
               if (v.buffered.length) {
                 const end = v.buffered.end(v.buffered.length - 1);
-                if (end - v.currentTime > 1.0) v.currentTime = end - 0.2;          // stay at the live edge
+                // stay near the live edge: ~0.7 s lag is normal for MSE segments. Catch up smoothly with playbackRate;
+                // seek only on a big lag — every seek waits for a key-frame decode and freezes the picture.
+                const lag = end - v.currentTime;
+                if (lag > 4) v.currentTime = end - 0.5;
+                else v.playbackRate = lag > 1.5 ? 1.25 : lag > 1.0 ? 1.1 : 1;
                 if (!sb.updating && v.currentTime - v.buffered.start(0) > 10) try { sb.remove(v.buffered.start(0), v.currentTime - 5); } catch (_) {}
               }
             });
@@ -52,7 +56,7 @@ class MseStream {
     const first = () => {
       if (this.tok !== tok || !this.ws) return;              // stream was restarted / stopped
       const lag = v.buffered.length ? v.buffered.end(v.buffered.length - 1) - v.currentTime : 0;
-      if (lag > 0.5 && tries++ < 20) { v.currentTime = v.buffered.end(v.buffered.length - 1) - 0.1; return wait(); }
+      if (lag > 1.5 && tries++ < 2) { v.currentTime = v.buffered.end(v.buffered.length - 1) - 0.3; return wait(); }   // skip the backlog once
       this.live = true; v.classList.add('live'); onFirst && onFirst(); this.onChange && this.onChange(); };
     wait();
     v.play().catch(() => {});
@@ -107,6 +111,8 @@ class FastCameraCard extends HTMLElement {
       .box:not(.wait) .ld .sp{display:none}
       .ld .pg{position:absolute;left:0;right:0;bottom:0;height:3px;overflow:hidden}
       .ld .pg::before{content:'';position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,transparent,#03a9f4,transparent);animation:fcc-bar 1.1s ease-in-out infinite}
+      .tmr{position:absolute;left:0;top:0;height:2px;width:0;background:#ffffffb0}
+      @keyframes fcc-tmr{from{width:100%}to{width:0}}
       @keyframes fcc-spin{to{transform:rotate(360deg)}}
       @keyframes fcc-bar{from{left:-40%}to{left:100%}}
       @keyframes fcc-sh{from{background-position:100% 0}to{background-position:0 0}}
@@ -140,7 +146,7 @@ class FastCameraCard extends HTMLElement {
     <div class="back"></div><ha-card><div class="box">
       <div class="stage"><img><video class="sub" muted playsinline poster="${NOPOSTER}"></video><video class="hd" muted playsinline poster="${NOPOSTER}"></video></div>
       <div class="ld"><div class="sp"></div><div class="pg"></div></div>
-      <div class="ui">
+      <div class="ui"><div class="tmr"></div>
         <div class="bar">
           <button data-a="mute" title="${T('mute')}"><ha-icon icon="mdi:volume-off"></ha-icon></button>
           <button data-a="media" title="${T('media')}"><ha-icon icon="mdi:filmstrip-box-multiple"></ha-icon></button>
@@ -175,8 +181,8 @@ class FastCameraCard extends HTMLElement {
     r.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); this._act(b.dataset.a); this._showUi(); }));
     r.querySelectorAll('[data-ptz]').forEach(b => {
       const [action, argument] = b.dataset.ptz.split(':');
-      const go = e => { e.preventDefault(); e.stopPropagation(); this._ptz(action, argument); this._showUi(); };
-      const stop = e => { e.stopPropagation(); this._ptz('stop'); };
+      const go = e => { e.preventDefault(); e.stopPropagation(); this._ptz(action, argument); this._showUi(true); };   // keep UI while held
+      const stop = e => { e.stopPropagation(); this._ptz('stop'); if (this.ui.classList.contains('on')) this._showUi(); };
       b.addEventListener('pointerdown', go); b.addEventListener('pointerup', stop); b.addEventListener('pointerleave', stop); b.addEventListener('pointercancel', stop);
     });
     this.gal = $('.gal'); this.grid = $('.grid'); this.view = $('.view'); this.vv = $('.view video'); this.vi = $('.view img');
@@ -272,7 +278,13 @@ class FastCameraCard extends HTMLElement {
   _zoomTo(s, cx, cy) { const w = this.box.clientWidth, h = this.box.clientHeight, z = this.z;
     cx ??= w / 2; cy ??= h / 2; const k = s / z.s; z.x = cx - (cx - z.x) * k; z.y = cy - (cy - z.y) * k; z.s = s; this._clamp(); this._apply(); }
   _toggleUi() { if (this.ui.classList.contains('on')) { clearTimeout(this._uit); this.ui.classList.remove('on'); } else this._showUi(); }
-  _showUi() { this.ui.classList.add('on'); clearTimeout(this._uit); this._uit = setTimeout(() => this.ui.classList.remove('on'), 5000); }
+  // controls auto-hide after ui_timeout seconds (default 3, 0 = never); a thin line on top shows the countdown
+  _showUi(hold) { this.ui.classList.add('on'); clearTimeout(this._uit);
+    const ms = (this.c.ui_timeout ?? 3) * 1000, t = this.shadowRoot.querySelector('.tmr');
+    t.style.animation = 'none'; void t.offsetWidth;
+    if (hold || !ms) { t.style.width = '0'; return; }
+    t.style.animation = `fcc-tmr ${ms}ms linear forwards`;
+    this._uit = setTimeout(() => this.ui.classList.remove('on'), ms); }
   _gestures() {
     const pts = new Map(); let start = null, lastTap = 0, moved = false;
     const box = this.box;
