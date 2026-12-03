@@ -166,7 +166,13 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
     const tp = await until(() => c._pb && c.pbV.currentTime > 0.2 && !c.pbV.paused, 10000);
     const want = c._tlT(x + 3), got = c._pbNow();
     ok('drag on the timeline → recording plays < 6 s', tp >= 0 && tp < 6000 && c.box.classList.contains('pb'), tp + ' ms, ' + (c.pbV.videoWidth + '×' + c.pbV.videoHeight));
-    ok('plays the chosen moment', got != null && Math.abs(got - want) < 15, got ? Math.round(got - want) + ' s off' : '-');
+    // no recording at `want` (motion-only retention) → the card jumps to the next segment: check that against Frigate itself
+    let gapTo = null; if (got != null && got - want > 15) { const J = r => typeof r === 'string' ? JSON.parse(r) : r;
+      const segs = J(await c._hass.callWS({ type: 'frigate/recordings/get', instance_id: c.inst, camera: c.cam, after: Math.floor(want) - 12, before: Math.ceil(got) + 12 }));
+      const covered = segs.some(x => x.start_time <= want && x.end_time > want); const next = segs.filter(x => x.start_time > want).sort((a, b) => a.start_time - b.start_time)[0];
+      if (!covered && next) gapTo = next.start_time; }
+    ok('plays the chosen moment (or the next recording after a gap)', got != null && (Math.abs(got - want) < 15 || (gapTo != null && Math.abs(got - gapTo) < 15)),
+      got == null ? '-' : gapTo != null ? `gap → next recording, ${Math.round(got - gapTo)} s off it` : Math.round(got - want) + ' s off');
     ok('live streams stopped while watching a recording', !c.sub.live && !c.hd.live);
     R.querySelector('[data-t=live]').click();
     const tl2 = await until(() => !c._pb && (c.sub.live || c.hd.live), 10000);
