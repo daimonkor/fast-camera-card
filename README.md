@@ -9,7 +9,15 @@ A Home Assistant Lovelace card that shows a camera **as fast as possible** and t
 2. **Live sub-stream** — low-resolution live video via MSE over a go2rtc WebSocket, usually first frame in ~1–2 s.
 3. **HD stream** — the main stream starts only when the card is expanded or fullscreen; the sub-stream keeps playing until HD delivers its first frame, so there is never a black gap.
 
-Video goes **directly from the browser to the NVR** (go2rtc), not through the Home Assistant proxy.
+**Self-contained:** the only required option is a camera entity. Everything goes through Home Assistant, so it works
+locally, remotely and over HTTPS without exposing anything else:
+
+| Camera entity | Live video | Extras |
+|---|---|---|
+| [Frigate](https://frigate.video) integration camera | MSE through the Frigate integration proxy (signed WebSocket) | events gallery, PTZ |
+| any other camera (Reolink, ONVIF, generic RTSP…) | WebRTC through Home Assistant's built-in go2rtc | — |
+
+Optionally `url` points the card **directly** at a Frigate host on the LAN (skips the HA hop).
 
 Документация на русском: [docs/README.ru.md](docs/README.ru.md)
 
@@ -26,9 +34,8 @@ Video goes **directly from the browser to the NVR** (go2rtc), not through the Ho
 
 ## Requirements
 
-- An NVR exposing the **go2rtc MSE WebSocket** (`/live/mse/api/ws`) and snapshot/event HTTP API — e.g. [Frigate](https://frigate.video) 0.14+ (port 5000).
-- For the events gallery and PTZ: the [Frigate integration](https://github.com/blakeblackshear/frigate-hass-integration) in Home Assistant.
-- The browser/app must reach the NVR address directly (LAN or VPN). See [docs/setup.md](docs/setup.md) about HTTPS.
+- Home Assistant 2024.11+ (built-in WebRTC / go2rtc) — nothing else for ordinary camera entities.
+- For Frigate cameras: the [Frigate integration](https://github.com/blakeblackshear/frigate-hass-integration). Streams `<camera>` (HD) and `<camera>_sub` (tile) in Frigate's go2rtc config are recommended — see [docs/setup.md](docs/setup.md).
 
 ## Installation
 
@@ -45,21 +52,20 @@ Minimal:
 
 ```yaml
 type: custom:fast-camera-card
-camera: driveway
-url: http://nvr.local:5000
+entity: camera.driveway
 ```
 
-| Option | Required | Default | Description |
-|---|---|---|---|
-| `camera` | yes | — | Camera name in the NVR (used for snapshot, events and PTZ) |
-| `url` | yes | — | NVR base URL, e.g. `http://nvr.local:5000` (`host:port` also accepted) |
-| `title` | no | `camera` | Label shown on the card |
-| `stream` | no | `<camera>` | go2rtc stream for HD (expand / fullscreen) |
-| `sub_stream` | no | `<camera>_sub` | go2rtc stream for the tile |
-| `entity` | no | `camera.<camera>` | Camera entity used for PTZ |
-| `instance` | no | `frigate` | Frigate integration `instance_id` (events gallery) |
-| `media_limit` | no | `60` | Number of events in the gallery |
-| `ui_timeout` | no | `3` | Seconds before the controls hide (`0` = never) |
+| Option | Default | Description |
+|---|---|---|
+| `entity` | — (required) | Camera entity |
+| `title` | entity name | Label shown on the card |
+| `hd_entity` | `*_clear` / `*_main` sibling, else `entity` | Non-Frigate cameras: entity used for HD (expand / fullscreen) |
+| `stream` | `<camera>` | Frigate cameras: go2rtc stream for HD |
+| `sub_stream` | `<camera>_sub` | Frigate cameras: go2rtc stream for the tile |
+| `url` | — | Optional direct Frigate host, e.g. `http://192.168.1.10:5000` (LAN only, no HTTPS) |
+| `instance` | from the entity | Frigate integration `instance_id` |
+| `media_limit` | `60` | Number of events in the gallery |
+| `ui_timeout` | `3` | Seconds before the controls hide (`0` = never) |
 
 More: [docs/configuration.md](docs/configuration.md) · [docs/setup.md](docs/setup.md) · [docs/troubleshooting.md](docs/troubleshooting.md)
 

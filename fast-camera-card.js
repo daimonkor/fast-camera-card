@@ -1,28 +1,35 @@
-const FCC_VERSION = '1.4.3';
-/* fast-camera-card — instant snapshot → live sub-stream (MSE over go2rtc WebSocket) → HD stream when expanded.
-   Minimal config: { type: custom:fast-camera-card, camera: <name>, url: http://<nvr-host>:5000 }. See README. */
+const FCC_VERSION = '1.5.0';
+/* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
+   Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
+   - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
+   - any other camera entity: WebRTC via Home Assistant's built-in go2rtc.
+   Optional `url` = direct connection to a Frigate/go2rtc host on the LAN. See README. */
 const CODECS = () => ['avc1.640029','avc1.64002A','avc1.640033','hvc1.1.6.L153.B0','mp4a.40.2','mp4a.40.5','flac','opus']
   .filter(c => window.MediaSource && MediaSource.isTypeSupported(`video/mp4; codecs="${c}"`)).join(',');
 
 const I18N = {
   en: { mute: 'Sound', media: 'Events', exp: 'Expand (HD)', full: 'Fullscreen (HD)', live: 'Back to live', reload: 'Refresh', toEvents: 'Back to events',
-        events: 'Events', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noUrl: 'Set "url" in the card config' },
+        events: 'Events', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) in the card config' },
   ru: { mute: 'Звук', media: 'События', exp: 'Развернуть (HD)', full: 'На весь экран (HD)', live: 'Назад к live', reload: 'Обновить', toEvents: 'К событиям',
-        events: 'События', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noUrl: 'Укажите "url" в настройках карточки' },
+        events: 'События', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) в настройках карточки' },
 };
 const T = k => (I18N[(document.documentElement.lang || navigator.language || 'en').slice(0, 2)] || I18N.en)[k] || I18N.en[k];
-// "host:5000" or "http(s)://host:5000/" → { http: 'http://host:5000', ws: 'ws://host:5000' }
 // transparent poster: Android WebView otherwise paints a grey ▶ placeholder on an empty <video>
 const NOPOSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+// "host:5000" or "http(s)://host:5000/" → { http: 'http://host:5000', ws: 'ws://host:5000' }
 const baseUrl = u => { u = String(u).trim().replace(/\/+$/, ''); if (!/^https?:\/\//.test(u)) u = 'http://' + u; return { http: u, ws: u.replace(/^http/, 'ws') }; };
 
+// MSE over a go2rtc WebSocket. urlFor(src) → Promise<ws url> (direct host or a signed Home Assistant proxy path)
 class MseStream {
-  constructor(video, base, onStall) { this.v = video; this.base = base; this.onStall = onStall; }
+  constructor(video, urlFor, onStall) { this.v = video; this.urlFor = urlFor; this.onStall = onStall; }
   start(src, onFirst) {
-    this.stop(); const v = this.v; this.src = src; this.live = false;
+    this.stop(); const v = this.v; this.src = src; this.live = false; const tok = this.tok = {};
     const ms = new MediaSource(); v.src = URL.createObjectURL(ms);
-    ms.addEventListener('sourceopen', () => {
-      const ws = this.ws = new WebSocket(`${this.base.ws}/live/mse/api/ws?src=${encodeURIComponent(src)}`); ws.binaryType = 'arraybuffer';
+    ms.addEventListener('sourceopen', async () => {
+      let url; try { url = await this.urlFor(src); } catch (e) { console.warn('fast-camera-card: stream url', e); }
+      if (this.tok !== tok) return;
+      if (!url) { setTimeout(() => this.tok === tok && this._stalled(), 2000); return; }
+      const ws = this.ws = new WebSocket(url); ws.binaryType = 'arraybuffer';
       let sb = null; const q = [];
       ws.onopen = () => ws.send(JSON.stringify({ type: 'mse', value: CODECS() }));
       ws.onmessage = e => {
@@ -51,7 +58,7 @@ class MseStream {
     }, { once: true });
     // go2rtc starts the stream from its cached key frame (up to a GOP old). Don't reveal the video while it is
     // replaying that backlog: jump to the live edge first and show it only once the shown frame is near the edge.
-    let tries = 0; const tok = this.tok = {};
+    let tries = 0;
     const wait = () => v.requestVideoFrameCallback ? v.requestVideoFrameCallback(first) : v.addEventListener('playing', first, { once: true });
     const first = () => {
       if (this.tok !== tok || !this.ws) return;              // stream was restarted / stopped
@@ -69,23 +76,96 @@ class MseStream {
   }
   _stalled() { const s = this.src; this.stop(); this.onStall && this.onStall(s); }
   stop() {
-    clearInterval(this.wd); const was = this.live; this.live = false; if (was && this.onChange) this.onChange();
+    clearInterval(this.wd); this.tok = null; const was = this.live; this.live = false; if (was && this.onChange) this.onChange();
     if (this.ws) { const w = this.ws; this.ws = null; w.onclose = null; try { w.close(); } catch (_) {} }
     this.v.classList.remove('live'); this.v.removeAttribute('src'); this.v.load();
   }
 }
 
+// WebRTC through Home Assistant (built-in go2rtc) for camera entities that are not Frigate cameras
+class WebRtcStream {
+  constructor(video, getHass, onStall) { this.v = video; this.getHass = getHass; this.onStall = onStall; }
+  async start(entity, onFirst) {
+    this.stop(); const v = this.v, h = this.getHass(); this.src = entity; this.live = false; const tok = this.tok = {};
+    if (!h) return;
+    let cfg = {}; try { cfg = await h.callWS({ type: 'camera/webrtc/get_client_config', entity_id: entity }); } catch (_) {}
+    if (this.tok !== tok) return;
+    const pc = this.pc = new RTCPeerConnection(cfg.configuration || {});
+    pc.addTransceiver('video', { direction: 'recvonly' }); pc.addTransceiver('audio', { direction: 'recvonly' });
+    const media = new MediaStream(); pc.ontrack = e => media.addTrack(e.track); v.srcObject = media;
+    let sid = null; const pending = [];
+    const send = c => h.callWS({ type: 'camera/webrtc/candidate', entity_id: entity, session_id: sid,
+      candidate: { candidate: c.candidate, sdp_m_line_index: c.sdpMLineIndex ?? 0 } }).catch(() => {});
+    pc.onicecandidate = e => { if (e.candidate) sid ? send(e.candidate) : pending.push(e.candidate); };
+    pc.onconnectionstatechange = () => { if (this.pc === pc && ['failed', 'closed'].includes(pc.connectionState)) this._stalled(); };
+    const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
+    if (this.tok !== tok) return;
+    try {
+      const unsub = await h.connection.subscribeMessage(async m => {
+        if (this.tok !== tok) return;
+        if (m.type === 'session') { sid = m.session_id; pending.splice(0).forEach(send); }
+        else if (m.type === 'answer') await pc.setRemoteDescription({ type: 'answer', sdp: m.answer }).catch(e => console.warn('webrtc answer', e));
+        else if (m.type === 'candidate') { const c = m.candidate || {};
+          await pc.addIceCandidate({ candidate: c.candidate, sdpMid: c.sdpMid ?? c.sdp_mid, sdpMLineIndex: c.sdpMLineIndex ?? c.sdp_m_line_index ?? 0 }).catch(() => {}); }
+        else if (m.type === 'error') { console.warn('fast-camera-card webrtc', m.message || m); this._stalled(); }
+      }, { type: 'camera/webrtc/offer', entity_id: entity, offer: offer.sdp });
+      if (this.tok !== tok) unsub(); else this.unsub = unsub;
+    } catch (e) { console.warn('fast-camera-card webrtc', e); if (this.tok === tok) setTimeout(() => this.tok === tok && this._stalled(), 2000); return; }
+    const first = () => { if (this.tok !== tok) return; this.live = true; v.classList.add('live'); onFirst && onFirst(); this.onChange && this.onChange(); };
+    v.requestVideoFrameCallback ? v.requestVideoFrameCallback(first) : v.addEventListener('playing', first, { once: true });
+    v.play().catch(() => {});
+    clearInterval(this.wd); let last = -1, stall = 0;
+    this.wd = setInterval(() => { if (!this.live) return; if (v.currentTime === last) { if (++stall >= 5) this._stalled(); } else stall = 0; last = v.currentTime; }, 1000);
+  }
+  _stalled() { const s = this.src; this.stop(); this.onStall && this.onStall(s); }
+  stop() {
+    clearInterval(this.wd); this.tok = null; const was = this.live; this.live = false; if (was && this.onChange) this.onChange();
+    if (this.unsub) { try { this.unsub(); } catch (_) {} this.unsub = null; }
+    if (this.pc) { try { this.pc.close(); } catch (_) {} this.pc = null; }
+    this.v.classList.remove('live'); this.v.srcObject = null; this.v.removeAttribute('src'); this.v.load();
+  }
+}
+
 class FastCameraCard extends HTMLElement {
   setConfig(c) {
-    if (!c.camera) throw new Error('"camera" is required');
-    const url = c.url || c.frigate;                       // "frigate" kept as a legacy alias of "url"
-    if (!url) throw new Error(T('noUrl'));
-    this.c = { entity: `camera.${c.camera}`, stream: c.camera, sub_stream: `${c.camera}_sub`, instance: 'frigate', media_limit: 60, ...c };
-    this.base = baseUrl(url);
+    const entity = c.entity || (c.camera && `camera.${c.camera}`);
+    if (!entity) throw new Error(T('noEntity'));
+    const url = c.url || c.frigate;                       // optional direct host; "frigate" = legacy alias of "url"
+    this.c = { media_limit: 60, ...c, entity };
+    this.base = url ? baseUrl(url) : null; this._kind = null;
     if (!this.shadowRoot) this._build();
+    if (this.isConnected && this._hass) { this._stopAll(); this._start(); }
   }
-  set hass(h) { this._hass = h; }
-  static getStubConfig() { return { camera: 'driveway', url: 'http://nvr.local:5000' }; }
+  set hass(h) { const first = !this._hass; this._hass = h; if (first && this.isConnected) this._start(); }
+  static getStubConfig(hass) { return { entity: Object.keys(hass?.states || {}).find(k => k.startsWith('camera.')) || 'camera.example' }; }
+
+  // decide how to reach the camera — needs hass (entity registry / state attributes)
+  _resolve() {
+    const h = this._hass, c = this.c, st = h.states[c.entity], a = st?.attributes || {};
+    const frigate = !!this.base || c.backend === 'frigate' || h.entities?.[c.entity]?.platform === 'frigate' || 'camera_name' in a && 'client_id' in a;
+    this._kind = this.base ? 'direct' : frigate ? 'frigate' : 'webrtc';
+    this.cam = c.camera || a.camera_name || c.entity.split('.')[1];
+    this.inst = c.instance || a.client_id || 'frigate';
+    this.subSrc = c.sub_stream || (frigate ? `${this.cam}_sub` : c.entity);
+    let hd = c.stream || c.hd_entity;                     // HD source: Frigate stream name / camera entity
+    if (!hd && !frigate) { const g = c.entity.replace(/_fluent$/, '_clear').replace(/_sub$/, '_main'); hd = h.states[g] ? g : c.entity; }
+    this.hdSrc = hd || this.cam;
+    this.shadowRoot.querySelector('.name').textContent = c.title || a.friendly_name || this.cam;
+    this.box.classList.toggle('nofrigate', !frigate);
+    const mk = (video, onStall) => frigate ? new MseStream(video, src => this._wsUrl(src), onStall) : new WebRtcStream(video, () => this._hass, onStall);
+    [this.sub, this.hd].forEach(x => x && x.stop());
+    this.sub = mk(this.subV, () => setTimeout(() => this._startSub(), 500)); this.sub.onChange = () => this._ld();
+    this.hd = mk(this.hdV, () => this.isFull && setTimeout(() => this.hd.start(this.hdSrc), 500)); this.hd.onChange = () => this._ld();
+  }
+  async _wsUrl(src) {
+    if (this.base) return `${this.base.ws}/live/mse/api/ws?src=${encodeURIComponent(src)}`;
+    const r = await this._hass.callWS({ type: 'auth/sign_path', path: `/api/frigate/${this.inst}/mse/api/ws?src=${encodeURIComponent(src)}`, expires: 60 });
+    return this._hass.hassUrl(r.path).replace(/^http/, 'ws');
+  }
+  _evUrl(id, f) {          // f: thumbnail | clip | snapshot
+    if (this.base) return `${this.base.http}/api/events/${id}/${f === 'thumbnail' ? 'thumbnail.webp' : f === 'clip' ? 'clip.mp4' : 'snapshot.jpg'}`;
+    return this._hass.hassUrl(`/api/frigate/${this.inst}/notifications/${id}/${f === 'clip' ? 'clip.mp4' : f + '.jpg'}`);
+  }
   getCardSize() { return 5; }
   getGridOptions() { return { columns: 12, rows: 'auto', min_columns: 6 }; }
 
@@ -131,6 +211,7 @@ class FastCameraCard extends HTMLElement {
       .ui.on ~ .name{display:none}
       .st{position:absolute;right:8px;top:8px;z-index:2;color:#fff;font:11px Roboto,sans-serif;background:#0008;padding:1px 6px;border-radius:8px;opacity:.8}
       .hdtag{display:none}.full .hdtag{display:block}
+      .nofrigate [data-a=media],.nofrigate .pad{display:none}
       .gal,.view{position:absolute;inset:0;z-index:5;background:#000;display:none;flex-direction:column}
       .gal.on,.view.on{display:flex}
       .ghead{display:flex;align-items:center;gap:6px;padding:6px;background:#111}
@@ -172,11 +253,7 @@ class FastCameraCard extends HTMLElement {
     const $ = s => r.querySelector(s);
     this.box = $('.box'); this.backEl = $('.back'); this.backEl.addEventListener('click', () => { if (Date.now() - (this._openedAt || 0) > 500) this._setMode('tile'); });  /* Android fires a ghost click right after a double-tap — ignore it */
     this.stage = $('.stage'); this.img = $('img'); this.ui = $('.ui'); this.st = $('.st');
-    $('.name').textContent = this.c.title || this.c.camera;
-    this.sub = new MseStream($('video.sub'), this.base, () => setTimeout(() => this._startSub(), 500));
-    this.sub.onChange = () => this._ld();
-    this.hd = new MseStream($('video.hd'), this.base, () => this.isFull && setTimeout(() => this.hd.start(this.c.stream), 500));
-    this.hd.onChange = () => this._ld();
+    this.subV = $('video.sub'); this.hdV = $('video.hd');
     this.muted = true; this.z = { s: 1, x: 0, y: 0 };
     r.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); this._act(b.dataset.a); this._showUi(); }));
     r.querySelectorAll('[data-ptz]').forEach(b => {
@@ -196,20 +273,23 @@ class FastCameraCard extends HTMLElement {
   connectedCallback() { document.addEventListener('visibilitychange', this._vis); this._start(); }
   disconnectedCallback() { document.removeEventListener('visibilitychange', this._vis); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._stopAll(); }
 
-  _start() { if (!this.c || document.visibilityState !== 'visible') return; this._snapshot(false); this._startSub(); if (this.isFull) this.hd.start(this.c.stream, () => this._st('HD')); }
-  _startSub() { this._st(''); this.box.classList.add('wait'); this.sub.start(this.c.sub_stream, () => this._st('')); }
-  _stopAll() { this.sub.stop(); this.hd.stop(); }
+  _start() { if (!this.c || !this._hass || document.visibilityState !== 'visible') return; if (!this._kind) this._resolve();
+    this._snapshot(false); this._startSub(); if (this.isFull) this.hd.start(this.hdSrc, () => this._st('HD')); }
+  _startSub() { this._st(''); this.box.classList.add('wait'); this.sub.start(this.subSrc, () => this._st('')); }
+  _stopAll() { this.sub && this.sub.stop(); this.hd && this.hd.stop(); }
   // loading state: .wait = no live video yet (spinner + progress bar over the snapshot / skeleton), .hdwait = live sub, HD still loading
-  _ld() { if (!this.box) return; const live = this.sub.live || this.hd.live;
-    this.box.classList.toggle('wait', !live); this.box.classList.toggle('hdwait', !!live && this.isFull && !this.hd.live); }
+  _ld() { if (!this.box) return; const live = this.sub?.live || this.hd?.live;
+    this.box.classList.toggle('wait', !live); this.box.classList.toggle('hdwait', !!live && this.isFull && !this.hd?.live); }
   _st(t) { this.st.textContent = t; this.st.style.display = t ? '' : 'none'; }
   _snapshot(full) {
     const i = new Image(); i.onload = () => { this.img.src = i.src; this.box.classList.add('hasimg'); };
-    i.src = `${this.base.http}/api/${this.c.camera}/latest.jpg?${full ? '' : 'height=360&'}quality=${full ? 85 : 70}&t=${Date.now()}`;
+    if (this.base) i.src = `${this.base.http}/api/${this.cam}/latest.jpg?${full ? '' : 'height=360&'}quality=${full ? 85 : 70}&t=${Date.now()}`;
+    else { const p = this._hass.states[this.c.entity]?.attributes?.entity_picture; if (!p) return;      // camera_proxy with a rotating token
+      i.src = this._hass.hassUrl(`${p}${p.includes('?') ? '&' : '?'}${full ? '' : 'height=360&'}t=${Date.now()}`); }
   }
 
   _act(a) {
-    if (a === 'mute') { this.muted = !this.muted; [this.sub.v, this.hd.v].forEach(v => { v.muted = this.muted; if (!this.muted) v.play().catch(() => {}); });
+    if (a === 'mute') { this.muted = !this.muted; [this.subV, this.hdV].forEach(v => { v.muted = this.muted; if (!this.muted) v.play().catch(() => {}); });
       const b = this.shadowRoot.querySelector('[data-a=mute]'); b.classList.toggle('on', !this.muted);
       b.querySelector('ha-icon').setAttribute('icon', this.muted ? 'mdi:volume-off' : 'mdi:volume-high'); }
     else if (a === 'full') this._setMode(this.mode === 'full' ? 'tile' : 'full');
@@ -230,10 +310,10 @@ class FastCameraCard extends HTMLElement {
       document.addEventListener('fullscreenchange', this._fsx); }
     else if (this._fsx) document.removeEventListener('fullscreenchange', this._fsx);
     this._zoomTo(1);
-    if (m === 'tile') { this.hd.stop(); this._st(''); this._ld(); document.removeEventListener('keydown', this._esc || (() => {})); return; }
+    if (m === 'tile') { this.hd?.stop(); this._st(''); this._ld(); document.removeEventListener('keydown', this._esc || (() => {})); return; }
     this._esc = this._esc || (e => { if (e.key !== 'Escape') return; if (this.view.classList.contains('on')) this._closeView(); else if (this.gal.classList.contains('on')) this._closeMedia(); else this._setMode('tile'); }); document.addEventListener('keydown', this._esc);
-    if (prev === 'tile') { this._snapshot(true); this._st('HD…'); this.hd.v.muted = this.muted;
-      this.hd.start(this.c.stream, () => this._st('HD')); this._ld(); }   // sub keeps playing until HD has a frame
+    if (prev === 'tile') { this._snapshot(true); this._st('HD…'); this.hdV.muted = this.muted;
+      this.hd?.start(this.hdSrc, () => this._st('HD')); this._ld(); }   // sub keeps playing until HD has a frame
   }
   async _openMedia() { this.gal.classList.add('on'); this.ui.classList.remove('on'); await this._loadEvents(); }
   _closeMedia() { this._closeView(); this.gal.classList.remove('on'); }
@@ -243,31 +323,29 @@ class FastCameraCard extends HTMLElement {
     const g = this.grid; g.innerHTML = `<div class="msg">${T('loading')}</div>`;
     if (!this._hass) { g.innerHTML = `<div class="msg">${T('noHass')}</div>`; return; }
     try {
-      let ev = await this._hass.callWS({ type: 'frigate/events/get', instance_id: this.c.instance, cameras: [this.c.camera], limit: this.c.media_limit });
+      let ev = await this._hass.callWS({ type: 'frigate/events/get', instance_id: this.inst, cameras: [this.cam], limit: this.c.media_limit });
       if (typeof ev === 'string') ev = JSON.parse(ev);
       if (!ev.length) { g.innerHTML = `<div class="msg">${T('none')}</div>`; return; }
       g.innerHTML = '';
-      const f = `${this.base.http}/api/events`;
       for (const e of ev) {
         const d = new Date(e.start_time * 1000), today = new Date().toDateString() === d.toDateString();
         const tm = (today ? '' : d.toLocaleDateString([], { day: '2-digit', month: '2-digit' }) + ' ') + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const lab = (e.sub_label ? (Array.isArray(e.sub_label) ? e.sub_label[0] : e.sub_label) : e.label) || '';
         const it = document.createElement('div'); it.className = 'it ' + (e.label || '');
-        it.innerHTML = `<img loading="lazy" src="${f}/${e.id}/thumbnail.webp"><div class="cap"><span>${lab.charAt(0).toUpperCase() + lab.slice(1)}</span><span>${tm}</span></div>`;
+        it.innerHTML = `<img loading="lazy" src="${this._evUrl(e.id, 'thumbnail')}"><div class="cap"><span>${lab.charAt(0).toUpperCase() + lab.slice(1)}</span><span>${tm}</span></div>`;
         it.addEventListener('click', ev2 => { ev2.stopPropagation(); this._play(e, `${lab} · ${tm}`); });
         g.appendChild(it);
       }
     } catch (err) { g.innerHTML = `<div class="msg">${T('error')}: ${err.message || err.code || err}</div>`; }
   }
   _play(e, title) {
-    const f = `${this.base.http}/api/events/${e.id}`;
     this.view.querySelector('.t').textContent = title; this.view.classList.add('on');
-    this.sub.stop(); this.hd.stop(); this._pausedLive = true;           // free the live connection while a clip is playing
-    if (e.has_clip) { this.vi.style.display = 'none'; this.vv.style.display = ''; this.vv.muted = this.muted; this.vv.src = `${f}/clip.mp4`; this.vv.play().catch(() => {}); }
-    else { this.vv.style.display = 'none'; this.vi.style.display = ''; this.vi.src = `${f}/snapshot.jpg`; }
+    this._stopAll(); this._pausedLive = true;           // free the live connection while a clip is playing
+    if (e.has_clip) { this.vi.style.display = 'none'; this.vv.style.display = ''; this.vv.muted = this.muted; this.vv.src = this._evUrl(e.id, 'clip'); this.vv.play().catch(() => {}); }
+    else { this.vv.style.display = 'none'; this.vi.style.display = ''; this.vi.src = this._evUrl(e.id, 'snapshot'); }
   }
   _ptz(action, argument) {
-    if (!this._hass) return;
+    if (!this._hass || this._kind === 'webrtc') return;
     const data = { entity_id: this.c.entity, action }; if (argument) data.argument = argument;
     this._hass.callService('frigate', 'ptz', data).catch(e => console.warn('ptz', e));
   }
@@ -312,5 +390,5 @@ class FastCameraCard extends HTMLElement {
 }
 customElements.define('fast-camera-card', FastCameraCard);
 window.customCards = window.customCards || [];
-window.customCards.push({ type: 'fast-camera-card', name: 'Fast Camera Card', description: 'Fast-loading camera card: instant snapshot → live sub-stream → HD on expand', preview: false });
+window.customCards.push({ type: 'fast-camera-card', name: 'Fast Camera Card', description: 'Fast-loading camera card: instant snapshot → live sub-stream → HD on expand. Works with any camera entity, Frigate features built in.', preview: false });
 console.info(`%c fast-camera-card ${FCC_VERSION} `, 'background:#03a9f4;color:#fff');

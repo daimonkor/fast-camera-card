@@ -11,7 +11,9 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
 
   const cards = find(document); const c = cards[index];
   if (!c) return { pass: 0, fail: 1, results: [{ name: 'card found', ok: false, info: `no <${tag}> #${index}` }] };
-  const R = c.shadowRoot, box = c.box, sub = c.sub.v, hd = c.hd.v;
+  await until(() => c._kind, 5000);
+  const R = c.shadowRoot, box = c.box, hd = c.hdV; const frigate = c._kind !== 'webrtc';
+  ok('transport resolved', !!c._kind, c._kind + ' · sub=' + c.subSrc + ' · hd=' + c.hdSrc);
   box.setPointerCapture = () => {};                                // synthetic pointers can't be captured
   const ptzCalls = []; c._ptz = (a, g) => ptzCalls.push(a + (g ? ':' + g : ''));
   const tap = (id, type = 'touch', target = box) => { const b = box.getBoundingClientRect(); const o = { pointerId: id, pointerType: type, clientX: b.left + 40, clientY: b.top + 40, bubbles: true };
@@ -36,12 +38,14 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
   await sleep(450); c._showUi(); const tout = (c.c.ui_timeout ?? 3) * 1000;
   await sleep(tout / 2); ok('countdown running', parseFloat(getComputedStyle(R.querySelector('.tmr')).width) > 0);
   await sleep(tout / 2 + 300); ok(`controls auto-hide after ${tout / 1000} s`, !c.ui.classList.contains('on'));
+  if (frigate) {
   const up = R.querySelector('[data-ptz="move:up"]'); c._showUi();
   up.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, bubbles: true }));
   await sleep(tout + 500); ok('controls stay while PTZ held', c.ui.classList.contains('on'));
   up.dispatchEvent(new PointerEvent('pointerup', { pointerId: 9, bubbles: true }));
   ok('PTZ move + stop sent (mocked)', ptzCalls.join() === 'move:up,stop', ptzCalls.join());
   await sleep(tout + 300); ok('controls hide after PTZ release', !c.ui.classList.contains('on'));
+  } else ok('PTZ / events hidden for non-Frigate camera', getComputedStyle(R.querySelector('.pad')).display === 'none');
 
   // 3. double-tap → expand, Android ghost click ignored, HD comes up without backlog replay
   await sleep(400); tap(3); await sleep(120); tap(4); c.backEl.click();
@@ -75,12 +79,14 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
   // 7. digital zoom
   c._zoomTo(2); ok('zoom 2×', c.z.s === 2); c._zoomTo(1); ok('zoom back 1×', c.z.s === 1);
 
-  // 8. events gallery
+  // 8. events gallery (Frigate only)
+  if (frigate) {
   await c._openMedia(); const n = R.querySelectorAll('.grid .it').length;
   ok('gallery loads events', n > 0 || /msg/.test(c.grid.innerHTML), n + ' events');
   if (n) { R.querySelector('.grid .it').click(); const tClip = await until(() => c.vv.readyState >= 2 || (c.vi.complete && c.vi.naturalWidth), 8000);
     ok('event opens (clip / snapshot)', tClip >= 0, tClip + ' ms'); ok('live paused during clip', !c.sub.live); c._closeView(); }
   c._closeMedia(); const tBack = await until(() => c.sub.live, 6000); ok('live resumes after gallery', tBack >= 0, tBack + ' ms');
+  }
 
   // 9. tab hidden → visible restarts streams
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); c._vis && c._vis();
@@ -89,10 +95,11 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
   ok('stops when hidden, restarts when visible', stopped && tVis >= 0, tVis + ' ms');
 
   // 10. config validation
-  const el = document.createElement(tag); let e1 = '', e2 = '';
-  try { el.setConfig({ camera: 'x' }); } catch (e) { e1 = e.message; }
-  try { el.setConfig({ url: 'h:1' }); } catch (e) { e2 = e.message; }
-  ok('missing url → error', !!e1, e1); ok('missing camera → error', !!e2, e2);
+  const el = document.createElement(tag); let e1 = '';
+  try { el.setConfig({}); } catch (e) { e1 = e.message; }
+  ok('missing entity → error', !!e1, e1);
+  let e2 = ''; try { document.createElement(tag).setConfig({ entity: 'camera.x' }); } catch (e) { e2 = e.message; }
+  ok('entity alone is enough (no url)', !e2, e2);
   const el2 = document.createElement(tag); el2.setConfig({ camera: 'x', url: 'https://nvr:5000/' });
   ok('https url → wss', el2.base.ws === 'wss://nvr:5000', el2.base.ws);
 

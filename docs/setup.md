@@ -1,11 +1,15 @@
-# NVR setup for the fastest start
+# Camera setup for the fastest start
 
-The card is only as fast as the stream behind it. These settings matter most.
+The card is only as fast as the stream behind it.
 
-## 1. Two streams per camera
+## Any camera entity (WebRTC through Home Assistant)
 
-Create a low-resolution stream for the tile and keep the main stream for HD.
-In Frigate's go2rtc section:
+Nothing to configure: Home Assistant 2024.11+ ships go2rtc and serves WebRTC for every camera entity that has a stream.
+Use a low-resolution entity for the tile (e.g. Reolink `*_fluent`) — the card picks the matching `*_clear` entity for HD.
+
+## Frigate cameras
+
+### 1. Two streams per camera
 
 ```yaml
 go2rtc:
@@ -16,10 +20,10 @@ go2rtc:
       - rtsp://user:pass@CAMERA_IP:554/sub
 ```
 
-Avoid adding transcoding sources (for example `ffmpeg:...#audio=opus`) to streams the card uses unless you need them:
-every transcoder starts with the first viewer and adds seconds of delay.
+Avoid transcoding sources (for example `ffmpeg:...#audio=opus`) on streams the card uses: every transcoder starts with
+the first viewer and adds seconds of delay.
 
-## 2. Keep the sub-stream warm
+### 2. Keep the sub-stream warm
 
 ```yaml
 go2rtc:
@@ -27,22 +31,12 @@ go2rtc:
     driveway_sub:
 ```
 
-With `preload` go2rtc keeps the camera connection open, so the first frame arrives without an RTSP handshake.
+### 3. Key-frame interval
 
-## 3. Key-frame interval
+MSE starts at a key frame. Set the camera's I-frame interval to **1× frame rate** on the tile stream.
 
-MSE can only start playing at a key frame. Set the camera's I-frame interval to **1× frame rate** (one key frame per second)
-on the stream used by the tile. With 2×–4× the start can take several seconds.
+## Optional: direct mode (`url`)
 
-## 4. Network access and HTTPS
-
-The browser connects to `url` directly. That means:
-
-- On the LAN or via a VPN (e.g. Tailscale/WireGuard) use `http://<nvr-ip>:5000`.
-- If Home Assistant is opened over **HTTPS**, browsers block `http://` and `ws://` requests from the page (mixed content).
-  Then `url` must also be HTTPS, e.g. a reverse proxy in front of the NVR with a valid certificate.
-- Port 5000 of Frigate has no authentication — do not expose it to the internet.
-
-## 5. Frigate integration (optional)
-
-The events gallery and PTZ use the Frigate integration in Home Assistant. Without it, live view and snapshot still work.
+`url` connects the browser straight to Frigate (port 5000), skipping Home Assistant. It is only useful on the LAN:
+over HTTPS the browser blocks `http://` / `ws://` requests (mixed content), and port 5000 has no authentication —
+never expose it to the internet. Without `url` everything goes through Home Assistant and works everywhere.
