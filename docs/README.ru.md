@@ -91,8 +91,22 @@ backend: reolink
 
 Остальные параметры: [configuration.md](configuration.md).
 
+## Что нужно установить
+
+| Что | Для чего | Обязательно? | Установка |
+|---|---|---|---|
+| Home Assistant **2024.11+** | всё (встроенный WebRTC / go2rtc) | **обязательно** | — |
+| [HACS](https://hacs.xyz/docs/use/download/download/) | установка и обновления карточки | **обязательно** (или вручную) | см. hacs.xyz |
+| **Fast Camera Card** (этот репозиторий, HACS → Dashboard) | сама карточка | **обязательно** | [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=daimonkor&repository=fast-camera-card&category=plugin) |
+| **Интеграция Frigate** (HACS → Integration) | `backend: frigate`: таймлайн, архив, события, PTZ, потоки go2rtc и `rtsp://` в `sd`/`hd` | обязательно **только для функций Frigate** | [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=blakeblackshear&repository=frigate-hass-integration&category=integration), затем [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=frigate) |
+| **Аддон Frigate NVR** (или Frigate на другом хосте) | сам видеорегистратор, к которому ходит интеграция | обязательно **только для функций Frigate**, если Frigate не запущен где-то ещё | 1. [![Add add-on repository](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fblakeblackshear%2Ffrigate-hass-addons) 2. [![Install add-on](https://my.home-assistant.io/badges/supervisor_addon.svg)](https://my.home-assistant.io/redirect/supervisor_addon/?addon=ccab4aaf_frigate&repository_url=https%3A%2F%2Fgithub.com%2Fblakeblackshear%2Ffrigate-hass-addons) |
+| **Интеграция Reolink** (встроена в HA) | `backend: reolink`: архив с SD-карты / NVR, события, зум, прожектор | обязательно **только для функций Reolink** | [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=reolink) |
+
+Для обычных камер HA (`backend: ha`) ничего, кроме карточки, не нужно. Интеграцию Frigate подключай пользователем с ролью
+*viewer* на порту 8971 (см. «Безопасное подключение интеграции Frigate» выше).
+
 ## Установка
-HACS → ⋮ → **Custom repositories** → `https://github.com/daimonkor/fast-camera-card`, тип **Dashboard** → установить.
+[![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=daimonkor&repository=fast-camera-card&category=plugin) — или HACS → ⋮ → **Custom repositories** → `https://github.com/daimonkor/fast-camera-card`, тип **Dashboard** → установить, обновить страницу.
 
 ## Управление
 - 🔦 — прожектор (с подтверждением поверх всего HA): у камеры интеграции Reolink находится сам; для камеры Frigate укажи `light: light.xxx_floodlight` (подойдёт любой `light` / `switch` / `input_boolean`). `light_confirm: false` — без подтверждения, `show_light: false` — спрятать кнопку

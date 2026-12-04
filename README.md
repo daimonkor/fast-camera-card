@@ -89,13 +89,23 @@ working once port 5000 is closed. Prefer mode 2.
 
 ## Requirements
 
-- Home Assistant 2024.11+ (built-in WebRTC / go2rtc) — nothing else for ordinary camera entities.
-- For Frigate cameras: the [Frigate integration](https://github.com/blakeblackshear/frigate-hass-integration). Streams `<camera>` (HD) and `<camera>_sub` (tile) in Frigate's go2rtc config are recommended — see [docs/setup.md](docs/setup.md).
+| What | Needed for | Required? | Install |
+|---|---|---|---|
+| Home Assistant **2024.11+** | everything (built-in WebRTC / go2rtc) | **required** | — |
+| [HACS](https://hacs.xyz/docs/use/download/download/) | installing / updating the card | **required** (or the manual way below) | see hacs.xyz |
+| **Fast Camera Card** (this repo, HACS → Dashboard) | the card itself | **required** | [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=daimonkor&repository=fast-camera-card&category=plugin) |
+| **Frigate integration** (HACS → Integration) | `backend: frigate`: timeline, recordings, events, PTZ, go2rtc streams / `rtsp://` in `sd`/`hd` | required **only for Frigate features** | [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=blakeblackshear&repository=frigate-hass-integration&category=integration) then [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=frigate) |
+| **Frigate NVR add-on** (or Frigate on another host) | the NVR the Frigate integration talks to | required **only for Frigate features**, if Frigate is not running elsewhere | 1. [![Add add-on repository](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fblakeblackshear%2Ffrigate-hass-addons) 2. [![Install add-on](https://my.home-assistant.io/badges/supervisor_addon.svg)](https://my.home-assistant.io/redirect/supervisor_addon/?addon=ccab4aaf_frigate&repository_url=https%3A%2F%2Fgithub.com%2Fblakeblackshear%2Ffrigate-hass-addons) |
+| **Reolink integration** (built into HA) | `backend: reolink`: SD-card / NVR recordings, events, zoom, floodlight | required **only for Reolink features** | [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=reolink) |
+
+Ordinary camera entities (`backend: ha`) need nothing but the card. Recommended for Frigate: streams `<camera>` (HD) and
+`<camera>_sub` (tile) in Frigate's go2rtc config — see [docs/setup.md](docs/setup.md); connect the integration with a
+*viewer* user on port 8971, see [Connecting the Frigate integration safely](#connecting-the-frigate-integration-safely).
 
 ## Installation
 
 ### HACS (recommended)
-1. HACS → ⋮ → **Custom repositories** → add `https://github.com/daimonkor/fast-camera-card`, type **Dashboard**.
+1. [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=daimonkor&repository=fast-camera-card&category=plugin) — or HACS → ⋮ → **Custom repositories** → add `https://github.com/daimonkor/fast-camera-card`, type **Dashboard**.
 2. Install **Fast Camera Card** and reload the browser.
 
 ### Manual
