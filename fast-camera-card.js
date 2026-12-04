@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.17.0';
+const FCC_VERSION = '1.17.1';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -476,8 +476,8 @@ class FastCameraCard extends HTMLElement {
     this.pbV = $('video.pbv'); this.trk = $('.trk');
     if (window.ResizeObserver) new ResizeObserver(() => { const h = $('.tl').offsetHeight; if (h) this.box.style.setProperty('--tlh', h + 'px'); }).observe($('.tl'));
     { const d = $('input.dayp'); ['pointerdown', 'pointerup', 'click'].forEach(n => d.addEventListener(n, e => e.stopPropagation()));
-      d.addEventListener('change', () => { if (!d.value) return; const [y, m, dd] = d.value.split('-').map(Number); this._pickDay(new Date(y, m - 1, dd, 12).getTime() / 1000); this._showUi(true); }); }
-    r.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); this._tlAct(b.dataset.t); this._showUi(true); }));
+      d.addEventListener('change', () => { if (!d.value) return; const [y, m, dd] = d.value.split('-').map(Number); this._pickDay(new Date(y, m - 1, dd, 12).getTime() / 1000); this._showUi(); }); }
+    r.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); this._tlAct(b.dataset.t); this._showUi(); }));   // timeline buttons restart the hide timer, they do not pin the controls
     this._tlGestures();
     this._vis = () => { if (this._inPip()) return;   // picture in picture keeps playing while the app is in the background
       if (this._pb) { document.visibilityState === 'visible' ? this.pbV.play().catch(() => {}) : this.pbV.pause(); return; }
@@ -706,10 +706,10 @@ class FastCameraCard extends HTMLElement {
     const dist = () => { const [a, b] = [...pts.values()]; return Math.abs(a - b) || 1; };
     const mid = () => { const [a, b] = [...pts.values()]; return (a + b) / 2; };
     trk.addEventListener('pointerdown', e => { pts.set(e.pointerId, e.clientX); if (pts.size === 2) { down = false; clearTimeout(this._scrubT); trk.classList.remove('drag'); pz = { d: dist(), w: this._win, t: this._tlT(mid()) }; } }, true);
-    trk.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e.clientX); if (pz && pts.size === 2) this._tlZoom(pz.w * pz.d / dist(), pz.t); }, true);
-    const lift = e => { pts.delete(e.pointerId); if (pts.size < 2) pz = null; };
+    trk.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e.clientX); if (pz && pts.size === 2) { this._tlZoom(pz.w * pz.d / dist(), pz.t); this._showUi(true); } }, true);
+    const lift = e => { pts.delete(e.pointerId); if (pts.size < 2) { if (pz) this._showUi(); pz = null; } };
     trk.addEventListener('pointerup', lift, true); trk.addEventListener('pointercancel', lift, true);
-    trk.addEventListener('wheel', e => { e.preventDefault(); this._tlZoom(this._win * Math.pow(1.0015, e.deltaY), this._tlT(e.clientX)); }, { passive: false });
+    trk.addEventListener('wheel', e => { e.preventDefault(); this._showUi(); this._tlZoom(this._win * Math.pow(1.0015, e.deltaY), this._tlT(e.clientX)); }, { passive: false });
     ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'dblclick', 'click'].forEach(n => trk.addEventListener(n, e => e.stopPropagation()));
     trk.addEventListener('pointerdown', e => { if (!this._tl || pts.size > 1) return; down = true; trk.setPointerCapture?.(e.pointerId); trk.classList.add('drag'); show(e.clientX); this._showUi(true); });
     trk.addEventListener('pointermove', e => { if (!down || pz) return; const t = show(e.clientX); clearTimeout(this._scrubT);
@@ -718,6 +718,7 @@ class FastCameraCard extends HTMLElement {
       if (e.type === 'pointerup') this._seek(t); else this._tlHead(); };
     trk.addEventListener('pointerup', end); trk.addEventListener('pointercancel', end);
   }
+  _tlDragging() { return !!this.trk?.classList.contains('drag'); }
   _dayStart(t) { const d = new Date(t * 1000); d.setHours(0, 0, 0, 0); return d.getTime() / 1000; }
   // calendar: show one whole day (00:00–24:00, today up to now) on the timeline
   _pickDay(t) { const now = Date.now() / 1000, a = this._dayStart(Math.max(Math.min(t, now), now - 4 * 86400)), b = a + 86400;
@@ -746,7 +747,7 @@ class FastCameraCard extends HTMLElement {
   async _seek(t) {
     const now = Date.now() / 1000; if (t >= now - 5) return this._goLive();
     t = Math.max(t, now - 86400 * 30);
-    { const m = this._mediaAt(t); if (m != null) { this.pbV.currentTime = m; this._tlHead(); this._showUi(true); return; } }   // already loaded: just seek, no reload
+    { const m = this._mediaAt(t); if (m != null) { this.pbV.currentTime = m; this._tlHead(); this._showUi(this._tlDragging()); return; } }   // already loaded: just seek, no reload
     const k = this._pbKey = {};
     // keep a picture on screen instead of black while the next piece loads: the last recorded frame, or (coming from live) a dimmed live frame
     { const c = this.shadowRoot.querySelector('canvas.pbf'), pv = this.pbV;
@@ -756,7 +757,7 @@ class FastCameraCard extends HTMLElement {
       else { const ok = [this.hdV, this.subV, this.img].some(el => (el.tagName !== 'VIDEO' || el.readyState >= 2) && draw(el));
         this.box.classList.toggle('pbfz', ok); this.box.classList.toggle('pbdim', ok); } }
     if (!this._pb) { this._stopAll(); this.box.classList.add('pb'); this._setOff(false); }
-    this._pb = { t0: Math.floor(t) }; this._tlHead(); this.box.classList.add('wait'); this._showUi(true);   // controls stay while watching a recording
+    this._pb = { t0: Math.floor(t) }; this._tlHead(); this.box.classList.add('wait'); this._showUi(this._tlDragging());   // pinned only while a finger is on the timeline
     const fmt = x => new Date(x * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + (new Date(x * 1000).toDateString() !== new Date().toDateString() ? ' · ' + fullDate(x) : '');
     const pbt = this.shadowRoot.querySelector('.pbt'); pbt.classList.remove('msg'); pbt.textContent = `${T('recLoad')} · ${fmt(t)}`;
     const end = Math.min(Math.floor(now), Math.floor(t) + 3600);
