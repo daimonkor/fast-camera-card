@@ -34,7 +34,7 @@ sub_stream: driveway_sub      # tile go2rtc stream (default: <camera>_sub)
 instance: frigate             # Frigate integration instance (default: from the entity)
 media_limit: 60               # events in the gallery
 
-# optional direct mode (LAN, http only)
+# optional direct mode — Frigate port 5000 has no authentication: trusted LAN only, not over HTTPS (README → Direct mode)
 url: http://192.168.1.10:5000
 
 ui_timeout: 6                 # seconds before controls hide (0 = never)

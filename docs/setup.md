@@ -35,8 +35,15 @@ go2rtc:
 
 MSE starts at a key frame. Set the camera's I-frame interval to **1× frame rate** on the tile stream.
 
+## Frigate integration account
+
+Connect the Frigate integration to the authenticated port `http://<frigate>:8971` with a dedicated **viewer** user
+(Frigate → Settings → Users). The card needs nothing more: streams, recordings, events, clips and PTZ info are all
+allowed for `viewer`. Keep port 5000 (no authentication, admin for everyone) inside the Frigate host / Docker network.
+
 ## Optional: direct mode (`url`)
 
-`url` connects the browser straight to Frigate (port 5000), skipping Home Assistant. It is only useful on the LAN:
-over HTTPS the browser blocks `http://` / `ws://` requests (mixed content), and port 5000 has no authentication —
-never expose it to the internet. Without `url` everything goes through Home Assistant and works everywhere.
+`url` connects the browser straight to Frigate's port 5000, skipping Home Assistant. Only for a trusted LAN:
+over HTTPS the browser blocks `http://` / `ws://` requests (mixed content), port 5000 has no authentication (anyone on the
+network is admin), and the mode stops working once that port is closed. Without `url` everything goes through Home
+Assistant and works everywhere.

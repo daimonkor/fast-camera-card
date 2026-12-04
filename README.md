@@ -10,14 +10,7 @@ A Home Assistant Lovelace card that shows a camera **as fast as possible** and t
 3. **HD stream** — the main stream starts only when the card is expanded or fullscreen; the sub-stream keeps playing until HD delivers its first frame, so there is never a black gap.
 
 **Self-contained:** the only required option is a camera entity. Everything goes through Home Assistant, so it works
-locally, remotely and over HTTPS without exposing anything else:
-
-| Camera entity | Live video | Extras |
-|---|---|---|
-| [Frigate](https://frigate.video) integration camera | MSE through the Frigate integration proxy (signed WebSocket) | events gallery, PTZ |
-| any other camera (Reolink, ONVIF, generic RTSP…) | WebRTC through Home Assistant's built-in go2rtc | — |
-
-Optionally `url` points the card **directly** at a Frigate host on the LAN (skips the HA hop).
+locally, remotely and over HTTPS without exposing anything else. Frigate is **optional** — see [Ways to use it](#ways-to-use-it-with-or-without-frigate).
 
 Документация на русском: [docs/README.ru.md](docs/README.ru.md)
 
@@ -41,6 +34,55 @@ Optionally `url` points the card **directly** at a Frigate host on the LAN (skip
 - **Events gallery**: recent events of the camera with thumbnails, label and time; tap to play the clip
 - Sound on/off
 - English and Russian UI (follows the Home Assistant language)
+
+## Ways to use it (with or without Frigate)
+
+| | How the card is set up | What you get | What it needs |
+|---|---|---|---|
+| **1. Any camera entity** | `entity: camera.driveway` (Reolink, ONVIF, generic…) | snapshot → live → HD (WebRTC through HA's go2rtc), photo, picture-in-picture, quality switch when a main/sub pair exists (`*_clear` / `*_main`) | nothing but Home Assistant 2024.11+ |
+| **2. Frigate camera** (recommended with Frigate) | `entity: camera.front` from the Frigate integration | everything from 1 **plus** timeline of recordings, playback, events gallery with clips, optical zoom / PTZ | the [Frigate integration](https://github.com/blakeblackshear/frigate-hass-integration) |
+| **3. Any RTSP URL** | `rtsp:` (+ `rtsp_hd:`), no entity | live + HD, photo, quality switch; no timeline / events | the Frigate integration — Frigate's go2rtc pulls the URL |
+| **4. Direct to Frigate** (`url`) | `entity` + `url: http://<frigate>:5000` | like 2, skipping the HA hop | LAN only, Frigate's **unauthenticated** port — not recommended, see below |
+
+### How the card talks to Frigate (modes 2 and 3)
+
+The card never talks to Frigate itself and holds **no Frigate credentials**. It asks Home Assistant as the logged-in
+dashboard user; the Frigate integration forwards the request with its own account:
+
+| Card feature | Request to Home Assistant | Frigate endpoint behind it |
+|---|---|---|
+| tile live / MSE fallback / `rtsp:` streams | WebSocket `/api/frigate/<instance>/mse/api/ws?src=…` (signed with `auth/sign_path`, 60 s) | go2rtc `/live/mse/api/ws` |
+| recording playback | `/api/frigate/<instance>/vod/<camera>/start/<t>/end/<t>/index.m3u8` (signed, 1 h) | `/vod/…` |
+| timeline (recorded pieces) | WS `frigate/recordings/get` | `/api/<camera>/recordings` |
+| event marks, events gallery | WS `frigate/events/get` | `/api/events` |
+| thumbnails, snapshots, clips | `/api/frigate/<instance>/notifications/<id>/{thumbnail.jpg,snapshot.jpg,clip.mp4}` | `/api/events/<id>/…` |
+| zoom / PTZ buttons shown? | WS `frigate/ptz/info` | `/api/<camera>/ptz/info` |
+| zoom / PTZ move | service `frigate.ptz` | MQTT |
+
+HD of a Frigate camera goes over WebRTC through Home Assistant's own go2rtc (`camera/webrtc/offer`), the first
+picture is the entity's `camera_proxy` snapshot — neither touches the Frigate API.
+
+### Connecting the Frigate integration safely
+
+Frigate has two ports: **8971** — authenticated UI/API with roles; **5000** — internal, no authentication, every request
+is treated as **admin**. Recommended setup:
+
+1. In Frigate (Settings → Users) create a separate user for Home Assistant with the **`viewer`** role
+   (a custom role limited to some cameras also works — the card only shows those cameras).
+2. Point the Frigate integration at `http://<frigate>:8971` with that user (auth mode *login*; the integration logs in and
+   refreshes Frigate's JWT itself — Frigate has no long-lived API tokens). With Frigate's TLS on, use `https://` and turn
+   off certificate validation for a self-signed certificate.
+3. Do not publish port 5000 outside the Frigate host / Docker network.
+
+The `viewer` role covers everything the card uses (streams, recordings, events, clips, PTZ info). Only admin-only
+integration features are lost: manual events (`frigate.create_event` / `end_event`) and face lists (a harmless 403 for
+`/api/faces` appears in the log when face recognition is used).
+
+### Direct mode (`url`) — only for a trusted LAN
+
+`url` makes the browser fetch snapshots and streams straight from Frigate's port 5000. That port has no authentication
+(anyone on the network gets admin access), the browser blocks it on an HTTPS dashboard (mixed content), and it stops
+working once port 5000 is closed. Prefer mode 2.
 
 ## Requirements
 
@@ -72,12 +114,12 @@ entity: camera.driveway
 | `hd_entity` | `*_clear` / `*_main` sibling, else `entity` | Non-Frigate cameras: entity used for HD (expand / fullscreen) |
 | `stream` | `<camera>` | Frigate cameras: go2rtc stream for HD |
 | `sub_stream` | `<camera>_sub` | Frigate cameras: go2rtc stream for the tile |
-| `url` | — | Optional direct Frigate host, e.g. `http://192.168.1.10:5000` (LAN only, no HTTPS) |
+| `url` | — | Direct Frigate host, e.g. `http://192.168.1.10:5000` — unauthenticated port, trusted LAN only, not over HTTPS (see [Direct mode](#direct-mode-url--only-for-a-trusted-lan)) |
 | `instance` | from the entity | Frigate integration `instance_id` |
 | `media_limit` | `60` | Number of events in the gallery |
 | `quality` | `auto` | Default quality: `auto`, `hd`, `sd` (the ⋮ menu choice overrides it on that device) |
 | `ui_timeout` | `6` | Seconds before the controls hide (`0` = never) |
-| `rtsp` / `rtsp_hd` | — | Play any RTSP URL without a camera entity (tile / HD). Pulled by Frigate's go2rtc through the HA Frigate integration (or directly with `url`) |
+| `rtsp` / `rtsp_hd` | — | Play any RTSP URL without a camera entity (tile / HD). Pulled by Frigate's go2rtc through the HA Frigate integration |
 | `ptz` / `ptz_zoom` | `auto` | Show PTZ arrows / zoom buttons: `auto`, `true`, `false` |
 | `hd_mode` / `sub_mode` | `auto` | Transport for HD / tile: `auto`, `webrtc`, `mse`, `hls` |
 
