@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.16.1';
+const FCC_VERSION = '1.16.2';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -9,9 +9,9 @@ const CODECS = () => ['avc1.640029','avc1.64002A','avc1.640033','hvc1.1.6.L153.B
 
 const I18N = {
   en: { close: 'Close', mute: 'Sound', media: 'Events', exp: 'Expand (HD)', full: 'Fullscreen (HD)', live: 'Back to live', reload: 'Refresh', toEvents: 'Back to events',
-        events: 'Events', pause: 'Pause', play: 'Play', recLoad: 'Loading recording', noRec: 'No recording here', jump: 'no recording until', live: 'LIVE', now: 'now', back10: 'Back 10 s', fwd10: 'Forward 10 s', win: { 3600: '1 h', 21600: '6 h', 86400: '24 h' }, um: 'min', uh: 'h', ud: 'd', today: 'Today', day: 'Day', noSignal: 'No signal', retry: 'Retry', reconn: 'Reconnecting in {n} s…', conn: 'Connecting…', snap: 'Save photo', pip: 'Picture in picture', more: 'More', saved: 'Photo saved', snapErr: 'Could not take the photo', dzoom: 'Zoom', collapse: 'Collapse', zin: 'Optical zoom in', zout: 'Optical zoom out', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) in the card config' },
+        events: 'Events', pause: 'Pause', play: 'Play', recLoad: 'Loading recording', noRec: 'No recording here', jump: 'no recording until', live: 'LIVE', now: 'now', back10: 'Back 10 s', fwd10: 'Forward 10 s', win: { 3600: '1 h', 21600: '6 h', 86400: '24 h' }, um: 'min', uh: 'h', ud: 'd', today: 'Today', day: 'Day', noSignal: 'No signal', retry: 'Retry', reconn: 'Reconnecting in {n} s…', conn: 'Connecting…', snap: 'Save photo', pip: 'Picture in picture', pipHint: 'Go to the home screen — the video stays in a mini window', more: 'More', saved: 'Photo saved', snapErr: 'Could not take the photo', dzoom: 'Zoom', collapse: 'Collapse', zin: 'Optical zoom in', zout: 'Optical zoom out', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) in the card config' },
   ru: { close: 'Закрыть', mute: 'Звук', media: 'События', exp: 'Развернуть (HD)', full: 'На весь экран (HD)', live: 'Назад к live', reload: 'Обновить', toEvents: 'К событиям',
-        events: 'События', pause: 'Пауза', play: 'Воспроизвести', recLoad: 'Загрузка записи', noRec: 'Здесь нет записи', jump: 'нет записи до', live: 'LIVE', now: 'сейчас', back10: 'Назад 10 с', fwd10: 'Вперёд 10 с', win: { 3600: '1 ч', 21600: '6 ч', 86400: '24 ч' }, um: 'мин', uh: 'ч', ud: 'д', today: 'Сегодня', day: 'День', noSignal: 'Нет сигнала', retry: 'Повторить', reconn: 'Переподключение через {n} с…', conn: 'Подключение…', snap: 'Сохранить фото', pip: 'Картинка в картинке', more: 'Ещё', saved: 'Фото сохранено', snapErr: 'Не удалось сделать фото', dzoom: 'Зум', collapse: 'Свернуть', zin: 'Приблизить (объектив)', zout: 'Отдалить (объектив)', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) в настройках карточки' },
+        events: 'События', pause: 'Пауза', play: 'Воспроизвести', recLoad: 'Загрузка записи', noRec: 'Здесь нет записи', jump: 'нет записи до', live: 'LIVE', now: 'сейчас', back10: 'Назад 10 с', fwd10: 'Вперёд 10 с', win: { 3600: '1 ч', 21600: '6 ч', 86400: '24 ч' }, um: 'мин', uh: 'ч', ud: 'д', today: 'Сегодня', day: 'День', noSignal: 'Нет сигнала', retry: 'Повторить', reconn: 'Переподключение через {n} с…', conn: 'Подключение…', snap: 'Сохранить фото', pip: 'Картинка в картинке', pipHint: 'Сверните приложение (Домой) — видео останется в мини-окне', more: 'Ещё', saved: 'Фото сохранено', snapErr: 'Не удалось сделать фото', dzoom: 'Зум', collapse: 'Свернуть', zin: 'Приблизить (объектив)', zout: 'Отдалить (объектив)', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) в настройках карточки' },
 };
 const T = k => (I18N[(document.documentElement.lang || navigator.language || 'en').slice(0, 2)] || I18N.en)[k] || I18N.en[k];
 // transparent poster: Android WebView otherwise paints a grey ▶ placeholder on an empty <video>
@@ -338,7 +338,7 @@ class FastCameraCard extends HTMLElement {
       .mz button{height:30px;min-width:40px;padding:0 8px;border-radius:15px;background:#ffffff17}.mz button.on{background:#03a9f4cc}
       .fl{position:absolute;inset:0;z-index:7;background:#fff;opacity:0;pointer-events:none}.fl.go{animation:fcc-flash .4s ease-out}
       @keyframes fcc-flash{0%{opacity:.75}100%{opacity:0}}
-      .toast{position:absolute;left:50%;top:54px;z-index:7;transform:translateX(-50%);max-width:90%;padding:7px 14px;border-radius:16px;background:#000c;color:#fff;font:600 13px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .25s;pointer-events:none}.toast.on{opacity:1}
+      .toast{position:absolute;left:50%;top:54px;z-index:7;transform:translateX(-50%);max-width:90%;padding:7px 14px;border-radius:16px;background:#000c;color:#fff;font:600 13px system-ui;width:max-content;text-align:center;overflow-wrap:anywhere;opacity:0;transition:opacity .25s;pointer-events:none}.toast.on{opacity:1}
       .bar .sp{flex:1}
       button{background:#000a;color:#fff;border:0;border-radius:18px;min-width:36px;height:36px;padding:0 10px;font:600 13px Roboto,sans-serif;display:flex;align-items:center;justify-content:center}
       button.on{background:#03a9f4cc}
@@ -451,7 +451,7 @@ class FastCameraCard extends HTMLElement {
     this.subV = $('video.sub'); this.hdV = $('video.hd');
     this.muted = true; this.z = { s: 1, x: 0, y: 0 };
     r.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); this._act(b.dataset.a); this._showUi(this._menuOn); }));
-    if (!(document.pictureInPictureEnabled && HTMLVideoElement.prototype.requestPictureInPicture)) $('.box').dataset.pip = 'no';   // e.g. the HA Android app's WebView
+    if (!(document.pictureInPictureEnabled && HTMLVideoElement.prototype.requestPictureInPicture)) $('.box').dataset.pip = window.externalAppV2 || window.externalApp ? 'app' : 'no';   // HA Android app: no web PiP API, the app itself does PiP from fullscreen
     $('.box').addEventListener('pointerdown', e => { if (this._menuOn && !e.composedPath().some(x => x.classList?.contains('menu') || x.dataset?.a === 'more')) { e.stopPropagation(); this._menu(false); } }, true);   // a tap outside closes the menu (and does nothing else)
     [this.subV, this.hdV, $('video.pbv')].forEach(v => v.addEventListener('leavepictureinpicture', () => { if (document.visibilityState !== 'visible') this._vis(); else if (v === this.hdV && !this.isFull) this.hd?.stop(); }));
     r.querySelectorAll('[data-ptz]').forEach(b => {
@@ -568,7 +568,8 @@ class FastCameraCard extends HTMLElement {
   _inPip() { const p = this.shadowRoot.pictureInPictureElement;   /* document's one is retargeted to the outer host */ return !!p && [this.subV, this.hdV, this.pbV].includes(p); }
   // the video on screen now: recording, HD, or the sub-stream
   _curVideo() { if (this._pb) return this.pbV; if (this.hd?.live && this.hdV.videoWidth) return this.hdV; return this.subV; }
-  async _pip() { try { if (this._inPip()) await document.exitPictureInPicture(); else { const v = this._curVideo(); if (!v.videoWidth) return this._toast(T('loading')); await v.requestPictureInPicture(); } }
+  async _pip() { if (this.box.dataset.pip === 'app') { if (this.mode !== 'full') this._setMode('full'); this._toast(T('pipHint'), 5000); return; }   // the app enters PiP when it is left while a fullscreen video is shown
+    try { if (this._inPip()) await document.exitPictureInPicture(); else { const v = this._curVideo(); if (!v.videoWidth) return this._toast(T('loading')); await v.requestPictureInPicture(); } }
     catch (e) { console.warn('fast-camera-card pip', e); this._toast(T('error') + ': ' + (e.message || e)); } }
   // photo of the current frame, full resolution: recording frame / HD frame / a fresh full-size camera picture (the sub-stream is small)
   async _snap() {
