@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.16.0';
+const FCC_VERSION = '1.16.1';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -275,6 +275,10 @@ class FastCameraCard extends HTMLElement {
       .stage{position:absolute;inset:0;transform-origin:0 0;pointer-events:none}
       img,video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
       .full img,.full video{object-fit:contain}
+      /* tiny window = the HA app's picture-in-picture (fullscreen card shrunk to a mini window): picture only, no chrome, no bars */
+      .tiny .ui,.tiny .name,.tiny .st,.tiny .toast,.tiny .pbt,.tiny .ld,.tiny .menu,.tiny .off-ov button{display:none!important}
+      .tiny .stage{transform:none!important}
+      .tiny img,.tiny video,.tiny canvas.pbf{object-fit:cover!important}
       video{opacity:0}video.live{opacity:1;transition:opacity .2s}video.hd{z-index:1}   /* fade in only — hide instantly */
       img{opacity:0;transition:opacity .25s,filter .4s}.hasimg img{opacity:1}
       .stage img:not([src]){visibility:hidden}   /* an <img> without a picture: Firefox draws a frame around it */
@@ -480,10 +484,14 @@ class FastCameraCard extends HTMLElement {
     // any viewport change re-fits the popup
     this._mq = this._mq || matchMedia('(orientation: landscape)');
     this._orient = this._orient || (() => this._onOrient(this._mq.matches));
-    this._refit = this._refit || (() => { if (this.mode === 'zoom') { const w = this.card.getBoundingClientRect().width;   // the tile may have a new size (rotation / window resize)
+    this._refit = this._refit || (() => { this._tinyChk(); if (this.mode === 'zoom') { const w = this.card.getBoundingClientRect().width;   // the tile may have a new size (rotation / window resize)
         if (w > 0 && Math.abs(w - this._tileW) > 1) { this._tileH *= w / this._tileW; this._tileW = w; Object.assign(this.stage.style, { width: w + 'px', height: this._tileH + 'px' }); }
         this._zoomTo(this.z.s); } else if (this.mode === 'full' || this.mode === 'exp') { this._clamp(); this._apply(); } });
     this._mq.addEventListener?.('change', this._orient); addEventListener('resize', this._refit); window.visualViewport?.addEventListener('resize', this._refit); }
+  _tinyChk() { const vv = window.visualViewport, w = vv?.width || innerWidth, h = vv?.height || innerHeight;
+    const t = (this.mode === 'full' || matchMedia('(display-mode: picture-in-picture)').matches) && w <= 480 && h <= 280;
+    if (t === this.box.classList.contains('tiny')) return;
+    this.box.classList.toggle('tiny', t); if (t) { this._menu?.(false); this.ui.classList.remove('on'); clearTimeout(this._uit); } }
   _onOrient(landscape, force) {
     if (!force && !matchMedia('(pointer: coarse)').matches) return;          // phones / tablets only
     if (landscape && (this.mode === 'exp' || this.mode === 'zoom')) { this._autoFull = this.mode; this._setMode('full'); }
@@ -581,9 +589,14 @@ class FastCameraCard extends HTMLElement {
     const d = new Date(t * 1000), z = n => String(n).padStart(2, '0');
     const name = `${(this.c.title || this.cam || 'camera').replace(/[^\p{L}\p{N}_-]+/gu, '_')}_${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}-${z(d.getMinutes())}-${z(d.getSeconds())}.jpg`;
     const file = new File([blob], name, { type: 'image/jpeg' });
+    // HA companion app (WebView): a blob link loses the file name there — hand the file to the app's download handler directly
+    const bus = window.externalAppV2?.postMessage ? m => window.externalAppV2.postMessage(JSON.stringify({ type: 'externalBus', payload: m }))
+      : window.externalApp?.externalBus ? m => window.externalApp.externalBus(JSON.stringify(m)) : null;
+    if (bus) { try { const data = await new Promise((ok, no) => { const fr = new FileReader(); fr.onloadend = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(blob); });
+      bus({ type: 'handleBlob', data, filename: name }); this._toast(`${T('saved')} · ${name}`, 3000); return; } catch (e) { console.warn('fast-camera-card snap (app)', e); } }
     if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e.name === 'AbortError') return; } }   // phone: system share sheet (Gallery, Telegram…)
     const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000);
-    this._toast(`${T('saved')} · ${w}×${h}`);
+    this._toast(`${T('saved')} · ${name}`, 3000);
   }
   get isFull() { return this.mode === 'full' || this.mode === 'exp' || this.mode === 'zoom'; }
   _setMode(m) {
@@ -606,6 +619,7 @@ class FastCameraCard extends HTMLElement {
       document.addEventListener('fullscreenchange', this._fsx); }
     else if (this._fsx) document.removeEventListener('fullscreenchange', this._fsx);
     this._zoomTo(1);
+    this._tinyChk();
     if (m === 'tile' && this._pb) this._goLive(true);
     if (m !== 'tile' && prev === 'tile') this._tlLoad();
     if (m === 'tile') { clearInterval(this._hdChk); clearInterval(this._tlIv); if (this.shadowRoot.pictureInPictureElement !== this.hdV) this.hd?.stop(); /* HD in picture-in-picture keeps going */ this._st(''); this._ld(); document.removeEventListener('keydown', this._esc || (() => {})); return; }

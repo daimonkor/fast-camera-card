@@ -27,8 +27,8 @@ Optionally `url` points the card **directly** at a Frigate host on the LAN (skip
 - **Expand** (large overlay) and **fullscreen**
 - Tap — show/hide controls; double-tap / double-click — expand; tap outside or `Esc` — close
 - Clean YouTube-style controls: flat icons on soft gradients; sound, **photo**, **picture-in-picture**, fullscreen on top, the rest (events, expand, 1× / 2× / 4×) in the ⋮ menu
-- **Save photo** of the current frame in full resolution (live: a fresh full-size camera picture or the HD frame; history: the recorded frame), file name `Camera_YYYY-MM-DD_HH-MM-SS.jpg`; on phones it opens the share sheet
-- **Picture in picture** (where the browser supports it — not inside the HA Android app's WebView); keeps playing while the page is in the background
+- **Save photo** of the current frame in full resolution (live: a fresh full-size camera picture or the HD frame; history: the recorded frame), file name `Camera_YYYY-MM-DD_HH-MM-SS.jpg`; in the HA companion app it goes to Downloads under that name, in a phone browser it opens the share sheet
+- **Picture in picture** (browser); in the HA Android app press Home while the card is fullscreen — the mini window shows the picture only, without controls
 - Digital zoom: 1× / 2× / 4× (⋮ menu), pinch, mouse wheel, drag to pan
 - **PTZ** buttons (pan/tilt/optical zoom, hold to move) through the Frigate integration
 - **Timeline** of recordings (Frigate cameras) in expanded / fullscreen / zoom views: drag back in time, ⟲10 / ⟳10 s, 1–8× speed, 1 / 6 / 24 h window, LIVE to return
