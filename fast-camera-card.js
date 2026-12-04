@@ -400,23 +400,37 @@ class FccEngineReolink extends FccEngineHA {
     return this.h.callService('number', 'set_value', { entity_id: z, value: v }); }
 }
 const FCC_ENGINES = { frigate: FccEngineFrigate, reolink: FccEngineReolink, ha: FccEngineHA };
-// a confirm dialog over the whole Home Assistant page (not inside the card): resolves true / false; Esc, a tap outside or Cancel = false
-function fccConfirm(title, sub, yes) {
+// a confirm dialog over the whole Home Assistant page, in HA's own look: its dialog tokens (surface, radius, fonts, scrim) and its own
+// ha-button elements; follows the theme (dark / light / custom). Resolves true / false; Esc, a tap on the scrim or Cancel = false.
+function fccConfirm(title, sub, yes, icon = 'mdi:help-circle-outline') {
   document.querySelector('.fcc-confirm')?.remove();
   return new Promise(done => {
     const o = document.createElement('div'); o.className = 'fcc-confirm';
-    o.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);font-family:var(--paper-font-body1_-_font-family,Roboto,system-ui,sans-serif)';
-    o.innerHTML = `<div role="dialog" aria-modal="true" style="min-width:260px;max-width:min(92vw,380px);padding:22px 22px 16px;border-radius:var(--ha-card-border-radius,16px);background:var(--card-background-color,#1c1c1e);color:var(--primary-text-color,#fff);box-shadow:0 10px 40px rgba(0,0,0,.5);text-align:center">
-      <div class="t" style="font-size:18px;font-weight:600;line-height:1.3"></div><div class="s" style="margin-top:6px;font-size:14px;color:var(--secondary-text-color,#aaa)"></div>
-      <div style="display:flex;gap:10px;justify-content:center;margin-top:20px">
-        <button data-c="no" style="min-width:110px;height:40px;padding:0 16px;border:0;border-radius:20px;background:rgba(127,127,127,.22);color:inherit;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer"></button>
-        <button data-c="yes" style="min-width:110px;height:40px;padding:0 16px;border:0;border-radius:20px;background:#ffb300;color:#000;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer"></button></div></div>`;
-    o.querySelector('.t').textContent = title; o.querySelector('.s').textContent = sub; if (!sub) o.querySelector('.s').remove();
-    o.querySelector('[data-c=no]').textContent = T('cancel'); o.querySelector('[data-c=yes]').textContent = yes;
+    const css = `.fcc-confirm{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;
+        background:var(--mdc-dialog-scrim-color,rgba(0,0,0,.32));-webkit-backdrop-filter:var(--dialog-backdrop-filter,brightness(68%));backdrop-filter:var(--dialog-backdrop-filter,brightness(68%));
+        font-family:var(--ha-font-family-body,Roboto,Noto,sans-serif);animation:fcc-cf-in .15s ease-out}
+      .fcc-confirm .sf{width:100%;max-width:400px;box-sizing:border-box;padding:24px 24px 16px;border-radius:var(--ha-dialog-border-radius,24px);
+        background:var(--ha-dialog-surface-background,var(--mdc-theme-surface,var(--card-background-color,#1c1c1c)));color:var(--primary-text-color);
+        box-shadow:var(--ha-dialog-box-shadow,0 11px 15px -7px rgba(0,0,0,.2),0 24px 38px 3px rgba(0,0,0,.14),0 9px 46px 8px rgba(0,0,0,.12));animation:fcc-cf-up .18s ease-out}
+      .fcc-confirm .hd{display:flex;gap:16px;align-items:center}
+      .fcc-confirm .ic{flex:none;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(var(--rgb-primary-color,0,154,199),.15);color:var(--primary-color)}
+      .fcc-confirm .t{font-size:var(--ha-font-size-2xl,24px);font-weight:var(--ha-font-weight-normal,400);line-height:1.3}
+      .fcc-confirm .s{margin-top:2px;font-size:var(--ha-font-size-m,14px);color:var(--secondary-text-color)}
+      .fcc-confirm .ac{display:flex;gap:8px;justify-content:flex-end;margin-top:24px}
+      .fcc-confirm .fb{min-width:64px;height:40px;padding:0 16px;border:0;border-radius:20px;font:inherit;font-weight:500;font-size:14px;cursor:pointer;background:transparent;color:var(--primary-color)}
+      .fcc-confirm .fb.pr{background:var(--primary-color);color:var(--text-primary-color,#fff)}
+      @keyframes fcc-cf-in{from{opacity:0}} @keyframes fcc-cf-up{from{opacity:0;transform:scale(.96)}}`;
+    o.innerHTML = `<style>${css}</style><div class="sf" role="alertdialog" aria-modal="true"><div class="hd"><div class="ic"><ha-icon></ha-icon></div><div><div class="t"></div><div class="s"></div></div></div><div class="ac"></div></div>`;
+    o.querySelector('.ic ha-icon').setAttribute('icon', icon); o.querySelector('.t').textContent = title; o.querySelector('.s').textContent = sub; if (!sub) o.querySelector('.s').remove();
+    const btn = (label, primary, val) => { let b;
+      if (customElements.get('ha-button')) { b = document.createElement('ha-button'); if (!primary) b.setAttribute('appearance', 'plain'); }   // HA's own button: its theme, ripple and focus ring
+      else { b = document.createElement('button'); b.className = 'fb' + (primary ? ' pr' : ''); }
+      b.textContent = label; b.dataset.c = val; o.querySelector('.ac').appendChild(b); return b; };
+    const no = btn(T('cancel'), false, 'no'); btn(yes, true, 'yes');
     const end = v => { removeEventListener('keydown', key, true); o.remove(); done(v); };
     const key = e => { if (e.key === 'Escape') { e.stopPropagation(); end(false); } };
-    o.addEventListener('click', e => { const c = e.target.closest?.('[data-c]')?.dataset.c; if (c) end(c === 'yes'); else if (e.target === o) end(false); });
-    addEventListener('keydown', key, true); document.body.appendChild(o); o.querySelector('[data-c=no]').focus();   // Enter on the focused Cancel never switches anything by accident
+    o.addEventListener('click', e => { const c = e.composedPath().find(x => x.dataset?.c)?.dataset.c; if (c) end(c === 'yes'); else if (e.target === o) end(false); });
+    addEventListener('keydown', key, true); document.body.appendChild(o); setTimeout(() => no.focus?.(), 50);   // Enter on the focused Cancel never switches anything by accident
   });
 }
 class FastCameraCard extends HTMLElement {
@@ -825,7 +839,7 @@ class FastCameraCard extends HTMLElement {
   _lightAsk() { const e = this._lightE, st = this._hass?.states?.[e]?.state; if (!e) return;
     if (!st || st === 'unavailable' || st === 'unknown') return this._toast(T('lightNA'));
     const on = st !== 'on'; if (this.c.light_confirm === false) return this._lightSet(on);
-    fccConfirm(T(on ? 'lightOn' : 'lightOff'), this.c.title || this._hass.states[e].attributes.friendly_name || '', T(on ? 'yesOn' : 'yesOff')).then(ok => ok && this._lightSet(on)); }
+    fccConfirm(T(on ? 'lightOn' : 'lightOff'), this.c.title || this._hass.states[e].attributes.friendly_name || '', T(on ? 'yesOn' : 'yesOff'), on ? 'mdi:flashlight' : 'mdi:flashlight-off').then(ok => ok && this._lightSet(on)); }
   async _lightSet(on) { const e = this._lightE, d = e.split('.')[0];
     try { await this._hass.callService(d, on ? 'turn_on' : 'turn_off', { entity_id: e }); }
     catch (err) { this._toast(T('error') + ': ' + (err.message || err.code || err)); } }
