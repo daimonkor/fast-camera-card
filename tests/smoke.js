@@ -12,7 +12,7 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
   const cards = find(document); const c = cards[index];
   if (!c) return { pass: 0, fail: 1, results: [{ name: 'card found', ok: false, info: `no <${tag}> #${index}` }] };
   await until(() => c._kind, 5000);
-  const R = c.shadowRoot, box = c.box, hd = c.hdV; const frigate = c._kind !== 'webrtc';
+  const R = c.shadowRoot, box = c.box, hd = c.hdV; const frigate = c._kind === 'frigate' || c._kind === 'direct';   // timeline / events / PTZ only for Frigate camera entities
   ok('transport resolved', !!c._kind, c._kind + ' · sub=' + c.subSrc + ' · hd=' + c.hdSrc);
   box.setPointerCapture = () => {};                                // synthetic pointers can't be captured
   const ptzCalls = []; c._ptz = (a, g) => ptzCalls.push(a + (g ? ':' + g : ''));
@@ -25,8 +25,8 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
   c._stopAll(); box.classList.remove('hasimg'); c.img.removeAttribute('src');
   const t0 = performance.now(); c._start();
   ok('loader shown at start', box.classList.contains('wait'));
-  const tImg = await until(() => box.classList.contains('hasimg'));
-  ok('snapshot < 1.5 s', tImg >= 0 && tImg < 1500, tImg + ' ms');
+  const tImg = c.c.entity ? await until(() => box.classList.contains('hasimg')) : 0;
+  ok(c.c.entity ? 'snapshot < 1.5 s' : 'no entity → no snapshot (live only)', tImg >= 0 && tImg < 1500, tImg + ' ms');
   const tSub = await until(() => c.sub.live);
   ok('sub live < 4 s', tSub >= 0 && tSub < 4000, tSub + ' ms');
   ok('loader hidden when live', !box.classList.contains('wait'));

@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.17.2';
+const FCC_VERSION = '1.18.0';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -9,9 +9,15 @@ const CODECS = () => ['avc1.640029','avc1.64002A','avc1.640033','hvc1.1.6.L153.B
 
 const I18N = {
   en: { close: 'Close', mute: 'Sound', media: 'Events', exp: 'Expand (HD)', full: 'Fullscreen (HD)', live: 'Back to live', reload: 'Refresh', toEvents: 'Back to events',
-        events: 'Events', pause: 'Pause', play: 'Play', recLoad: 'Loading recording', noRec: 'No recording here', jump: 'no recording until', live: 'LIVE', now: 'now', back10: 'Back 10 s', fwd10: 'Forward 10 s', win: { 3600: '1 h', 21600: '6 h', 86400: '24 h' }, um: 'min', uh: 'h', ud: 'd', today: 'Today', day: 'Day', noSignal: 'No signal', retry: 'Retry', reconn: 'Reconnecting in {n} s…', conn: 'Connecting…', snap: 'Save photo', pip: 'Picture in picture', pipHint: 'Go to the home screen — the video stays in a mini window', more: 'More', saved: 'Photo saved', snapErr: 'Could not take the photo', dzoom: 'Zoom', quality: 'Quality', qauto: 'Auto', collapse: 'Collapse', zin: 'Optical zoom in', zout: 'Optical zoom out', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) in the card config' },
+        events: 'Events', pause: 'Pause', play: 'Play', recLoad: 'Loading recording', noRec: 'No recording here', jump: 'no recording until', live: 'LIVE', now: 'now', back10: 'Back 10 s', fwd10: 'Forward 10 s', win: { 3600: '1 h', 21600: '6 h', 86400: '24 h' }, um: 'min', uh: 'h', ud: 'd', today: 'Today', day: 'Day', noSignal: 'No signal', retry: 'Retry', reconn: 'Reconnecting in {n} s…', conn: 'Connecting…', snap: 'Save photo', pip: 'Picture in picture', pipHint: 'Go to the home screen — the video stays in a mini window', more: 'More', saved: 'Photo saved', snapErr: 'Could not take the photo', dzoom: 'Zoom', quality: 'Quality', qauto: 'Auto', collapse: 'Collapse', zin: 'Optical zoom in', zout: 'Optical zoom out', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) or "sd" (a stream) in the card config',
+        ed_entity: 'Camera entity', ed_title: 'Title', ed_sd: 'SD stream (tile)', ed_hd: 'HD stream (opened)', ed_quality: 'Default quality', ed_ptz: 'PTZ arrows', ed_ptz_zoom: 'Optical zoom ±', ed_ui_timeout: 'Hide controls after, s (0 = never)',
+        edh_sd: 'camera.xxx, Frigate go2rtc stream name or rtsp://… — empty = automatic', edh_hd: 'same choices; empty = automatic (Frigate camera itself / *_clear / *_main)',
+        o_auto: 'Auto', o_on: 'Show', o_off: 'Hide' },
   ru: { close: 'Закрыть', mute: 'Звук', media: 'События', exp: 'Развернуть (HD)', full: 'На весь экран (HD)', live: 'Назад к live', reload: 'Обновить', toEvents: 'К событиям',
-        events: 'События', pause: 'Пауза', play: 'Воспроизвести', recLoad: 'Загрузка записи', noRec: 'Здесь нет записи', jump: 'нет записи до', live: 'LIVE', now: 'сейчас', back10: 'Назад 10 с', fwd10: 'Вперёд 10 с', win: { 3600: '1 ч', 21600: '6 ч', 86400: '24 ч' }, um: 'мин', uh: 'ч', ud: 'д', today: 'Сегодня', day: 'День', noSignal: 'Нет сигнала', retry: 'Повторить', reconn: 'Переподключение через {n} с…', conn: 'Подключение…', snap: 'Сохранить фото', pip: 'Картинка в картинке', pipHint: 'Сверните приложение (Домой) — видео останется в мини-окне', more: 'Ещё', saved: 'Фото сохранено', snapErr: 'Не удалось сделать фото', dzoom: 'Зум', quality: 'Качество', qauto: 'Авто', collapse: 'Свернуть', zin: 'Приблизить (объектив)', zout: 'Отдалить (объектив)', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) в настройках карточки' },
+        events: 'События', pause: 'Пауза', play: 'Воспроизвести', recLoad: 'Загрузка записи', noRec: 'Здесь нет записи', jump: 'нет записи до', live: 'LIVE', now: 'сейчас', back10: 'Назад 10 с', fwd10: 'Вперёд 10 с', win: { 3600: '1 ч', 21600: '6 ч', 86400: '24 ч' }, um: 'мин', uh: 'ч', ud: 'д', today: 'Сегодня', day: 'День', noSignal: 'Нет сигнала', retry: 'Повторить', reconn: 'Переподключение через {n} с…', conn: 'Подключение…', snap: 'Сохранить фото', pip: 'Картинка в картинке', pipHint: 'Сверните приложение (Домой) — видео останется в мини-окне', more: 'Ещё', saved: 'Фото сохранено', snapErr: 'Не удалось сделать фото', dzoom: 'Зум', quality: 'Качество', qauto: 'Авто', collapse: 'Свернуть', zin: 'Приблизить (объектив)', zout: 'Отдалить (объектив)', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) или "sd" (поток) в настройках карточки',
+        ed_entity: 'Камера', ed_title: 'Название', ed_sd: 'SD-поток (плитка)', ed_hd: 'HD-поток (развёрнуто)', ed_quality: 'Качество по умолчанию', ed_ptz: 'Стрелки PTZ', ed_ptz_zoom: 'Оптический зум ±', ed_ui_timeout: 'Скрывать кнопки через, с (0 = никогда)',
+        edh_sd: 'camera.xxx, имя потока go2rtc во Frigate или rtsp://… — пусто = автоматически', edh_hd: 'те же варианты; пусто = автоматически (сама камера Frigate / *_clear / *_main)',
+        o_auto: 'Авто', o_on: 'Показывать', o_off: 'Скрыть' },
 };
 const T = k => (I18N[(document.documentElement.lang || navigator.language || 'en').slice(0, 2)] || I18N.en)[k] || I18N.en[k];
 // transparent poster: Android WebView otherwise paints a grey ▶ placeholder on an empty <video>
@@ -199,7 +205,7 @@ class AutoStream {
 class FastCameraCard extends HTMLElement {
   setConfig(c) {
     const entity = c.entity || (c.camera && `camera.${c.camera}`);
-    if (!entity && !c.rtsp) throw new Error(T('noEntity'));   // rtsp: any RTSP URL, played through Frigate's go2rtc
+    if (!entity && !(c.sd || c.rtsp)) throw new Error(T('noEntity'));   // without an entity: sd / hd sources only (go2rtc stream or URL)
     const url = c.url || c.frigate;                       // optional direct host; "frigate" = legacy alias of "url"
     this.c = { media_limit: 60, ...c, entity };
     this.base = url ? baseUrl(url) : null; this._kind = null;
@@ -207,47 +213,47 @@ class FastCameraCard extends HTMLElement {
     if (this.isConnected && this._hass) { this._stopAll(); this._start(); }
   }
   set hass(h) { const first = !this._hass; this._hass = h; if (first && this.isConnected) this._start(); }
+  static getConfigElement() { return document.createElement('fast-camera-card-editor'); }
   static getStubConfig(hass) { return { entity: Object.keys(hass?.states || {}).find(k => k.startsWith('camera.')) || 'camera.example' }; }
 
   // decide how to reach the camera — needs hass (entity registry / state attributes)
   _resolve() {
-    const h = this._hass, c = this.c, st = h.states[c.entity], a = st?.attributes || {};
-    if (c.rtsp) {   // standalone RTSP: go2rtc (inside Frigate) pulls the URL itself; reached through the HA Frigate proxy, or directly with `url`
-      this._kind = 'rtsp'; this.cam = c.title || 'RTSP';
-      this.inst = c.instance || Object.values(h.states).find(x => x.attributes && 'camera_name' in x.attributes && 'client_id' in x.attributes)?.attributes.client_id || 'frigate';
-      this.subSrc = c.rtsp; this.hdSrc = c.rtsp_hd || c.rtsp;
-      this.shadowRoot.querySelector('.name').textContent = this.cam;
-      this.box.classList.add('nofrigate', 'notl'); this._ptzCaps(false);
-      [this.sub, this.hd].forEach(x => x && x.stop());
-      this.sub = new MseStream(this.subV, src => this._wsUrl(src), null); this.sub.onStall = () => this._subFailed(); this.sub.onChange = () => this._ld();
-      this.hd = new MseStream(this.hdV, src => this._wsUrl(src), null); this.hd.onStall = () => this._wantHd() && setTimeout(() => this._startHd(), 500); this.hd.onChange = () => this._ld();
-      this._qInit(); return; }
-    const frigate = !!this.base || c.backend === 'frigate' || h.entities?.[c.entity]?.platform === 'frigate' || 'camera_name' in a && 'client_id' in a;
-    this._kind = this.base ? 'direct' : frigate ? 'frigate' : 'webrtc';
-    this.cam = c.camera || a.camera_name || c.entity.split('.')[1];
-    this.inst = c.instance || a.client_id || 'frigate';
-    this.subSrc = c.sub_stream || (frigate ? `${this.cam}_sub` : c.entity);
-    let hd = c.stream || c.hd_entity;                     // HD source: Frigate stream name / camera entity
-    if (!hd && !frigate) { const g = c.entity.replace(/_fluent$/, '_clear').replace(/_sub$/, '_main'); hd = h.states[g] ? g : c.entity; }
-    this.hdSrc = hd || this.cam;
+    const h = this._hass, c = this.c, ent = c.entity, a = h.states[ent]?.attributes || {}, g = () => this._hass;
+    const isFrig = e => !!e && (h.entities?.[e]?.platform === 'frigate' || ('camera_name' in (h.states[e]?.attributes || {}) && 'client_id' in (h.states[e]?.attributes || {})));
+    const frigate = !!ent && (!!this.base || c.backend === 'frigate' || isFrig(ent));
+    this._kind = this.base ? 'direct' : frigate ? 'frigate' : ent ? 'webrtc' : 'streams';
+    this.cam = c.camera || a.camera_name || (ent ? ent.split('.')[1] : c.title || 'camera');
+    this.inst = c.instance || a.client_id || Object.values(h.states).find(x => x.attributes && 'camera_name' in x.attributes && 'client_id' in x.attributes)?.attributes.client_id || 'frigate';
+    // two sources: sd (tile) and hd (expanded / fullscreen / forced HD). Each one is
+    //   camera.xxx   → a Home Assistant camera entity: WebRTC through HA's go2rtc (fallback: MSE for Frigate cameras, HLS otherwise)
+    //   rtsp://…     → any URL: pulled by Frigate's go2rtc, MSE through the HA Frigate proxy
+    //   name         → a stream in Frigate's go2rtc config, MSE through the HA Frigate proxy
+    // defaults: Frigate camera → sd `<camera>_sub`, hd the entity itself (fallback stream `<camera>`);
+    //           other camera   → sd the entity, hd its `*_clear` / `*_main` sibling when there is one
+    let sd = c.sd ?? c.sub_stream ?? c.rtsp, hd = c.hd ?? c.hd_entity ?? c.rtsp_hd ?? (c.stream && !frigate ? c.stream : undefined);
+    if (sd == null) sd = frigate ? `${this.cam}_sub` : ent;
+    if (hd == null) { if (frigate) hd = ent;
+      else if (ent) { const s2 = ent.replace(/_fluent$/, '_clear').replace(/_sub$/, '_main'); hd = h.states[s2] ? s2 : ent; }
+      else hd = sd; }
     this.shadowRoot.querySelector('.name').textContent = c.title || a.friendly_name || this.cam;
-    this.box.classList.toggle('nofrigate', !frigate); this.box.classList.toggle('notl', !!this.base); this._ptzCaps(frigate);   // timeline needs the HA Frigate integration (not in direct `url` mode)
-    // transport per stream (hd_mode / sub_mode: auto | webrtc | mse | hls):
-    //   Frigate: sub = MSE (the sub stream has no HA entity), HD = WebRTC through HA (≈1.2 s vs ≈2.8 s for MSE) → MSE fallback
-    //   other cameras: WebRTC through HA's go2rtc → HLS fallback
-    const g = () => this._hass, mse = v => new MseStream(v, src => this._wsUrl(src), null);
-    const mk = (video, mode, rtcSrc, fbSrc, onStall) => {
-      const fb = frigate ? mse(video) : new HlsStream(video, g, null), rtc = new WebRtcStream(video, g, null);
-      const s = mode === 'webrtc' ? rtc : mode === 'mse' && frigate || mode === 'hls' && !frigate ? fb
-        : mode === 'auto' && (!frigate || this.base == null) ? new AutoStream(rtc, rtcSrc, fb, fbSrc, onStall) : fb;
-      if (!(s instanceof AutoStream)) s.onStall = onStall;
-      return { s, src: s === rtc ? rtcSrc : fbSrc };
+    this.box.classList.toggle('nofrigate', !frigate); this.box.classList.toggle('notl', !!this.base || !ent); this._ptzCaps(frigate);   // timeline / events need a Frigate camera entity
+    const mse = v => new MseStream(v, src => this._wsUrl(src), null);
+    const mk = (video, spec, mode, onStall) => {
+      if (!/^camera\./.test(spec)) { const s1 = mse(video); s1.onStall = onStall; return { s: s1, src: spec }; }   // go2rtc stream name or URL
+      const fr = spec === ent ? frigate : isFrig(spec);
+      const fbSrc = fr ? (spec === ent ? c.stream || this.cam : h.states[spec]?.attributes?.camera_name || spec.split('.')[1]) : spec;
+      const fb = fr ? mse(video) : new HlsStream(video, g, null), rtc = new WebRtcStream(video, g, null);
+      const s1 = mode === 'webrtc' ? rtc : mode === 'mse' && fr || mode === 'hls' && !fr ? fb
+        : mode === 'auto' && (!fr || this.base == null) ? new AutoStream(rtc, spec, fb, fbSrc, onStall) : fb;
+      if (!(s1 instanceof AutoStream)) s1.onStall = onStall;
+      return { s: s1, src: s1 === rtc ? spec : fbSrc };
     };
     [this.sub, this.hd].forEach(x => x && x.stop());
-    const sub = mk(this.subV, c.sub_mode || (frigate ? 'mse' : 'auto'), c.entity, this.subSrc, () => this._subFailed());
-    const hdS = mk(this.hdV, c.hd_mode || 'auto', frigate ? c.entity : this.hdSrc, this.hdSrc, () => this._wantHd() && setTimeout(() => this._startHd(), 500));
+    const sub = mk(this.subV, sd, c.sub_mode || (frigate ? 'mse' : 'auto'), () => this._subFailed());
+    const hdS = mk(this.hdV, hd, c.hd_mode || 'auto', () => this._wantHd() && setTimeout(() => this._startHd(), 500));
     this.sub = sub.s; this.subSrc = sub.src; this.sub.onChange = () => this._ld();
     this.hd = hdS.s; this.hdSrc = hdS.src; this.hd.onChange = () => this._ld();
+    this._sdSpec = sd; this._hdSpec = hd;
     this._qInit();
   }
   _qInit() { let q = null; try { q = localStorage.getItem(this._qKey()); } catch (_) {} this._q = ['auto', 'hd', 'sd'].includes(q) ? q : ['auto', 'hd', 'sd'].includes(this.c.quality) ? this.c.quality : 'auto'; this._qUi(); }
@@ -613,9 +619,9 @@ class FastCameraCard extends HTMLElement {
   // quality: auto = sub-stream on the tile, HD when opened (drops to SD on a slow link); hd = HD everywhere, no fallback; sd = sub-stream only
   get _qual() { return this._q || 'auto'; }
   _wantHd() { return this._qual === 'hd' || (this._qual !== 'sd' && this.isFull); }
-  _qKey() { return 'fcc-quality:' + (this.c.entity || this.c.rtsp || ''); }
+  _qKey() { return 'fcc-quality:' + (this.c.entity || this.c.sd || this.c.rtsp || ''); }
   _qUi() { const r = this.shadowRoot; r.querySelectorAll('.mq [data-a]').forEach(b => b.classList.toggle('on', b.dataset.a === 'q' + this._qual));
-    this.box.classList.toggle('nohd', !this.hd || this.hdSrc === this.subSrc); }
+    this.box.classList.toggle('nohd', !this.hd || this._hdSpec === this._sdSpec); }
   _setQ(q) { this._q = q; try { localStorage.setItem(this._qKey(), q); } catch (_) {} this._qUi();
     if (this._pb) return;   // recording on screen: applies when back to live
     if (this._wantHd()) { this._hdSlowUntil = 0; if (!this.hd?.live) this._startHd(); else this._st('HD'); }
@@ -831,7 +837,7 @@ class FastCameraCard extends HTMLElement {
     set(pt ?? f.includes('pt'), zm ?? (f.includes('zoom') || f.includes('zoom-r')));
   }
   _ptz(action, argument) {
-    if (!this._hass || this._kind === 'webrtc') return;
+    if (!this._hass || !this.c.entity || (this._kind !== 'frigate' && this._kind !== 'direct')) return;
     const data = { entity_id: this.c.entity, action }; if (argument) data.argument = argument;
     this._hass.callService('frigate', 'ptz', data).catch(e => console.warn('ptz', e));
   }
@@ -915,6 +921,36 @@ class FastCameraCard extends HTMLElement {
   }
 }
 customElements.define('fast-camera-card', FastCameraCard);
+// visual editor (ha-form): entity, title, sd / hd sources, quality, PTZ, hide timer
+class FastCameraCardEditor extends HTMLElement {
+  setConfig(c) { this._c = { ...c }; this._render(); }
+  set hass(h) { this._hass = h; this._render(); }
+  _render() {
+    if (!this._hass || !this._c) return;
+    if (!this._f) { this._f = document.createElement('ha-form'); this.appendChild(this._f);
+      this._f.computeLabel = x => T('ed_' + x.name); this._f.computeHelper = x => I18N.en['edh_' + x.name] ? T('edh_' + x.name) : undefined;
+      this._f.addEventListener('value-changed', e => this._changed(e.detail.value)); }
+    const tri = [{ value: 'auto', label: T('o_auto') }, { value: 'on', label: T('o_on') }, { value: 'off', label: T('o_off') }];
+    this._f.schema = [
+      { name: 'entity', selector: { entity: { domain: 'camera' } } },
+      { name: 'title', selector: { text: {} } },
+      { name: 'sd', selector: { text: {} } },
+      { name: 'hd', selector: { text: {} } },
+      { name: 'quality', selector: { select: { mode: 'dropdown', options: [{ value: 'auto', label: T('qauto') }, { value: 'hd', label: 'HD' }, { value: 'sd', label: 'SD' }] } } },
+      { type: 'grid', name: '', schema: [{ name: 'ptz', selector: { select: { mode: 'dropdown', options: tri } } }, { name: 'ptz_zoom', selector: { select: { mode: 'dropdown', options: tri } } }] },
+      { name: 'ui_timeout', selector: { number: { min: 0, max: 60, step: 1, mode: 'box' } } }];
+    const t = v => v === true ? 'on' : v === false ? 'off' : 'auto', c = this._c;
+    this._f.hass = this._hass;
+    this._f.data = { ...c, quality: c.quality || 'auto', ptz: t(c.ptz), ptz_zoom: t(c.ptz_zoom), ui_timeout: c.ui_timeout ?? 6 };
+  }
+  _changed(v) {
+    const b = x => x === 'on' ? true : x === 'off' ? false : undefined, o = { ...this._c, ...v, ptz: b(v.ptz), ptz_zoom: b(v.ptz_zoom) };
+    if (o.quality === 'auto') delete o.quality; if (o.ui_timeout === 6) delete o.ui_timeout;
+    for (const k of Object.keys(o)) if (o[k] === undefined || o[k] === '' || o[k] === null) delete o[k];
+    this._c = o; this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: o }, bubbles: true, composed: true }));
+  }
+}
+if (!customElements.get('fast-camera-card-editor')) customElements.define('fast-camera-card-editor', FastCameraCardEditor);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: 'fast-camera-card', name: 'Fast Camera Card', description: 'Fast-loading camera card: instant snapshot → live sub-stream → HD on expand. Works with any camera entity, Frigate features built in.', preview: false });
 console.info(`%c fast-camera-card ${FCC_VERSION} `, 'background:#03a9f4;color:#fff');

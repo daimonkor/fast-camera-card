@@ -22,7 +22,7 @@ locally, remotely and over HTTPS without exposing anything else. Frigate is **op
 - Clean YouTube-style controls: flat icons on soft gradients; sound, **photo**, **picture-in-picture**, fullscreen on top, the rest (events, expand, 1× / 2× / 4×) in the ⋮ menu
 - **Save photo** of the current frame in full resolution (live: a fresh full-size camera picture or the HD frame; history: the recorded frame), file name `Camera_YYYY-MM-DD_HH-MM-SS.jpg`; in the HA companion app it goes to Downloads under that name, in a phone browser it opens the share sheet
 - **Picture in picture** (browser); in the HA Android app the ▣ button opens fullscreen and asks to go Home — the app keeps the video in a mini window (picture only, no controls)
-- **Quality** (⋮ menu): Auto (sub-stream on the tile, HD when opened, SD on a slow link) / HD (HD everywhere, no fallback) / SD (sub-stream only); remembered per camera on this device, default from `quality:`. Works for any source that has two streams: Frigate, HA cameras with a main/sub pair, `rtsp:` + `rtsp_hd:`
+- **Quality** (⋮ menu): Auto (sub-stream on the tile, HD when opened, SD on a slow link) / HD (HD everywhere, no fallback) / SD (sub-stream only); remembered per camera on this device, default from `quality:`. Works for any source that has two streams: Frigate, HA cameras with a main/sub pair, `sd` + `hd`
 - Digital zoom: 1× / 2× / 4× (⋮ menu), pinch, mouse wheel, drag to pan
 - **PTZ** buttons (pan/tilt/optical zoom, hold to move) through the Frigate integration
 - **Timeline** of recordings (Frigate cameras) in expanded / fullscreen / zoom views: drag back in time, ⟲10 / ⟳10 s, 1–8× speed, 1 / 6 / 24 h window, LIVE to return
@@ -33,6 +33,7 @@ locally, remotely and over HTTPS without exposing anything else. Frigate is **op
 - HD over WebRTC through Home Assistant (~1 s), automatic fallback to MSE / HLS; "no signal" screen with retry
 - **Events gallery**: recent events of the camera with thumbnails, label and time; tap to play the clip
 - Sound on/off
+- **Visual editor** in the dashboard: camera, title, SD / HD sources, quality, PTZ, hide timer
 - English and Russian UI (follows the Home Assistant language)
 
 ## Ways to use it (with or without Frigate)
@@ -41,7 +42,7 @@ locally, remotely and over HTTPS without exposing anything else. Frigate is **op
 |---|---|---|---|
 | **1. Any camera entity** | `entity: camera.driveway` (Reolink, ONVIF, generic…) | snapshot → live → HD (WebRTC through HA's go2rtc), photo, picture-in-picture, quality switch when a main/sub pair exists (`*_clear` / `*_main`) | nothing but Home Assistant 2024.11+ |
 | **2. Frigate camera** (recommended with Frigate) | `entity: camera.front` from the Frigate integration | everything from 1 **plus** timeline of recordings, playback, events gallery with clips, optical zoom / PTZ | the [Frigate integration](https://github.com/blakeblackshear/frigate-hass-integration) |
-| **3. Any RTSP URL** | `rtsp:` (+ `rtsp_hd:`), no entity | live + HD, photo, quality switch; no timeline / events | the Frigate integration — Frigate's go2rtc pulls the URL |
+| **3. Any streams** | `sd:` / `hd:` (RTSP URL, go2rtc name or camera entity), no entity | live + HD, photo, quality switch; no timeline / events | the Frigate integration — Frigate's go2rtc pulls the URL |
 | **4. Direct to Frigate** (`url`) | `entity` + `url: http://<frigate>:5000` | like 2, skipping the HA hop | LAN only, Frigate's **unauthenticated** port — not recommended, see below |
 
 ### How the card talks to Frigate (modes 2 and 3)
@@ -109,19 +110,37 @@ entity: camera.driveway
 
 | Option | Default | Description |
 |---|---|---|
-| `entity` | — (required) | Camera entity |
+| `entity` | — | Camera entity (required unless `sd` is set). A Frigate camera entity adds timeline, events and PTZ |
 | `title` | entity name | Label shown on the card |
-| `hd_entity` | `*_clear` / `*_main` sibling, else `entity` | Non-Frigate cameras: entity used for HD (expand / fullscreen) |
-| `stream` | `<camera>` | Frigate cameras: go2rtc stream for HD |
-| `sub_stream` | `<camera>_sub` | Frigate cameras: go2rtc stream for the tile |
+| `sd` | Frigate: `<camera>_sub`; other: `entity` | Source for the tile — see **Sources** below |
+| `hd` | Frigate: the entity (WebRTC, fallback stream `<camera>`); other: `*_clear` / `*_main` sibling, else `entity`; no entity: `sd` | Source for expand / fullscreen / forced HD |
 | `url` | — | Direct Frigate host, e.g. `http://192.168.1.10:5000` — unauthenticated port, trusted LAN only, not over HTTPS (see [Direct mode](#direct-mode-url--only-for-a-trusted-lan)) |
 | `instance` | from the entity | Frigate integration `instance_id` |
 | `media_limit` | `60` | Number of events in the gallery |
 | `quality` | `auto` | Default quality: `auto`, `hd`, `sd` (the ⋮ menu choice overrides it on that device) |
 | `ui_timeout` | `6` | Seconds before the controls hide (`0` = never) |
-| `rtsp` / `rtsp_hd` | — | Play any RTSP URL without a camera entity (tile / HD). Pulled by Frigate's go2rtc through the HA Frigate integration |
 | `ptz` / `ptz_zoom` | `auto` | Show PTZ arrows / zoom buttons: `auto`, `true`, `false` |
 | `hd_mode` / `sub_mode` | `auto` | Transport for HD / tile: `auto`, `webrtc`, `mse`, `hls` |
+
+**Sources** (`sd` / `hd`) — each is one of:
+- `camera.xxx` — a Home Assistant camera entity: WebRTC through HA's go2rtc (fallback MSE for Frigate cameras, HLS otherwise);
+- a stream name from Frigate's go2rtc config, e.g. `front_sub` — MSE through the HA Frigate proxy;
+- a URL, e.g. `rtsp://user:pass@192.168.1.20:554/sub` — pulled by Frigate's go2rtc, MSE through the HA Frigate proxy.
+
+```yaml
+type: custom:fast-camera-card
+entity: camera.front     # Frigate camera: timeline, events, PTZ
+sd: front_sub            # tile
+hd: camera.front         # opened (WebRTC through HA)
+---
+type: custom:fast-camera-card   # no entity, no Frigate camera: just two streams
+title: Garage
+sd: rtsp://user:pass@192.168.1.30:554/h264Preview_01_sub
+hd: rtsp://user:pass@192.168.1.30:554/h264Preview_01_main
+```
+
+Older options still work as aliases: `sub_stream` / `rtsp` → `sd`; `hd_entity` / `rtsp_hd` → `hd`; `stream` = the HD fallback
+stream of a Frigate camera. All options are also in the **visual editor**.
 
 More: [docs/configuration.md](docs/configuration.md) · [docs/setup.md](docs/setup.md) · [docs/troubleshooting.md](docs/troubleshooting.md)
 
