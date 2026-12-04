@@ -16,7 +16,7 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
   ok('transport resolved', !!c._kind, c._kind + ' · sub=' + c.subSrc + ' · hd=' + c.hdSrc);
   box.setPointerCapture = () => {};                                // synthetic pointers can't be captured
   const ptzCalls = []; c._ptz = (a, g) => ptzCalls.push(a + (g ? ':' + g : ''));
-  const tap = (id, type = 'touch', target = box) => { const b = box.getBoundingClientRect(); const o = { pointerId: id, pointerType: type, clientX: b.left + 40, clientY: b.top + 40, bubbles: true };
+  const tap = (id, type = 'touch', target = box) => { const b = box.getBoundingClientRect(); const o = { pointerId: id, pointerType: type, clientX: b.left + b.width * 0.3, clientY: b.top + b.height * 0.55, bubbles: true };   // empty picture area, away from the buttons
     target.dispatchEvent(new PointerEvent('pointerdown', o)); target.dispatchEvent(new PointerEvent('pointerup', o)); };
   const evs = []; const T0 = performance.now(); ['seeking', 'waiting'].forEach(n => hd.addEventListener(n, () => evs.push(n)));
   if (c.mode && c.mode !== 'tile') c._setMode('tile');
