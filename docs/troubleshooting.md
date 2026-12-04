@@ -4,11 +4,11 @@
 |---|---|
 | Card error `Set "entity"…` | `entity` is missing in the card config. |
 | Black tile, no snapshot | The entity has no image — check it in Home Assistant (Developer tools → States → `entity_picture`). |
-| Snapshot, but video never starts (Frigate) | Wrong `sub_stream` name in Frigate's go2rtc config, or a codec the browser can't play via MSE (H.264 is safest). |
+| Snapshot, but video never starts (Frigate) | Wrong `sd` stream name in Frigate's go2rtc config, or a codec the browser can't play via MSE (H.264 is safest). |
 | Snapshot, but video never starts (other camera) | The entity has no stream, or WebRTC is blocked by the network — check the camera in HA's own more-info dialog. |
 | Works on the LAN, not remotely | You use `url` (direct mode). Remove it — without `url` everything goes through Home Assistant. |
 | Video starts after 4–6 s | Key-frame interval too long — set it to 1× frame rate; add `preload` (Frigate). |
-| Short freezes in HD | Normal MSE lag is ~0.7 s; the card catches up with playback speed and seeks only if it falls > 4 s behind. Frequent freezes mean the device decodes the HD stream too slowly — use a lighter `stream` / `hd_entity`. |
+| Short freezes in HD | Normal MSE lag is ~0.7 s; the card catches up with playback speed and seeks only if it falls > 4 s behind. Frequent freezes mean the device decodes the HD stream too slowly — use a lighter `hd` source or set quality to SD. |
 | `SD` badge in fullscreen, no HD | The link to Home Assistant is slower than the HD stream (e.g. remote access through a relay): the card measured media arriving slower than real time and stays on the sub-stream instead of playing HD in slow motion. It retries HD after 2 minutes. |
 | No events / PTZ buttons | They are shown only for Frigate cameras. |
 | Events gallery: error | Frigate integration not loaded, or wrong `instance`. |

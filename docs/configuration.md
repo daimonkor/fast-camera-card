@@ -12,7 +12,7 @@ That's all. The card looks at the entity and picks the transport itself:
 | Entity | Tile (sub) | Expand / fullscreen (HD) | Snapshot | Events / PTZ |
 |---|---|---|---|---|
 | Frigate camera (`platform: frigate`) | go2rtc stream `<camera>_sub` via the Frigate integration proxy | stream `<camera>` | `camera_proxy`, 360 px | ✓ |
-| Any other camera | WebRTC of `entity` via Home Assistant | WebRTC of `hd_entity` | `camera_proxy`, 360 px | hidden |
+| Any other camera | WebRTC of `entity` via Home Assistant | WebRTC of `hd` (default `*_clear` / `*_main`) | `camera_proxy`, 360 px | hidden |
 | Any, with `url` set | direct WebSocket to `url` | direct | `url/api/<camera>/latest.jpg` | ✓ |
 
 All requests except the optional `url` mode go to Home Assistant itself, with your session: it works the same at home,
@@ -22,15 +22,16 @@ remotely and over HTTPS (Nabu Casa, Tailscale, reverse proxy).
 
 ```yaml
 type: custom:fast-camera-card
-entity: camera.driveway       # required — camera entity
+entity: camera.driveway       # camera entity (required unless sd is set); a Frigate camera adds timeline / events / PTZ
 title: Driveway               # label (default: entity friendly name)
 
-# non-Frigate cameras
-hd_entity: camera.driveway_clear   # HD entity (default: *_fluent → *_clear, *_sub → *_main if it exists, else entity)
+# sources — each: camera.xxx (WebRTC through HA) | Frigate go2rtc stream name | rtsp:// / http(s):// URL (via Frigate go2rtc)
+sd: driveway_sub              # tile (default: Frigate <camera>_sub, else the entity)
+hd: camera.driveway           # opened (default: Frigate entity, else *_fluent → *_clear / *_sub → *_main, else the entity)
+quality: auto                 # auto | hd | sd
 
 # Frigate cameras
-stream: driveway              # HD go2rtc stream (default: camera name)
-sub_stream: driveway_sub      # tile go2rtc stream (default: <camera>_sub)
+stream: driveway              # HD fallback go2rtc stream when hd is the Frigate entity (default: camera name)
 instance: frigate             # Frigate integration instance (default: from the entity)
 media_limit: 60               # events in the gallery
 
