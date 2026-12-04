@@ -116,6 +116,8 @@ silently — the only automatic choices are `backend: auto` and empty `sd` / `hd
 | Option | Default | Description |
 |---|---|---|
 | `entity` | — | Camera entity (required unless `sd` is set) |
+| `light` | auto | Floodlight / light to switch from the card (🔦 button, asks first): any `light.*`, `switch.*` or `input_boolean.*`. Empty = the camera's own floodlight when the entity comes from the Reolink integration (`light.*floodlight*` of the same device); a Frigate camera needs it set, e.g. `light: light.driveway_floodlight` |
+| `light_confirm` | `true` | Ask before switching the light (dialog over the whole page) |
 | `backend` | `auto` | Where recordings / events / PTZ come from. `frigate` — the Frigate integration (timeline, events, PTZ, go2rtc streams); `reolink` — the Reolink integration (SD card / NVR recordings, events, zoom); `ha` — live video only (`sd`/`hd` must be camera entities); `auto` — `frigate` for an entity of the Frigate integration, `reolink` for one of the Reolink integration, else `ha` |
 | `title` | entity name | Label shown on the card |
 | **Video** | | |
