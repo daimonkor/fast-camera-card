@@ -29,6 +29,7 @@ Optionally `url` points the card **directly** at a Frigate host on the LAN (skip
 - Clean YouTube-style controls: flat icons on soft gradients; sound, **photo**, **picture-in-picture**, fullscreen on top, the rest (events, expand, 1× / 2× / 4×) in the ⋮ menu
 - **Save photo** of the current frame in full resolution (live: a fresh full-size camera picture or the HD frame; history: the recorded frame), file name `Camera_YYYY-MM-DD_HH-MM-SS.jpg`; in the HA companion app it goes to Downloads under that name, in a phone browser it opens the share sheet
 - **Picture in picture** (browser); in the HA Android app the ▣ button opens fullscreen and asks to go Home — the app keeps the video in a mini window (picture only, no controls)
+- **Quality** (⋮ menu): Auto (sub-stream on the tile, HD when opened, SD on a slow link) / HD (HD everywhere, no fallback) / SD (sub-stream only); remembered per camera on this device, default from `quality:`. Works for any source that has two streams: Frigate, HA cameras with a main/sub pair, `rtsp:` + `rtsp_hd:`
 - Digital zoom: 1× / 2× / 4× (⋮ menu), pinch, mouse wheel, drag to pan
 - **PTZ** buttons (pan/tilt/optical zoom, hold to move) through the Frigate integration
 - **Timeline** of recordings (Frigate cameras) in expanded / fullscreen / zoom views: drag back in time, ⟲10 / ⟳10 s, 1–8× speed, 1 / 6 / 24 h window, LIVE to return
@@ -74,6 +75,7 @@ entity: camera.driveway
 | `url` | — | Optional direct Frigate host, e.g. `http://192.168.1.10:5000` (LAN only, no HTTPS) |
 | `instance` | from the entity | Frigate integration `instance_id` |
 | `media_limit` | `60` | Number of events in the gallery |
+| `quality` | `auto` | Default quality: `auto`, `hd`, `sd` (the ⋮ menu choice overrides it on that device) |
 | `ui_timeout` | `6` | Seconds before the controls hide (`0` = never) |
 | `rtsp` / `rtsp_hd` | — | Play any RTSP URL without a camera entity (tile / HD). Pulled by Frigate's go2rtc through the HA Frigate integration (or directly with `url`) |
 | `ptz` / `ptz_zoom` | `auto` | Show PTZ arrows / zoom buttons: `auto`, `true`, `false` |
