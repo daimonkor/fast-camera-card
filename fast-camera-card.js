@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.16.2';
+const FCC_VERSION = '1.16.3';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -279,6 +279,10 @@ class FastCameraCard extends HTMLElement {
       .tiny .ui,.tiny .name,.tiny .st,.tiny .toast,.tiny .pbt,.tiny .ld,.tiny .menu,.tiny .off-ov button{display:none!important}
       .tiny .stage{transform:none!important}
       .tiny img,.tiny video,.tiny canvas.pbf{object-fit:cover!important}
+      /* same without JS: in the app's PiP the page scripts may be paused, the CSS still applies */
+      @media (max-width:480px) and (max-height:280px){
+        .full .ui,.full .name,.full .st,.full .toast,.full .pbt,.full .ld,.full .menu,.full .off-ov button{display:none!important}
+        .full .stage{transform:none!important}.full img,.full video,.full canvas.pbf{object-fit:cover!important} }
       video{opacity:0}video.live{opacity:1;transition:opacity .2s}video.hd{z-index:1}   /* fade in only — hide instantly */
       img{opacity:0;transition:opacity .25s,filter .4s}.hasimg img{opacity:1}
       .stage img:not([src]){visibility:hidden}   /* an <img> without a picture: Firefox draws a frame around it */
