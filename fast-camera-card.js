@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.22.0';
+const FCC_VERSION = '1.23.0';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -663,7 +663,8 @@ class FastCameraCard extends HTMLElement {
     r.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); this._act(b.dataset.a); this._showUi(this._menuOn); }));
     if (!(document.pictureInPictureEnabled && HTMLVideoElement.prototype.requestPictureInPicture)) $('.box').dataset.pip = window.externalAppV2 || window.externalApp ? 'app' : 'no';   // HA Android app: no web PiP API, the app itself does PiP from fullscreen
     $('.box').addEventListener('pointerdown', e => { if (this._menuOn && !e.composedPath().some(x => x.classList?.contains('menu') || x.dataset?.a === 'more')) { e.stopPropagation(); this._menu(false); } }, true);   // a tap outside closes the menu (and does nothing else)
-    [this.subV, this.hdV, $('video.pbv')].forEach(v => v.addEventListener('leavepictureinpicture', () => { if (document.visibilityState !== 'visible') this._vis(); else if (v === this.hdV && !this._wantHd()) this.hd?.stop(); }));
+    [this.subV, this.hdV, $('video.pbv')].forEach(v => v.addEventListener('leavepictureinpicture', () => { if (this._pipSwap) return;   // our own swap sub ↔ HD, PiP stays open
+      setTimeout(() => { if (this._pipSwap || this._inPip()) return; this._pipEnd(); }, 0); }));
     r.querySelectorAll('[data-ptz]').forEach(b => {
       const [action, argument] = b.dataset.ptz.split(':');
       const go = e => { e.preventDefault(); e.stopPropagation(); this._ptz(action, argument); this._showUi(true); };   // keep UI while held
@@ -740,7 +741,7 @@ class FastCameraCard extends HTMLElement {
     this._offT = setTimeout(() => { if (!this.sub?.live) this._setOff(true, T('conn')); }, (this.c.offline_after ?? 9) * 1000);     // no picture after 9 s → "no signal" screen
     this.sub.start(this.subSrc, () => { this._st(''); this._fails = 0; this._setOff(false); }); }
   // sub-stream dropped / failed: retry with back-off (0.5, 1, 2, 4, 8, 15 s…); from the 3rd failure in a row show the "no signal" screen
-  _subFailed() { if (document.visibilityState !== 'visible' || !this.isConnected) return;
+  _subFailed() { if ((document.visibilityState !== 'visible' && !this._inPip()) || !this.isConnected) return;
     const n = this._fails = (this._fails || 0) + 1, ms = Math.min(15000, 500 * 2 ** (n - 1));
     if (n >= 3 || this.box.classList.contains('off')) this._setOff(true, null, ms);
     clearTimeout(this._rt); this._rt = setTimeout(() => this._startSub(), ms); }
@@ -768,7 +769,7 @@ class FastCameraCard extends HTMLElement {
   _act(a) {
     if (a === 'mute') { this.muted = !this.muted; [this.subV, this.hdV].forEach(v => { v.muted = this.muted; if (!this.muted) v.play().catch(() => {}); });
       const b = this.shadowRoot.querySelector('[data-a=mute]'); b.classList.toggle('on', !this.muted);
-      b.querySelector('ha-icon').setAttribute('icon', this.muted ? 'mdi:volume-off' : 'mdi:volume-high'); }
+      b.querySelector('ha-icon').setAttribute('icon', this.muted ? 'mdi:volume-off' : 'mdi:volume-high'); this._dpUi(); }
     else if (a === 'full') this._setMode(this.mode === 'full' ? 'tile' : 'full');
     else if (a === 'exp') this._setMode(this.mode === 'exp' ? 'tile' : 'exp');
     else if (a === 'more') this._menu(!this._menuOn);
@@ -787,12 +788,67 @@ class FastCameraCard extends HTMLElement {
     this.shadowRoot.querySelector('[data-a=more]').classList.toggle('empty', !any); }
   _menu(on) { this._menuOn = on; this.shadowRoot.querySelector('.menu').classList.toggle('on', on); this.shadowRoot.querySelector('[data-a=more]').classList.toggle('act', on); this._showUi(on); }
   _toast(t, ms = 2200) { const e = this.shadowRoot.querySelector('.toast'); e.textContent = t; e.classList.add('on'); clearTimeout(this._tt); this._tt = setTimeout(() => e.classList.remove('on'), ms); }
-  _inPip() { const p = this.shadowRoot.pictureInPictureElement;   /* document's one is retargeted to the outer host */ return !!p && [this.subV, this.hdV, this.pbV].includes(p); }
+  _inPip() { if (this._dpw) return true; const p = this.shadowRoot.pictureInPictureElement;   /* document's one is retargeted to the outer host */ return !!p && [this.subV, this.hdV, this.pbV].includes(p); }
   // the video on screen now: recording, HD, or the sub-stream
   _curVideo() { if (this._pb) return this.pbV; if (this.hd?.live && this.hdV.videoWidth) return this.hdV; return this.subV; }
+  // picture in picture: HA Android app → its own activity PiP from fullscreen (unchanged);
+  // Chrome / Edge / Firefox desktop → a small window of our own (Document PiP) with Auto / HD / SD and sound; the card stays where it is, the window shows a copy of its picture;
+  // elsewhere (Safari, Android Chrome) → native video PiP: starts on what is shown, moves to HD as soon as HD plays (quality: ⋮ menu of the card)
   async _pip() { if (this.box.dataset.pip === 'app') { if (this.mode !== 'full') this._setMode('full'); this._toast(T('pipHint'), 5000); return; }   // the app enters PiP when it is left while a fullscreen video is shown
-    try { if (this._inPip()) await document.exitPictureInPicture(); else { const v = this._curVideo(); if (!v.videoWidth) return this._toast(T('loading')); await v.requestPictureInPicture(); } }
-    catch (e) { console.warn('fast-camera-card pip', e); this._toast(T('error') + ': ' + (e.message || e)); } }
+    try {
+      if (this._dpw) return this._dpw.close();
+      if (this._inPip()) return await document.exitPictureInPicture();
+      const v = this._curVideo(); if (!v.videoWidth) return this._toast(T('loading'));
+      if (window.documentPictureInPicture && (v.srcObject || v.captureStream)) { try { return await this._docPip(v); } catch (e) { console.info('fast-camera-card: document PiP not available, native PiP', e); } }
+      await v.requestPictureInPicture(); this._pipStart();
+    } catch (e) { console.warn('fast-camera-card pip', e); this._toast(T('error') + ': ' + (e.message || e)); } }
+  _pipStart() { this._pipHd = true; if (!this._pb && this._wantHd() && !this.hd?.live) this._startHd(); this._pipSync(); }
+  _pipEnd() { this._pipHd = false; clearInterval(this._pipIv); this._pipIv = null;
+    if (!this._pb && !this._wantHd()) { clearInterval(this._hdChk); this.hd?.stop(); this._st(''); this._ld(); }
+    if (document.visibilityState !== 'visible') this._vis(); }
+  // keep the PiP picture on the best video: HD once it plays (and the quality wants it), else the sub-stream; recordings as they are
+  _pipSync() { if (!this._inPip()) return;
+    const tick = () => { if (!this._inPip()) { clearInterval(this._pipIv); this._pipIv = null; return; }
+      const want = this._curVideo();
+      if (this._dpw) return this._dpFeed(want);
+      const cur = this.shadowRoot.pictureInPictureElement; if (cur === want || this._pipSwap || !want.videoWidth) return;
+      this._pipSwap = true; Promise.resolve(want.requestPictureInPicture()).catch(() => {}).finally(() => { this._pipSwap = false; }); };   // swap without a gesture while PiP is open (spec); refused → stays as is
+    tick(); if (!this._pipIv) this._pipIv = setInterval(tick, 700); }
+  // Document PiP window: own small player fed with the card's current video (MediaStream as is, MSE / HLS via captureStream)
+  async _docPip(v) {
+    const ar = v.videoWidth / v.videoHeight || 16 / 9, w = Math.min(640, Math.round(screen.availWidth * 0.3)) || 480;
+    const pw = await window.documentPictureInPicture.requestWindow({ width: w, height: Math.round(w / ar) });
+    const d = pw.document; d.title = this.c.title || this.shadowRoot.querySelector('.name').textContent || 'Camera';
+    const st = d.createElement('style');
+    st.textContent = `html,body{margin:0;height:100%;background:#000;overflow:hidden;font:600 13px system-ui,sans-serif;color:#fff}
+      video{width:100%;height:100%;object-fit:contain;display:block;background:#000}
+      .bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;align-items:center;padding:28px 10px 10px;background:linear-gradient(transparent,#000a);opacity:0;transition:opacity .2s}
+      body:hover .bar,.bar.on{opacity:1} .sp{flex:1} .nm{position:fixed;left:10px;top:8px;text-shadow:0 1px 3px #000;opacity:0;transition:opacity .2s} body:hover .nm{opacity:.9}
+      button{all:unset;cursor:pointer;padding:5px 10px;border-radius:14px;background:#0008;border:1px solid #fff3;line-height:1}
+      button:hover{background:#fff3} button.on{background:#fff;color:#000} .q{display:flex;gap:4px} .badge{opacity:.8;font-weight:500}`;
+    d.head.appendChild(st);
+    d.body.innerHTML = '<video autoplay playsinline></video><div class="nm"></div><div class="bar"><div class="q"></div><span class="badge"></span><span class="sp"></span><button data-m></button></div>';
+    d.querySelector('.nm').textContent = d.title;
+    const q = d.querySelector('.q');
+    for (const [k, l] of [['auto', T('qauto')], ['hd', 'HD'], ['sd', 'SD']]) { const b = d.createElement('button'); b.dataset.q = k; b.textContent = l; b.onclick = () => { this._setQ(k); this._dpUi(); }; q.appendChild(b); }
+    const mb = d.querySelector('[data-m]'); mb.onclick = () => { this._act('mute'); this._dpUi(); };
+    this._dpw = pw; this._dpv = d.querySelector('video'); this._dpSrc = null;
+    pw.addEventListener('pagehide', () => { this._dpw = null; [this.subV, this.hdV].forEach(v => { v.muted = this.muted; }); if (this.pbV) this.pbV.muted = this.muted; if (this._dpv) this._dpv.srcObject = null; this._dpv = null; this._dpSrc = null; this._pipEnd(); });
+    this._dpUi(); this._pipStart();
+  }
+  _dpUi() { const d = this._dpw?.document; if (!d) return;
+    d.querySelectorAll('[data-q]').forEach(b => b.classList.toggle('on', b.dataset.q === this._qual));
+    d.querySelector('[data-m]').textContent = this.muted ? '🔇' : '🔊';
+    d.querySelector('.badge').textContent = this._pb ? '' : this._dpSrc === this.hdV ? 'HD' : 'SD';
+    if (this._dpv) this._dpv.muted = this.muted; [this.subV, this.hdV, this.pbV].forEach(v => { v.muted = true; });   /* sound only from the PiP window, never twice */ }
+  _dpFeed(v) { const pv = this._dpv; if (!pv || !v.videoWidth) return;
+    const live = pv.srcObject?.getVideoTracks?.().some(t => t.readyState === 'live');
+    if (this._dpSrc === v && live && this._dpKey === (v.srcObject || v.currentSrc)) return;
+    let ms = null; try { ms = v.srcObject instanceof MediaStream ? v.srcObject : v.captureStream(); } catch (_) {}
+    if (!ms) return;
+    this._dpSrc = v; this._dpKey = v.srcObject || v.currentSrc; pv.srcObject = ms; pv.muted = this.muted;
+    pv.play().catch(() => { if (this.muted) return; this._act('mute'); pv.muted = true; pv.play().catch(() => {}); });   // sound needs a click in the window: start muted, 🔊 turns it on
+    this._dpUi(); }
   // photo of the current frame, full resolution: recording frame / HD frame / a fresh full-size camera picture (the sub-stream is small)
   async _snap() {
     const fl = this.shadowRoot.querySelector('.fl'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
@@ -823,14 +879,17 @@ class FastCameraCard extends HTMLElement {
   }
   // quality: auto = sub-stream on the tile, HD when opened (drops to SD on a slow link); hd = HD everywhere, no fallback; sd = sub-stream only
   get _qual() { return this._q || 'auto'; }
-  _wantHd() { return this._qual === 'hd' || (this._qual !== 'sd' && this.isFull); }
+  _wantHd() { return this._qual === 'hd' || (this._qual !== 'sd' && (this.isFull || this._pipHd)); }   // picture-in-picture counts as an opened view
   _qKey() { return 'fcc-quality:' + (this.c.entity || this.c.sd || this.c.rtsp || ''); }
   _qUi() { const r = this.shadowRoot; r.querySelectorAll('.mq [data-a]').forEach(b => b.classList.toggle('on', b.dataset.a === 'q' + this._qual));
     this.box.classList.toggle('nohd', !this.hd || this._hdSpec === this._sdSpec); this._menuVis(); }
   _setQ(q) { this._q = q; try { localStorage.setItem(this._qKey(), q); } catch (_) {} this._qUi();
     if (this._pb) return;   // recording on screen: applies when back to live
     if (this._wantHd()) { this._hdSlowUntil = 0; if (!this.hd?.live) this._startHd(); else this._st('HD'); }
-    else { clearInterval(this._hdChk); this.hd?.stop(); this._st(this.isFull ? 'SD' : ''); this._ld(); } }
+    else { if (this.shadowRoot.pictureInPictureElement === this.hdV) { this._pipSwap = true; Promise.resolve(this.subV.requestPictureInPicture()).catch(() => {}).finally(() => { this._pipSwap = false; this.hd?.stop(); }); }   // SD: the PiP window moves to the sub-stream first (stop() would blank it)
+      else this.hd?.stop();
+      clearInterval(this._hdChk); this._st(this.isFull ? 'SD' : ''); this._ld(); }
+    this._pipSync(); }
   get isFull() { return this.mode === 'full' || this.mode === 'exp' || this.mode === 'zoom'; }
   _setMode(m) {
     const prev = this.mode || 'tile'; if (m === prev) return; this.mode = m; this._openedAt = Date.now();
@@ -855,7 +914,7 @@ class FastCameraCard extends HTMLElement {
     this._tinyChk();
     if (m === 'tile' && this._pb) this._goLive(true);
     if (m !== 'tile' && prev === 'tile') this._tlLoad();
-    if (m === 'tile') { clearInterval(this._hdChk); clearInterval(this._tlIv); if (this.shadowRoot.pictureInPictureElement !== this.hdV && this._qual !== 'hd') this.hd?.stop(); /* HD in picture-in-picture keeps going */ this._st(''); this._ld(); document.removeEventListener('keydown', this._esc || (() => {})); return; }
+    if (m === 'tile') { clearInterval(this._hdChk); clearInterval(this._tlIv); if (!this._wantHd()) this.hd?.stop(); /* HD in picture-in-picture keeps going */ this._st(''); this._ld(); document.removeEventListener('keydown', this._esc || (() => {})); return; }
     this._esc = this._esc || (e => { if (e.key !== 'Escape') return; if (this.view.classList.contains('on')) this._closeView(); else if (this.gal.classList.contains('on')) this._closeMedia(); else this._setMode('tile'); }); document.addEventListener('keydown', this._esc);
     if (prev === 'tile' && !this.hd?.live) this._startHd();   // sub keeps playing until HD has a frame (forced HD is already on)
   }
