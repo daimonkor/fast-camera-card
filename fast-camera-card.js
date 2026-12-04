@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.17.1';
+const FCC_VERSION = '1.17.2';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -329,7 +329,7 @@ class FastCameraCard extends HTMLElement {
       .bar{position:absolute;left:4px;right:4px;top:4px;display:flex;gap:2px;flex-wrap:wrap}
       /* YouTube-style chrome: soft scrims instead of a pill behind every button, flat icons, rarely used actions in the ⋮ menu */
       .ui::before,.ui::after{content:'';position:absolute;left:0;right:0;pointer-events:none}
-      .ui::before{top:0;height:64px;background:linear-gradient(#0000008c,#0000)}
+      .ui::before{top:0;height:76px;background:linear-gradient(#000000c4,#0000)}
       .exp:not(.nofrigate):not(.notl) .ui::after,.full:not(.nofrigate):not(.notl) .ui::after,.zoom:not(.nofrigate):not(.notl) .ui::after{bottom:0;height:calc(var(--tlh,72px) + 44px);background:linear-gradient(#0000,#000000a6)}
       .bar button,.tlb button:not(.lv){background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;filter:drop-shadow(0 1px 2px #000d)}
       .bar button:hover,.tlb button:not(.lv):hover{background:#ffffff26}.bar button:active,.tlb button:not(.lv):active{background:#ffffff40}
@@ -369,14 +369,14 @@ class FastCameraCard extends HTMLElement {
       .noptz .pad,.nozoom .oz,.nofrigate .oz{display:none}
       .zclose{display:none}.zoom .zclose{display:flex}   /* the pinch popup closes only with this button */
       /* timeline (Frigate recordings) — in the expanded / fullscreen / pinch views, not on the tile */
-      .tl{position:absolute;left:8px;right:8px;bottom:8px;display:none;flex-direction:column;gap:6px}
+      .tl{position:absolute;left:6px;right:6px;bottom:6px;display:none;flex-direction:column;gap:6px;padding:6px;border-radius:14px;background:#000000b8;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 2px 12px #0008}   /* one dark panel: readable over snow / sky */
       .exp:not(.nofrigate) .tl,.full:not(.nofrigate) .tl,.zoom:not(.nofrigate) .tl{display:flex}
       .ui.on .tl{pointer-events:auto}
       .notl .tl{display:none!important}
       .exp:not(.nofrigate) .pad,.full:not(.nofrigate) .pad,.zoom:not(.nofrigate) .pad,.exp:not(.nofrigate) .oz,.full:not(.nofrigate) .oz,.zoom:not(.nofrigate) .oz{bottom:calc(var(--tlh,72px) + 14px)}   /* above the timeline, whatever its height */
       .notl .pad,.notl .oz{bottom:8px!important}
       .tlb{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.tlb .sp{flex:1}
-      .tlb [data-t=dprev]{margin-left:auto}   /* narrow screens: ‹ date › and the window size wrap to a second line on the right */
+      .tld{display:flex;align-items:center;gap:6px;margin-left:auto}   /* narrow screens: ‹ date › and the window size wrap to a second line on the right */
       .tlb button{height:32px;min-width:32px;padding:0 9px}
       .tlb .dn{min-width:26px;padding:0 2px}.tlb button:disabled{opacity:.35}
       input.dayp{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;bottom:0;right:60px}
@@ -441,7 +441,7 @@ class FastCameraCard extends HTMLElement {
           <span></span><button data-ptz="move:down"><ha-icon icon="mdi:chevron-down"></ha-icon></button><span></span>
         </div>
         <div class="tl">
-          <div class="tlb"><button data-t="live" class="lv">${T('live')}</button><button data-t="pp" title="${T('pause')}"><ha-icon icon="mdi:pause"></ha-icon></button><button data-t="back" title="${T('back10')}"><ha-icon icon="mdi:rewind-10"></ha-icon></button><button data-t="fwd" title="${T('fwd10')}"><ha-icon icon="mdi:fast-forward-10"></ha-icon></button><button data-t="rate">1×</button><span class="tlt"></span><span class="sp"></span><button data-t="dprev" class="dn" title="−1 ${T('ud')}"><ha-icon icon="mdi:chevron-left"></ha-icon></button><button data-t="day" title="${T('day')}">${T('today')}</button><button data-t="dnext" class="dn" title="+1 ${T('ud')}" disabled><ha-icon icon="mdi:chevron-right"></ha-icon></button><input class="dayp" type="date" tabindex="-1"><button data-t="win">${T('win')[3600]}</button></div>
+          <div class="tlb"><button data-t="live" class="lv">${T('live')}</button><button data-t="pp" title="${T('pause')}"><ha-icon icon="mdi:pause"></ha-icon></button><button data-t="back" title="${T('back10')}"><ha-icon icon="mdi:rewind-10"></ha-icon></button><button data-t="fwd" title="${T('fwd10')}"><ha-icon icon="mdi:fast-forward-10"></ha-icon></button><button data-t="rate">1×</button><span class="tlt"></span><span class="sp"></span><span class="tld"><button data-t="dprev" class="dn" title="−1 ${T('ud')}"><ha-icon icon="mdi:chevron-left"></ha-icon></button><button data-t="day" title="${T('day')}">${T('today')}</button><button data-t="dnext" class="dn" title="+1 ${T('ud')}" disabled><ha-icon icon="mdi:chevron-right"></ha-icon></button><input class="dayp" type="date" tabindex="-1"><button data-t="win">${T('win')[3600]}</button></span></div>
           <div class="trk"><div class="rec"></div><div class="evs"></div><div class="ph"></div><div class="hv"><span></span></div><div class="tks"></div></div>
         </div>
         <div class="oz">
