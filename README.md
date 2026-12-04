@@ -124,10 +124,14 @@ silently — the only automatic choices are `backend: auto` and empty `sd` / `hd
 | `snapshot` / `snapshot_height` | `true` / `360` | Fresh still picture before live video, its height in px (`0` = full size) |
 | `sd_mode` / `hd_mode` | `auto` | Transport when the source is a camera entity: `auto` (WebRTC, then fallback), `webrtc`, `mse`, `hls` |
 | **Recordings and events** (Frigate camera) | | |
-| `timeline` | `true` | Recordings timeline in the opened views |
 | `timeline_window` | `3600` | Seconds shown when the timeline opens |
 | `archive_days` | `0` | How far back the day picker / zoom go; `0` = the oldest day Frigate has |
-| `events` / `media_limit` | `true` / `60` | Events gallery in the ⋮ menu, number of events in it |
+| `media_limit` | `60` | Number of events in the gallery |
+| **What to show** (all `true`) | | |
+| `show_timeline` / `show_events` | `true` | Recordings timeline / ⋮ → events (only appear for a Frigate camera anyway); old `timeline` / `events` still work |
+| `show_mute` · `show_photo` · `show_pip` · `show_fullscreen` | `true` | Top-bar buttons |
+| `show_menu` · `show_expand` · `show_zoom` · `show_quality` | `true` | ⋮ menu and its items; ⋮ hides itself when nothing is left in it |
+| `show_name` · `show_status` | `true` | Camera name on the tile, HD / SD badge |
 | **Controls** | | |
 | `ptz` / `ptz_zoom` | `auto` | PTZ arrows / optical zoom ±: `auto` (what Frigate reports), `true`, `false` |
 | `double_tap` | `expand` | `expand`, `fullscreen`, `none` |
