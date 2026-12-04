@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.16.3';
+const FCC_VERSION = '1.16.5';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -317,7 +317,7 @@ class FastCameraCard extends HTMLElement {
       .box:not(.wait) .ld .sp{display:none}
       .ld .pg{position:absolute;left:0;right:0;bottom:0;height:3px;overflow:hidden}
       .ld .pg::before{content:'';position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,transparent,#03a9f4,transparent);animation:fcc-bar 1.1s ease-in-out infinite}
-      .tmr{position:absolute;left:0;top:0;height:2px;width:0;background:#ffffffb0}
+      .tmr{display:none}   /* the hide-timer bar was distracting */
       @keyframes fcc-tmr{from{width:100%}to{width:0}}
       @keyframes fcc-spin{to{transform:rotate(360deg)}}
       @keyframes fcc-bar{from{left:-40%}to{left:100%}}
@@ -385,15 +385,15 @@ class FastCameraCard extends HTMLElement {
       .tlt{color:#fff;font:600 13px Roboto,sans-serif;text-shadow:0 1px 3px #000;border-radius:16px;padding:7px 6px;font-variant-numeric:tabular-nums;white-space:nowrap}.tlt:empty{display:none}
       .tlb button{white-space:nowrap}
       .tlt:empty{display:none}
-      .trk{position:relative;height:34px;border-radius:8px;background:#000b;overflow:hidden;touch-action:none;cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff1a}
-      .trk .rec>i{position:absolute;top:0;bottom:0;background:#03a9f43d}
-      .trk .evs>i{position:absolute;top:4px;height:12px;width:3px;margin-left:-1px;border-radius:2px;background:#ffffffb0}
+      .trk{position:relative;height:36px;border-radius:8px;background:#0b0f14eb;overflow:hidden;touch-action:none;cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff33,0 1px 6px #0009}
+      .trk .rec>i{position:absolute;top:0;bottom:14px;background:#1e88e5a6;box-shadow:inset 0 -2px 0 #64b5f6}
+      .trk .evs>i{position:absolute;top:3px;height:16px;width:4px;margin-left:-2px;border-radius:2px;background:#fff;box-shadow:0 0 0 1px #0008}
       .trk .evs>i.person{background:#ff9800}.trk .evs>i.car{background:#4caf50}.trk .evs>i.dog,.trk .evs>i.cat{background:#ab47bc}
-      .trk .tks>i{position:absolute;bottom:2px;transform:translateX(-50%);color:#ffffff8c;font:10px Roboto,sans-serif;font-style:normal;white-space:nowrap}
-      .trk .tks>b{position:absolute;bottom:0;height:5px;width:1px;background:#ffffff40}
-      .trk .ph{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 6px #fff;right:0}
+      .trk .tks>i{position:absolute;bottom:1px;transform:translateX(-50%);color:#ffffffeb;font:600 11px Roboto,sans-serif;font-style:normal;white-space:nowrap;text-shadow:0 1px 2px #000}
+      .trk .tks>b{position:absolute;top:0;bottom:0;width:1px;background:#ffffff26}
+      .trk .ph{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#ffeb3b;box-shadow:0 0 0 1px #000a,0 0 8px #ffeb3b;right:0}
       .box:not(.pb) .trk .ph{background:#e53935;box-shadow:0 0 6px #e53935}
-      .trk .hv{position:absolute;top:0;bottom:0;width:1px;background:#ffeb3b;display:none}
+      .trk .hv{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #000a;display:none}
       .trk .hv span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%)}
       .trk.drag .hv{display:block}
       video.pbv{z-index:2}.pb video.pbv{opacity:1}

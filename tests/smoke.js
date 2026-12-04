@@ -36,7 +36,7 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
   tap(1); await sleep(50); ok('tap shows controls', c.ui.classList.contains('on'));
   await sleep(450); tap(2); await sleep(50); ok('2nd tap hides controls', !c.ui.classList.contains('on'));
   await sleep(450); c._showUi(); const tout = (c.c.ui_timeout ?? 6) * 1000;
-  await sleep(tout / 2); ok('countdown running', parseFloat(getComputedStyle(R.querySelector('.tmr')).width) > 0);
+  await sleep(tout / 2); ok('controls still shown half-way', c.ui.classList.contains('on')); ok('no countdown bar on top', !R.querySelector('.tmr').getClientRects().length);
   await sleep(tout / 2 + 300); ok(`controls auto-hide after ${tout / 1000} s`, !c.ui.classList.contains('on'));
   { const hid = sel => !R.querySelector(sel).getClientRects().length, cfg = c.c.ptz;
     ok('PTZ arrows follow config (ptz: ' + (cfg ?? 'auto') + ')', cfg === false ? hid('[data-ptz="move:up"]') : cfg === true ? !hid('[data-ptz="move:up"]') : true, hid('[data-ptz="move:up"]') ? 'hidden' : 'shown'); }
