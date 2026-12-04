@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.20.0';
+const FCC_VERSION = '1.20.1';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -1037,11 +1037,12 @@ class FastCameraCardEditor extends HTMLElement {
       sec('sec_advanced', [{ name: 'instance', selector: txt }, { name: 'hide_grace', selector: num(0, 60, 0.5) }, { name: 'offline_after', selector: num(3, 60) }, { name: 'url', selector: txt }])];
     const t = v => v === true || v === 'true' ? 'on' : v === false || v === 'false' ? 'off' : 'auto', c = this._c;
     this._f.hass = this._hass;
-    this._f.data = { ...FCC_DEFAULTS, ...c, ptz: t(c.ptz), ptz_zoom: t(c.ptz_zoom), timeline_window: String(c.timeline_window ?? FCC_DEFAULTS.timeline_window) };
+    const det = fccAuto(this._hass, { ...c, backend: 'auto' });
+    this._f.data = { ...FCC_DEFAULTS, ...c, backend: c.backend || (c.entity ? (det.frigate ? 'frigate' : 'ha') : 'auto'), ptz: t(c.ptz), ptz_zoom: t(c.ptz_zoom), timeline_window: String(c.timeline_window ?? FCC_DEFAULTS.timeline_window) };
   }
   _changed(v) {
     const b = x => x === 'on' ? true : x === 'off' ? false : 'auto', o = { ...this._c, ...v, ptz: b(v.ptz), ptz_zoom: b(v.ptz_zoom), timeline_window: +v.timeline_window };
-    for (const k of Object.keys(o)) if (o[k] === undefined || o[k] === '' || o[k] === null || (k in FCC_DEFAULTS && o[k] === FCC_DEFAULTS[k])) delete o[k];   // YAML keeps only what differs from the defaults
+    for (const k of Object.keys(o)) if (k !== 'backend' && (o[k] === undefined || o[k] === '' || o[k] === null || (k in FCC_DEFAULTS && o[k] === FCC_DEFAULTS[k]))) delete o[k];   // YAML keeps only what differs from the defaults — except backend, always written so the YAML says whether Frigate is used
     this._c = o; this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: o }, bubbles: true, composed: true }));
     this._render();
   }
