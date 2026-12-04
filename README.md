@@ -123,32 +123,48 @@ silently — the only automatic choices are `backend: auto` and empty `sd` / `hd
 | `slow_link` | `true` | quality `auto`: drop HD to SD when the link delivers < 0.85× real time (retry after 2 min) |
 | `snapshot` / `snapshot_height` | `true` / `360` | Fresh still picture before live video, its height in px (`0` = full size) |
 | `sd_mode` / `hd_mode` | `auto` | Transport when the source is a camera entity: `auto` (WebRTC, then fallback), `webrtc`, `mse`, `hls` |
-| **Recordings and events** (Frigate camera) | | |
-| `timeline_window` | `3600` | Seconds shown when the timeline opens |
-| `archive_days` | `0` | How far back the day picker / zoom go; `0` = the oldest day Frigate has |
-| `media_limit` | `60` | Number of events in the gallery |
+| **`frigate:` block — needs the Frigate integration** (ignored with `backend: ha`) | | |
+| `frigate.timeline` | `true` | Recordings timeline in the opened views |
+| `frigate.timeline_window` | `3600` | Seconds shown when the timeline opens |
+| `frigate.archive_days` | `0` | How far back the day picker / zoom go; `0` = the oldest day Frigate has |
+| `frigate.events` / `frigate.media_limit` | `true` / `60` | Events gallery in the ⋮ menu, number of events in it |
+| `frigate.ptz` / `frigate.ptz_zoom` | `auto` | PTZ arrows / optical zoom ±: `auto` (what Frigate reports), `true`, `false` |
+| `frigate.instance` | from the entity | Frigate integration `instance_id` |
 | **What to show** (all `true`) | | |
-| `show_timeline` / `show_events` | `true` | Recordings timeline / ⋮ → events (only appear for a Frigate camera anyway); old `timeline` / `events` still work |
 | `show_mute` · `show_photo` · `show_pip` · `show_fullscreen` | `true` | Top-bar buttons |
 | `show_menu` · `show_expand` · `show_zoom` · `show_quality` | `true` | ⋮ menu and its items; ⋮ hides itself when nothing is left in it |
 | `show_name` · `show_status` | `true` | Camera name on the tile, HD / SD badge |
 | **Controls** | | |
-| `ptz` / `ptz_zoom` | `auto` | PTZ arrows / optical zoom ±: `auto` (what Frigate reports), `true`, `false` |
 | `double_tap` | `expand` | `expand`, `fullscreen`, `none` |
 | `pinch_popup` | `true` | Pinch on the tile opens a zoom popup over the page |
 | `rotate_fullscreen` | `true` | Phone turned landscape → an open view goes fullscreen (and back) |
 | `muted` | `true` | Start without sound (browsers allow sound only after a tap) |
 | `ui_timeout` | `6` | Seconds until the controls hide (`0` = never) |
 | **Advanced** | | |
-| `instance` | from the entity | Frigate integration `instance_id` |
 | `hide_grace` | `2.5` | Seconds the streams keep running after the page is hidden |
 | `offline_after` | `9` | Seconds without a picture before the "no signal" screen |
 | `url` | — | Direct Frigate host, e.g. `http://192.168.1.10:5000` — unauthenticated port, trusted LAN only (see [Direct mode](#direct-mode-url--only-for-a-trusted-lan)) |
 
+Example — a Frigate camera, everything Frigate-specific in one place:
+
+```yaml
+type: custom:fast-camera-card
+entity: camera.front
+backend: frigate          # frigate | ha | auto — the editor always writes it
+frigate:
+  ptz: false              # no pan / tilt, optical zoom stays
+  timeline_window: 21600
+```
+
+Without the Frigate integration the card works with `backend: ha` and camera entities; if a card needs Frigate
+(`backend: frigate`, or a go2rtc stream name / URL in `sd` / `hd`) and the integration is missing, it says so on the card.
+Flat keys (`ptz:`, `timeline:`, `events:` …) are still accepted.
+
 **Sources** (`sd` / `hd`) — each is one of:
 - `camera.xxx` — a Home Assistant camera entity: WebRTC through HA's go2rtc (fallback MSE for Frigate cameras, HLS otherwise);
-- a stream name from Frigate's go2rtc config, e.g. `front_sub` — MSE through the HA Frigate proxy;
-- a URL, e.g. `rtsp://user:pass@192.168.1.20:554/sub` — pulled by Frigate's go2rtc, MSE through the HA Frigate proxy.
+- *(Frigate)* a stream name from Frigate's go2rtc config, e.g. `front_sub` — MSE through the HA Frigate proxy;
+- *(Frigate)* a URL, e.g. `rtsp://user:pass@192.168.1.20:554/sub` — pulled by Frigate's go2rtc, MSE through the HA Frigate proxy.
+  Without Frigate add the RTSP URL to Home Assistant as a camera (Generic Camera integration) and use that entity.
 
 ```yaml
 type: custom:fast-camera-card

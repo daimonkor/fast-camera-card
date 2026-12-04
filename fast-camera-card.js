@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.20.1';
+const FCC_VERSION = '1.21.0';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -9,7 +9,7 @@ const CODECS = () => ['avc1.640029','avc1.64002A','avc1.640033','hvc1.1.6.L153.B
 
 const I18N = {
   en: { close: 'Close', mute: 'Sound', media: 'Events', exp: 'Expand (HD)', full: 'Fullscreen (HD)', live: 'Back to live', reload: 'Refresh', toEvents: 'Back to events',
-        events: 'Events', pause: 'Pause', play: 'Play', recLoad: 'Loading recording', noRec: 'No recording here', jump: 'no recording until', live: 'LIVE', now: 'now', back10: 'Back 10 s', fwd10: 'Forward 10 s', win: { 3600: '1 h', 21600: '6 h', 86400: '24 h' }, um: 'min', uh: 'h', ud: 'd', today: 'Today', day: 'Day', noSignal: 'No signal', retry: 'Retry', reconn: 'Reconnecting in {n} s…', conn: 'Connecting…', snap: 'Save photo', pip: 'Picture in picture', pipHint: 'Go to the home screen — the video stays in a mini window', more: 'More', saved: 'Photo saved', snapErr: 'Could not take the photo', dzoom: 'Zoom', quality: 'Quality', qauto: 'Auto', collapse: 'Collapse', zin: 'Optical zoom in', zout: 'Optical zoom out', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) or "sd" (a stream) in the card config', haOnly: 'backend: ha — sd / hd can only be camera entities (streams and URLs need the Frigate integration)',
+        events: 'Events', pause: 'Pause', play: 'Play', recLoad: 'Loading recording', noRec: 'No recording here', jump: 'no recording until', live: 'LIVE', now: 'now', back10: 'Back 10 s', fwd10: 'Forward 10 s', win: { 3600: '1 h', 21600: '6 h', 86400: '24 h' }, um: 'min', uh: 'h', ud: 'd', today: 'Today', day: 'Day', noSignal: 'No signal', retry: 'Retry', reconn: 'Reconnecting in {n} s…', conn: 'Connecting…', snap: 'Save photo', pip: 'Picture in picture', pipHint: 'Go to the home screen — the video stays in a mini window', more: 'More', saved: 'Photo saved', snapErr: 'Could not take the photo', dzoom: 'Zoom', quality: 'Quality', qauto: 'Auto', collapse: 'Collapse', zin: 'Optical zoom in', zout: 'Optical zoom out', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) or "sd" (a stream) in the card config', haOnly: 'backend: ha — sd / hd can only be camera entities (streams and URLs need the Frigate integration)', noFrigate: 'The Frigate integration is not installed', noFrigateHint: 'Use backend: ha with camera entities (an RTSP URL can be added as a camera with the Generic Camera integration)',
         ed_backend: 'Source', o_frigate: 'Frigate integration', o_ha: 'Home Assistant only', edh_backend_auto: 'auto now: ',
         ed_entity: 'Camera entity', ed_title: 'Title', ed_sd: 'SD source (tile)', ed_hd: 'HD source (opened)', ed_quality: 'Default quality', ed_slow_link: 'Auto: drop to SD on a slow link',
         ed_snapshot: 'Still picture before video', ed_snapshot_height: 'Still picture height, px (0 = full)', ed_sd_mode: 'SD transport (camera entity)', ed_hd_mode: 'HD transport (camera entity)',
@@ -17,11 +17,11 @@ const I18N = {
         ed_ptz: 'PTZ arrows', ed_ptz_zoom: 'Optical zoom ±', ed_double_tap: 'Double tap', ed_pinch_popup: 'Pinch on the tile opens a zoom popup', ed_rotate_fullscreen: 'Landscape phone → fullscreen', ed_muted: 'Start muted', ed_ui_timeout: 'Hide controls after, s (0 = never)',
         ed_show_name: 'Camera name', ed_show_status: 'HD / SD badge', ed_show_mute: 'Sound button', ed_show_photo: 'Photo button', ed_show_pip: 'Picture-in-picture button', ed_show_fullscreen: 'Fullscreen button', ed_show_menu: '⋮ menu', ed_show_expand: '⋮ Expand', ed_show_events: '⋮ Events', ed_show_zoom: '⋮ Digital zoom', ed_show_quality: '⋮ Quality', ed_show_timeline: 'Recordings timeline', sec_show: 'What to show',
         ed_instance: 'Frigate instance id', ed_hide_grace: 'Keep streams after the page is hidden, s', ed_offline_after: '"No signal" after, s', ed_url: 'Direct Frigate URL (unauthenticated, LAN only)',
-        sec_video: 'Video', sec_archive: 'Recordings and events (Frigate camera)', sec_controls: 'Controls', sec_advanced: 'Advanced',
-        edh_sd: 'camera.xxx, a Frigate go2rtc stream name or rtsp://… — empty = automatic', edh_hd: 'same choices — empty = automatic', auto_is: 'now: ',
+        sec_video: 'Video (works without Frigate)', sec_frigate: 'Frigate — needs the Frigate integration', sec_frigate_off: 'Frigate — not used (source: Home Assistant only)', ed_timeline: 'Recordings timeline', ed_events: 'Events gallery', sec_archive: 'Recordings and events (Frigate camera)', sec_controls: 'Controls', sec_advanced: 'Advanced',
+        edh_sd: 'camera.xxx (any HA camera) — or, with Frigate: a go2rtc stream name / rtsp://… — empty = automatic', edh_hd: 'same choices — empty = automatic', auto_is: 'now: ',
         o_auto: 'Auto', o_on: 'Show', o_off: 'Hide', o_expand: 'Expand', o_fullscreen: 'Fullscreen', o_none: 'Nothing' },
   ru: { close: 'Закрыть', mute: 'Звук', media: 'События', exp: 'Развернуть (HD)', full: 'На весь экран (HD)', live: 'Назад к live', reload: 'Обновить', toEvents: 'К событиям',
-        events: 'События', pause: 'Пауза', play: 'Воспроизвести', recLoad: 'Загрузка записи', noRec: 'Здесь нет записи', jump: 'нет записи до', live: 'LIVE', now: 'сейчас', back10: 'Назад 10 с', fwd10: 'Вперёд 10 с', win: { 3600: '1 ч', 21600: '6 ч', 86400: '24 ч' }, um: 'мин', uh: 'ч', ud: 'д', today: 'Сегодня', day: 'День', noSignal: 'Нет сигнала', retry: 'Повторить', reconn: 'Переподключение через {n} с…', conn: 'Подключение…', snap: 'Сохранить фото', pip: 'Картинка в картинке', pipHint: 'Сверните приложение (Домой) — видео останется в мини-окне', more: 'Ещё', saved: 'Фото сохранено', snapErr: 'Не удалось сделать фото', dzoom: 'Зум', quality: 'Качество', qauto: 'Авто', collapse: 'Свернуть', zin: 'Приблизить (объектив)', zout: 'Отдалить (объектив)', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) или "sd" (поток) в настройках карточки', haOnly: 'backend: ha — в sd / hd можно указывать только камеры (потоки и адреса идут через интеграцию Frigate)',
+        events: 'События', pause: 'Пауза', play: 'Воспроизвести', recLoad: 'Загрузка записи', noRec: 'Здесь нет записи', jump: 'нет записи до', live: 'LIVE', now: 'сейчас', back10: 'Назад 10 с', fwd10: 'Вперёд 10 с', win: { 3600: '1 ч', 21600: '6 ч', 86400: '24 ч' }, um: 'мин', uh: 'ч', ud: 'д', today: 'Сегодня', day: 'День', noSignal: 'Нет сигнала', retry: 'Повторить', reconn: 'Переподключение через {n} с…', conn: 'Подключение…', snap: 'Сохранить фото', pip: 'Картинка в картинке', pipHint: 'Сверните приложение (Домой) — видео останется в мини-окне', more: 'Ещё', saved: 'Фото сохранено', snapErr: 'Не удалось сделать фото', dzoom: 'Зум', quality: 'Качество', qauto: 'Авто', collapse: 'Свернуть', zin: 'Приблизить (объектив)', zout: 'Отдалить (объектив)', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) или "sd" (поток) в настройках карточки', haOnly: 'backend: ha — в sd / hd можно указывать только камеры (потоки и адреса идут через интеграцию Frigate)', noFrigate: 'Интеграция Frigate не установлена', noFrigateHint: 'Используйте backend: ha и камеры HA (RTSP-адрес можно добавить камерой через интеграцию Generic Camera)',
         ed_backend: 'Источник', o_frigate: 'Интеграция Frigate', o_ha: 'Только Home Assistant', edh_backend_auto: 'авто сейчас: ',
         ed_entity: 'Камера', ed_title: 'Название', ed_sd: 'SD-источник (плитка)', ed_hd: 'HD-источник (развёрнуто)', ed_quality: 'Качество по умолчанию', ed_slow_link: 'Авто: переходить на SD при слабой связи',
         ed_snapshot: 'Снимок до видео', ed_snapshot_height: 'Высота снимка, px (0 = полный)', ed_sd_mode: 'Транспорт SD (для сущности камеры)', ed_hd_mode: 'Транспорт HD (для сущности камеры)',
@@ -29,8 +29,8 @@ const I18N = {
         ed_ptz: 'Стрелки PTZ', ed_ptz_zoom: 'Оптический зум ±', ed_double_tap: 'Двойной тап', ed_pinch_popup: 'Щипок по плитке открывает окно зума', ed_rotate_fullscreen: 'Телефон горизонтально → весь экран', ed_muted: 'Без звука при старте', ed_ui_timeout: 'Скрывать кнопки через, с (0 = никогда)',
         ed_show_name: 'Название камеры', ed_show_status: 'Значок HD / SD', ed_show_mute: 'Кнопка звука', ed_show_photo: 'Кнопка фото', ed_show_pip: 'Кнопка «картинка в картинке»', ed_show_fullscreen: 'Кнопка «весь экран»', ed_show_menu: 'Меню ⋮', ed_show_expand: '⋮ Развернуть', ed_show_events: '⋮ События', ed_show_zoom: '⋮ Цифровой зум', ed_show_quality: '⋮ Качество', ed_show_timeline: 'Таймлайн записей', sec_show: 'Что показывать',
         ed_instance: 'Instance id интеграции Frigate', ed_hide_grace: 'Держать потоки после ухода со страницы, с', ed_offline_after: '«Нет сигнала» через, с', ed_url: 'Прямой адрес Frigate (без авторизации, только локалка)',
-        sec_video: 'Видео', sec_archive: 'Записи и события (камера Frigate)', sec_controls: 'Управление', sec_advanced: 'Дополнительно',
-        edh_sd: 'camera.xxx, имя потока go2rtc во Frigate или rtsp://… — пусто = автоматически', edh_hd: 'те же варианты — пусто = автоматически', auto_is: 'сейчас: ',
+        sec_video: 'Видео (работает и без Frigate)', sec_frigate: 'Frigate — нужна интеграция Frigate', sec_frigate_off: 'Frigate — не используется (источник: только Home Assistant)', ed_timeline: 'Таймлайн записей', ed_events: 'Галерея событий', sec_archive: 'Записи и события (камера Frigate)', sec_controls: 'Управление', sec_advanced: 'Дополнительно',
+        edh_sd: 'camera.xxx (любая камера HA) — или, с Frigate: имя потока go2rtc / rtsp://… — пусто = автоматически', edh_hd: 'те же варианты — пусто = автоматически', auto_is: 'сейчас: ',
         o_auto: 'Авто', o_on: 'Показывать', o_off: 'Скрыть', o_expand: 'Развернуть', o_fullscreen: 'На весь экран', o_none: 'Ничего' },
 };
 const T = k => (I18N[(document.documentElement.lang || navigator.language || 'en').slice(0, 2)] || I18N.en)[k] || I18N.en[k];
@@ -251,6 +251,9 @@ const FCC_DEFAULTS = {
   show_quality: true,       // ⋮ → quality Auto / HD / SD
   show_timeline: true,      // recordings timeline in the opened views
 };
+// options that need the Frigate integration — written in YAML as one `frigate:` block (flat keys still accepted)
+const FCC_FRIGATE = { timeline: 'show_timeline', timeline_window: 'timeline_window', archive_days: 'archive_days', events: 'show_events',
+  media_limit: 'media_limit', ptz: 'ptz', ptz_zoom: 'ptz_zoom', instance: 'instance' };
 // show_* key → what it hides
 const FCC_SHOW = { show_name: '.name', show_status: '.st', show_mute: '[data-a=mute]', show_photo: '[data-a=snap]', show_pip: '[data-a=pip]',
   show_fullscreen: '[data-a=full]', show_menu: '[data-a=more]', show_expand: '.menu [data-a=exp]', show_events: '.menu [data-a=media]',
@@ -259,21 +262,23 @@ const FCC_SHOW = { show_name: '.name', show_status: '.st', show_mute: '[data-a=m
 // other camera → the entity + its `*_clear` / `*_main` sibling if there is one; no entity → hd = sd
 function fccAuto(h, c) {
   const ent = c.entity, a = h?.states?.[ent]?.attributes || {};
-  const detected = !!(c.url || c.frigate) || h?.entities?.[ent]?.platform === 'frigate' || ('camera_name' in a && 'client_id' in a);
-  const frigate = !!ent && (c.backend === 'frigate' ? true : c.backend === 'ha' ? false : detected);
+  const detected = !!(c.url || typeof c.frigate === 'string') || h?.entities?.[ent]?.platform === 'frigate' || ('camera_name' in a && 'client_id' in a);
+  const hasFrigate = !h?.config?.components || h.config.components.includes('frigate');   // integration installed?
+  const frigate = !!ent && (c.backend === 'frigate' ? true : c.backend === 'ha' ? false : detected && hasFrigate);
   const cam = c.camera || a.camera_name || (ent ? ent.split('.')[1] : c.title || 'camera');
   let sd = c.sd ?? c.sub_stream ?? c.rtsp, hd = c.hd ?? c.hd_entity ?? c.rtsp_hd ?? (c.stream && !frigate ? c.stream : undefined);
   const autoSd = sd == null, autoHd = hd == null;
   if (autoSd) sd = frigate ? `${cam}_sub` : ent;
   if (autoHd) { if (frigate) hd = ent; else if (ent) { const s2 = ent.replace(/_fluent$/, '_clear').replace(/_sub$/, '_main'); hd = h?.states?.[s2] ? s2 : ent; } else hd = sd; }
-  return { frigate, detected, cam, sd, hd, autoSd, autoHd };
+  return { frigate, detected, hasFrigate, cam, sd, hd, autoSd, autoHd };
 }
 class FastCameraCard extends HTMLElement {
   setConfig(c) {
     const entity = c.entity || (c.camera && `camera.${c.camera}`);
     if (!entity && !(c.sd || c.rtsp)) throw new Error(T('noEntity'));   // without an entity: sd / hd sources only (go2rtc stream or URL)
-    const url = c.url || c.frigate;                       // optional direct host; "frigate" = legacy alias of "url"
+    const url = c.url || (typeof c.frigate === 'string' ? c.frigate : null);   // optional direct host; a string `frigate:` = legacy alias of `url`
     this.c = { ...FCC_DEFAULTS, ...c, entity };
+    if (c.frigate && typeof c.frigate === 'object') for (const [k, flat] of Object.entries(FCC_FRIGATE)) if (c.frigate[k] !== undefined) this.c[flat] = c.frigate[k];   // frigate: { … } block
     if (c.sub_mode && !c.sd_mode) this.c.sd_mode = c.sub_mode;   // old names
     if (c.timeline === false && c.show_timeline == null) this.c.show_timeline = false;
     if (c.events === false && c.show_events == null) this.c.show_events = false;
@@ -290,7 +295,9 @@ class FastCameraCard extends HTMLElement {
   _resolve() {
     const h = this._hass, c = this.c, ent = c.entity, a = h.states[ent]?.attributes || {}, g = () => this._hass;
     const isFrig = e => !!e && (h.entities?.[e]?.platform === 'frigate' || ('camera_name' in (h.states[e]?.attributes || {}) && 'client_id' in (h.states[e]?.attributes || {})));
-    const { frigate, cam, sd, hd } = fccAuto(h, c);
+    const { frigate, cam, sd, hd, hasFrigate } = fccAuto(h, c);
+    const needsFrigate = c.backend === 'frigate' || [sd, hd].some(x => x && !/^camera\./.test(x));
+    this._noFrigate = !this.base && needsFrigate && !hasFrigate;
     this._kind = this.base ? 'direct' : frigate ? 'frigate' : ent ? 'webrtc' : 'streams';
     this.cam = cam;
     this.inst = c.instance || a.client_id || Object.values(h.states).find(x => x.attributes && 'camera_name' in x.attributes && 'client_id' in x.attributes)?.attributes.client_id || 'frigate';
@@ -587,7 +594,7 @@ class FastCameraCard extends HTMLElement {
   // HD only when the link can carry it: if media arrives slower than real time, stay on the sub-stream
   // (otherwise HD plays in slow motion, stalls and restarts). Retried after 2 minutes.
   _startHd() {
-    if (!this.hd) return;
+    if (!this.hd || this._noFrigate) return;
     if (this._qual === 'sd') { this._st(this.isFull ? 'SD' : ''); this._ld(); return; }
     if (this._qual === 'auto' && this.c.slow_link && this._hdSlowUntil > Date.now()) { this._st('SD'); this._ld(); return; }
     if (!this.sub?.live) this._snapshot(true);
@@ -603,7 +610,8 @@ class FastCameraCard extends HTMLElement {
         this.hd.stop(); this._st('SD'); this._ld(); }
     }, 1000);
   }
-  _startSub() { this._st(''); this.box.classList.add('wait'); clearTimeout(this._offT);
+  _startSub() { if (this._noFrigate) { this._setOff(true, T('noFrigateHint')); this.shadowRoot.querySelector('.off-ov .t1').textContent = T('noFrigate'); return; }
+    this._st(''); this.box.classList.add('wait'); clearTimeout(this._offT);
     this._offT = setTimeout(() => { if (!this.sub?.live) this._setOff(true, T('conn')); }, (this.c.offline_after ?? 9) * 1000);     // no picture after 9 s → "no signal" screen
     this.sub.start(this.subSrc, () => { this._st(''); this._fails = 0; this._setOff(false); }); }
   // sub-stream dropped / failed: retry with back-off (0.5, 1, 2, 4, 8, 15 s…); from the 3rd failure in a row show the "no signal" screen
@@ -1017,6 +1025,7 @@ class FastCameraCardEditor extends HTMLElement {
     const tri = sel(['auto', T('o_auto')], ['on', T('o_on')], ['off', T('o_off')]), tr = sel(['auto', 'Auto'], ['webrtc', 'WebRTC'], ['mse', 'MSE'], ['hls', 'HLS']);
     const bool = { boolean: {} }, num = (min, max, step = 1) => ({ number: { min, max, step, mode: 'box' } }), txt = { text: {} };
     const sec = (title, schema, expanded) => ({ type: 'expandable', name: '', flatten: true, title: T(title), expanded, schema });
+    const fr = this._backend() !== 'ha';
     this._f.schema = [
       { name: 'entity', selector: { entity: { domain: 'camera' } } },
       { name: 'backend', selector: sel(['auto', T('o_auto')], ['frigate', T('o_frigate')], ['ha', T('o_ha')]) },
@@ -1026,23 +1035,36 @@ class FastCameraCardEditor extends HTMLElement {
         { name: 'quality', selector: sel(['auto', T('qauto')], ['hd', 'HD'], ['sd', 'SD']) },
         { name: 'slow_link', selector: bool }, { name: 'snapshot', selector: bool }, { name: 'snapshot_height', selector: num(0, 2160, 10) },
         { type: 'grid', name: '', schema: [{ name: 'sd_mode', selector: tr }, { name: 'hd_mode', selector: tr }] }], true),
-      sec('sec_archive', [
-        { name: 'timeline_window', selector: sel(['600', '10 ' + T('um')], ['3600', '1 ' + T('uh')], ['21600', '6 ' + T('uh')], ['86400', '24 ' + T('uh')]) },
-        { name: 'archive_days', selector: num(0, 365) }, { name: 'media_limit', selector: num(10, 500, 10) }]),
-      sec('sec_show', Object.keys(FCC_SHOW).map(name => ({ name, selector: bool }))),
+      // everything that needs Frigate, in one place — stored as the `frigate:` block
+      { type: 'expandable', name: 'frigate', title: T(fr ? 'sec_frigate' : 'sec_frigate_off'), expanded: fr, schema: [
+        { name: 'timeline', selector: bool, disabled: !fr },
+        { name: 'timeline_window', disabled: !fr, selector: sel(['600', '10 ' + T('um')], ['3600', '1 ' + T('uh')], ['21600', '6 ' + T('uh')], ['86400', '24 ' + T('uh')]) },
+        { name: 'archive_days', selector: num(0, 365), disabled: !fr },
+        { name: 'events', selector: bool, disabled: !fr }, { name: 'media_limit', selector: num(10, 500, 10), disabled: !fr },
+        { type: 'grid', name: '', schema: [{ name: 'ptz', selector: tri, disabled: !fr }, { name: 'ptz_zoom', selector: tri, disabled: !fr }] },
+        { name: 'instance', selector: txt, disabled: !fr }] },
+      sec('sec_show', Object.keys(FCC_SHOW).filter(k => k !== 'show_timeline' && k !== 'show_events').map(name => ({ name, selector: bool }))),
       sec('sec_controls', [
-        { type: 'grid', name: '', schema: [{ name: 'ptz', selector: tri }, { name: 'ptz_zoom', selector: tri }] },
         { name: 'double_tap', selector: sel(['expand', T('o_expand')], ['fullscreen', T('o_fullscreen')], ['none', T('o_none')]) },
         { name: 'pinch_popup', selector: bool }, { name: 'rotate_fullscreen', selector: bool }, { name: 'muted', selector: bool }, { name: 'ui_timeout', selector: num(0, 120) }]),
-      sec('sec_advanced', [{ name: 'instance', selector: txt }, { name: 'hide_grace', selector: num(0, 60, 0.5) }, { name: 'offline_after', selector: num(3, 60) }, { name: 'url', selector: txt }])];
+      sec('sec_advanced', [{ name: 'hide_grace', selector: num(0, 60, 0.5) }, { name: 'offline_after', selector: num(3, 60) }, { name: 'url', selector: txt }])];
     const t = v => v === true || v === 'true' ? 'on' : v === false || v === 'false' ? 'off' : 'auto', c = this._c;
     this._f.hass = this._hass;
-    const det = fccAuto(this._hass, { ...c, backend: 'auto' });
-    this._f.data = { ...FCC_DEFAULTS, ...c, backend: c.backend || (c.entity ? (det.frigate ? 'frigate' : 'ha') : 'auto'), ptz: t(c.ptz), ptz_zoom: t(c.ptz_zoom), timeline_window: String(c.timeline_window ?? FCC_DEFAULTS.timeline_window) };
+    const full = { ...FCC_DEFAULTS, ...c }; if (c.frigate && typeof c.frigate === 'object') for (const [k, flat] of Object.entries(FCC_FRIGATE)) if (c.frigate[k] !== undefined) full[flat] = c.frigate[k];
+    const frig = {}; for (const [k, flat] of Object.entries(FCC_FRIGATE)) frig[k] = full[flat];
+    Object.assign(frig, { ptz: t(frig.ptz), ptz_zoom: t(frig.ptz_zoom), timeline_window: String(frig.timeline_window ?? FCC_DEFAULTS.timeline_window), instance: frig.instance || '' });
+    this._f.data = { ...full, backend: this._backend(), frigate: frig };
   }
+  // the source shown and written: an explicit backend, else what the card would pick
+  _backend() { const c = this._c; if (c.backend) return c.backend; if (!c.entity) return 'auto'; return fccAuto(this._hass, { ...c, backend: 'auto' }).frigate ? 'frigate' : 'ha'; }
   _changed(v) {
-    const b = x => x === 'on' ? true : x === 'off' ? false : 'auto', o = { ...this._c, ...v, ptz: b(v.ptz), ptz_zoom: b(v.ptz_zoom), timeline_window: +v.timeline_window };
-    for (const k of Object.keys(o)) if (k !== 'backend' && (o[k] === undefined || o[k] === '' || o[k] === null || (k in FCC_DEFAULTS && o[k] === FCC_DEFAULTS[k]))) delete o[k];   // YAML keeps only what differs from the defaults — except backend, always written so the YAML says whether Frigate is used
+    const b = x => x === 'on' ? true : x === 'off' ? false : 'auto', o = { ...this._c, ...v };
+    // Frigate options → one `frigate:` block with only what differs from the defaults
+    const f = { ...(v.frigate || {}), ptz: b(v.frigate?.ptz), ptz_zoom: b(v.frigate?.ptz_zoom), timeline_window: +(v.frigate?.timeline_window ?? FCC_DEFAULTS.timeline_window) }, blk = {};
+    for (const [k, flat] of Object.entries(FCC_FRIGATE)) { delete o[flat]; const val = f[k];
+      if (val === undefined || val === '' || val === null || (flat in FCC_DEFAULTS && val === FCC_DEFAULTS[flat])) continue; blk[k] = val; }
+    delete o.frigate; delete o.timeline; delete o.events; if (Object.keys(blk).length) o.frigate = blk;
+    for (const k of Object.keys(o)) if (k !== 'backend' && k !== 'frigate' && (o[k] === undefined || o[k] === '' || o[k] === null || (k in FCC_DEFAULTS && o[k] === FCC_DEFAULTS[k]))) delete o[k];   // YAML keeps only what differs from the defaults — backend is always written
     this._c = o; this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: o }, bubbles: true, composed: true }));
     this._render();
   }

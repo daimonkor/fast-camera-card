@@ -53,6 +53,23 @@ entity: camera.driveway
 `auto` — интеграция Frigate, если камера из неё; `frigate` — явно через интеграцию Frigate (таймлайн, события, PTZ, потоки go2rtc);
 `ha` — только Home Assistant (в `sd`/`hd` — только камеры).
 
+### Что требует Frigate — блок `frigate:`
+Всё, что работает только с интеграцией Frigate, лежит в одном блоке (при `backend: ha` он не используется):
+```yaml
+type: custom:fast-camera-card
+entity: camera.front
+backend: frigate
+frigate:
+  ptz: false            # без стрелок, оптический зум остаётся
+  timeline: true        # таймлайн записей
+  timeline_window: 3600
+  archive_days: 0       # 0 = сколько есть во Frigate
+  events: true          # галерея событий
+  media_limit: 60
+```
+Без Frigate: `backend: ha` и камеры HA (RTSP можно добавить камерой через Generic Camera). Если карточке нужен Frigate,
+а интеграции нет — на карточке так и написано. Имена потоков go2rtc и `rtsp://` в `sd`/`hd` работают только с Frigate.
+
 ### Все параметры
 Все параметры (видео, записи и события, управление, дополнительно) есть в **визуальном редакторе**; в YAML остаётся только то,
 что отличается от значений по умолчанию. Полный список с умолчаниями — в английском README. Под шумок ничего не решается:
