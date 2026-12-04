@@ -197,11 +197,11 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
   }
 
   // 9. tab hidden → visible restarts streams
-  c._hideGrace = 0;   // no grace period in the test
+  const hg = c.c.hide_grace; c.c.hide_grace = 0;   // no grace period in the test
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); c._vis && c._vis();
   await sleep(300); const stopped = !c.sub.live;
   delete document.visibilityState; c._vis && c._vis(); const tVis = await until(() => c.sub.live, 6000);
-  ok('stops when hidden, restarts when visible', stopped && tVis >= 0, tVis + ' ms');
+  c.c.hide_grace = hg; ok('stops when hidden, restarts when visible', stopped && tVis >= 0, tVis + ' ms');
 
   // 10. config validation
   const el = document.createElement(tag); let e1 = '';

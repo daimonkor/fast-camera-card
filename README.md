@@ -33,7 +33,7 @@ locally, remotely and over HTTPS without exposing anything else. Frigate is **op
 - HD over WebRTC through Home Assistant (~1 s), automatic fallback to MSE / HLS; "no signal" screen with retry
 - **Events gallery**: recent events of the camera with thumbnails, label and time; tap to play the clip
 - Sound on/off
-- **Visual editor** in the dashboard: camera, title, SD / HD sources, quality, PTZ, hide timer
+- **Visual editor** with every option, grouped (video, recordings, controls, advanced); shows what automatic choices resolve to
 - English and Russian UI (follows the Home Assistant language)
 
 ## Ways to use it (with or without Frigate)
@@ -108,19 +108,38 @@ type: custom:fast-camera-card
 entity: camera.driveway
 ```
 
+Every option is also in the **visual editor**; the YAML keeps only what differs from the defaults. Nothing else is decided
+silently — the only automatic choices are `backend: auto` and empty `sd` / `hd`, and the editor shows what they resolve to.
+
 | Option | Default | Description |
 |---|---|---|
-| `entity` | — | Camera entity (required unless `sd` is set). A Frigate camera entity adds timeline, events and PTZ |
+| `entity` | — | Camera entity (required unless `sd` is set) |
+| `backend` | `auto` | `frigate` — use the Frigate integration (timeline, events, PTZ, go2rtc streams); `ha` — Home Assistant only (`sd`/`hd` must be camera entities); `auto` — `frigate` when the entity belongs to the Frigate integration |
 | `title` | entity name | Label shown on the card |
-| `sd` | Frigate: `<camera>_sub`; other: `entity` | Source for the tile — see **Sources** below |
-| `hd` | Frigate: the entity (WebRTC, fallback stream `<camera>`); other: `*_clear` / `*_main` sibling, else `entity`; no entity: `sd` | Source for expand / fullscreen / forced HD |
-| `url` | — | Direct Frigate host, e.g. `http://192.168.1.10:5000` — unauthenticated port, trusted LAN only, not over HTTPS (see [Direct mode](#direct-mode-url--only-for-a-trusted-lan)) |
+| **Video** | | |
+| `sd` | Frigate: `<camera>_sub`; HA: `entity` | Tile source — see **Sources** below |
+| `hd` | Frigate: the entity (WebRTC, fallback stream `stream` / `<camera>`); HA: `*_clear` / `*_main` sibling, else `entity`; no entity: `sd` | Source for expand / fullscreen / forced HD |
+| `quality` | `auto` | `auto` (SD on the tile, HD when opened) · `hd` · `sd`; the ⋮ menu choice overrides it on that device |
+| `slow_link` | `true` | quality `auto`: drop HD to SD when the link delivers < 0.85× real time (retry after 2 min) |
+| `snapshot` / `snapshot_height` | `true` / `360` | Fresh still picture before live video, its height in px (`0` = full size) |
+| `sd_mode` / `hd_mode` | `auto` | Transport when the source is a camera entity: `auto` (WebRTC, then fallback), `webrtc`, `mse`, `hls` |
+| **Recordings and events** (Frigate camera) | | |
+| `timeline` | `true` | Recordings timeline in the opened views |
+| `timeline_window` | `3600` | Seconds shown when the timeline opens |
+| `archive_days` | `0` | How far back the day picker / zoom go; `0` = the oldest day Frigate has |
+| `events` / `media_limit` | `true` / `60` | Events gallery in the ⋮ menu, number of events in it |
+| **Controls** | | |
+| `ptz` / `ptz_zoom` | `auto` | PTZ arrows / optical zoom ±: `auto` (what Frigate reports), `true`, `false` |
+| `double_tap` | `expand` | `expand`, `fullscreen`, `none` |
+| `pinch_popup` | `true` | Pinch on the tile opens a zoom popup over the page |
+| `rotate_fullscreen` | `true` | Phone turned landscape → an open view goes fullscreen (and back) |
+| `muted` | `true` | Start without sound (browsers allow sound only after a tap) |
+| `ui_timeout` | `6` | Seconds until the controls hide (`0` = never) |
+| **Advanced** | | |
 | `instance` | from the entity | Frigate integration `instance_id` |
-| `media_limit` | `60` | Number of events in the gallery |
-| `quality` | `auto` | Default quality: `auto`, `hd`, `sd` (the ⋮ menu choice overrides it on that device) |
-| `ui_timeout` | `6` | Seconds before the controls hide (`0` = never) |
-| `ptz` / `ptz_zoom` | `auto` | Show PTZ arrows / zoom buttons: `auto`, `true`, `false` |
-| `hd_mode` / `sub_mode` | `auto` | Transport for HD / tile: `auto`, `webrtc`, `mse`, `hls` |
+| `hide_grace` | `2.5` | Seconds the streams keep running after the page is hidden |
+| `offline_after` | `9` | Seconds without a picture before the "no signal" screen |
+| `url` | — | Direct Frigate host, e.g. `http://192.168.1.10:5000` — unauthenticated port, trusted LAN only (see [Direct mode](#direct-mode-url--only-for-a-trusted-lan)) |
 
 **Sources** (`sd` / `hd`) — each is one of:
 - `camera.xxx` — a Home Assistant camera entity: WebRTC through HA's go2rtc (fallback MSE for Frigate cameras, HLS otherwise);
@@ -139,8 +158,8 @@ sd: rtsp://user:pass@192.168.1.30:554/h264Preview_01_sub
 hd: rtsp://user:pass@192.168.1.30:554/h264Preview_01_main
 ```
 
-Older options still work as aliases: `sub_stream` / `rtsp` → `sd`; `hd_entity` / `rtsp_hd` → `hd`; `stream` = the HD fallback
-stream of a Frigate camera. All options are also in the **visual editor**.
+Older options still work as aliases: `sub_stream` / `rtsp` → `sd`; `hd_entity` / `rtsp_hd` → `hd`; `sub_mode` → `sd_mode`; `stream` = the HD
+fallback stream of a Frigate camera.
 
 More: [docs/configuration.md](docs/configuration.md) · [docs/setup.md](docs/setup.md) · [docs/troubleshooting.md](docs/troubleshooting.md)
 
