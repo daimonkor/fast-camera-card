@@ -711,7 +711,7 @@ class FastCameraCard extends HTMLElement {
     trk.addEventListener('pointerup', lift, true); trk.addEventListener('pointercancel', lift, true);
     trk.addEventListener('wheel', e => { e.preventDefault(); this._showUi(); this._tlZoom(this._win * Math.pow(1.0015, e.deltaY), this._tlT(e.clientX)); }, { passive: false });
     ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'dblclick', 'click'].forEach(n => trk.addEventListener(n, e => e.stopPropagation()));
-    trk.addEventListener('pointerdown', e => { if (!this._tl || pts.size > 1) return; down = true; trk.setPointerCapture?.(e.pointerId); trk.classList.add('drag'); show(e.clientX); this._showUi(true); });
+    trk.addEventListener('pointerdown', e => { if (!this._tl || pts.size > 1) return; down = true; try { trk.setPointerCapture?.(e.pointerId); } catch (_) {} trk.classList.add('drag'); show(e.clientX); this._showUi(true); });
     trk.addEventListener('pointermove', e => { if (!down || pz) return; const t = show(e.clientX); clearTimeout(this._scrubT);
       this._scrubT = setTimeout(() => { if (down && Date.now() / 1000 - t > 5) this._seek(t); }, 400); });   // preview the moment while still dragging
     const end = e => { if (!down) return; down = false; clearTimeout(this._scrubT); trk.classList.remove('drag'); const t = this._tlT(e.clientX); this._showUi();
