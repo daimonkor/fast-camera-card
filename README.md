@@ -24,14 +24,15 @@ locally, remotely and over HTTPS without exposing anything else. Frigate is **op
 - **Picture in picture** (browser); in the HA Android app the ▣ button opens fullscreen and asks to go Home — the app keeps the video in a mini window (picture only, no controls)
 - **Quality** (⋮ menu): Auto (sub-stream on the tile, HD when opened, SD on a slow link) / HD (HD everywhere, no fallback) / SD (sub-stream only); remembered per camera on this device, default from `quality:`. Works for any source that has two streams: Frigate, HA cameras with a main/sub pair, `sd` + `hd`
 - Digital zoom: 1× / 2× / 4× (⋮ menu), pinch, mouse wheel, drag to pan
-- **PTZ** buttons (pan/tilt/optical zoom, hold to move) through the Frigate integration
-- **Timeline** of recordings (Frigate cameras) in expanded / fullscreen / zoom views: drag back in time, ⟲10 / ⟳10 s, 1–8× speed, 1 / 6 / 24 h window, LIVE to return
+- **Recorder engines**: recordings, events and PTZ come from the chosen `backend` — **Frigate** (Frigate integration) or **Reolink** (the camera's SD card / NVR through Home Assistant's Reolink integration); plain cameras work without either
+- **PTZ** buttons (pan/tilt/optical zoom, hold to move) through the Frigate integration; optical zoom of Reolink cameras through their zoom entity
+- **Timeline** of recordings (Frigate or Reolink) in expanded / fullscreen / zoom views: drag back in time, ⟲10 / ⟳10 s, 1–8× speed, 1 / 6 / 24 h window, LIVE to return
   - pinch (or mouse wheel) on the timeline zooms the time scale from 10 min to 4 days; ‹ date › picks any day of the archive (00:00–24:00)
   - pause / play (centre button like YouTube), ⟲10 / ⟳10 seek inside the loaded piece without reloading, the last frame stays while the next piece loads
   - motion-only recordings: a tap in a gap jumps to the next recording and says so
 - **Pinch on the tile** opens a zoom popup over the page; rotating the phone switches expanded / popup views to fullscreen and back
 - HD over WebRTC through Home Assistant (~1 s), automatic fallback to MSE / HLS; "no signal" screen with retry
-- **Events gallery**: recent events of the camera with thumbnails, label and time; tap to play the clip
+- **Events gallery**: recent events of the camera with label and time (thumbnails with Frigate); tap to play the clip
 - Sound on/off
 - **Visual editor** with every option, grouped (video, recordings, controls, advanced); shows what automatic choices resolve to
 - English and Russian UI (follows the Home Assistant language)
@@ -42,6 +43,7 @@ locally, remotely and over HTTPS without exposing anything else. Frigate is **op
 |---|---|---|---|
 | **1. Any camera entity** | `entity: camera.driveway` (Reolink, ONVIF, generic…) | snapshot → live → HD (WebRTC through HA's go2rtc), photo, picture-in-picture, quality switch when a main/sub pair exists (`*_clear` / `*_main`) | nothing but Home Assistant 2024.11+ |
 | **2. Frigate camera** (recommended with Frigate) | `entity: camera.front` from the Frigate integration | everything from 1 **plus** timeline of recordings, playback, events gallery with clips, optical zoom / PTZ | the [Frigate integration](https://github.com/blakeblackshear/frigate-hass-integration) |
+| **2b. Reolink camera** (no Frigate) | `entity: camera.driveway_fluent` from the Reolink integration, `backend: reolink` | everything from 1 **plus** timeline and playback of the recordings on the camera's SD card / NVR, events (person, vehicle, …) with clips, optical zoom | the Reolink integration, a camera / NVR with recording |
 | **3. Any streams** | `sd:` / `hd:` (RTSP URL, go2rtc name or camera entity), no entity | live + HD, photo, quality switch; no timeline / events | the Frigate integration — Frigate's go2rtc pulls the URL |
 | **4. Direct to Frigate** (`url`) | `entity` + `url: http://<frigate>:5000` | like 2, skipping the HA hop | LAN only, Frigate's **unauthenticated** port — not recommended, see below |
 
@@ -114,7 +116,7 @@ silently — the only automatic choices are `backend: auto` and empty `sd` / `hd
 | Option | Default | Description |
 |---|---|---|
 | `entity` | — | Camera entity (required unless `sd` is set) |
-| `backend` | `auto` | `frigate` — use the Frigate integration (timeline, events, PTZ, go2rtc streams); `ha` — Home Assistant only (`sd`/`hd` must be camera entities); `auto` — `frigate` when the entity belongs to the Frigate integration |
+| `backend` | `auto` | Where recordings / events / PTZ come from. `frigate` — the Frigate integration (timeline, events, PTZ, go2rtc streams); `reolink` — the Reolink integration (SD card / NVR recordings, events, zoom); `ha` — live video only (`sd`/`hd` must be camera entities); `auto` — `frigate` for an entity of the Frigate integration, `reolink` for one of the Reolink integration, else `ha` |
 | `title` | entity name | Label shown on the card |
 | **Video** | | |
 | `sd` | Frigate: `<camera>_sub`; HA: `entity` | Tile source — see **Sources** below |
@@ -123,13 +125,13 @@ silently — the only automatic choices are `backend: auto` and empty `sd` / `hd
 | `slow_link` | `true` | quality `auto`: drop HD to SD when the link delivers < 0.85× real time (retry after 2 min) |
 | `snapshot` / `snapshot_height` | `true` / `360` | Fresh still picture before live video, its height in px (`0` = full size) |
 | `sd_mode` / `hd_mode` | `auto` | Transport when the source is a camera entity: `auto` (WebRTC, then fallback), `webrtc`, `mse`, `hls` |
-| **`frigate:` block — needs the Frigate integration** (ignored with `backend: ha`) | | |
-| `frigate.timeline` | `true` | Recordings timeline in the opened views |
-| `frigate.timeline_window` | `3600` | Seconds shown when the timeline opens |
-| `frigate.archive_days` | `0` | How far back the day picker / zoom go; `0` = the oldest day Frigate has |
-| `frigate.events` / `frigate.media_limit` | `true` / `60` | Events gallery in the ⋮ menu, number of events in it |
-| `frigate.ptz` / `frigate.ptz_zoom` | `auto` | PTZ arrows / optical zoom ±: `auto` (what Frigate reports), `true`, `false` |
-| `frigate.instance` | from the entity | Frigate integration `instance_id` |
+| **`nvr:` block — recordings, events, PTZ from the `backend` engine** (ignored with `backend: ha`; `frigate:` is accepted as the same block) | | |
+| `nvr.timeline` | `true` | Recordings timeline in the opened views |
+| `nvr.timeline_window` | `3600` | Seconds shown when the timeline opens |
+| `nvr.archive_days` | `0` | How far back the day picker / zoom go; `0` = the oldest recording |
+| `nvr.events` / `nvr.media_limit` | `true` / `60` | Events gallery in the ⋮ menu, number of events in it |
+| `nvr.ptz` / `nvr.ptz_zoom` | `auto` | PTZ arrows / optical zoom ±: `auto` (what the engine reports), `true`, `false` |
+| `nvr.instance` | from the entity | Frigate only: integration `instance_id` |
 | **What to show** (all `true`) | | |
 | `show_mute` · `show_photo` · `show_pip` · `show_fullscreen` | `true` | Top-bar buttons |
 | `show_menu` · `show_expand` · `show_zoom` · `show_quality` | `true` | ⋮ menu and its items; ⋮ hides itself when nothing is left in it |
@@ -145,18 +147,27 @@ silently — the only automatic choices are `backend: auto` and empty `sd` / `hd
 | `offline_after` | `9` | Seconds without a picture before the "no signal" screen |
 | `url` | — | Direct Frigate host, e.g. `http://192.168.1.10:5000` — unauthenticated port, trusted LAN only (see [Direct mode](#direct-mode-url--only-for-a-trusted-lan)) |
 
-Example — a Frigate camera, everything Frigate-specific in one place:
+Examples — the recorder is always named in `backend`, its options in `nvr:`:
 
 ```yaml
 type: custom:fast-camera-card
 entity: camera.front
-backend: frigate          # frigate | ha | auto — the editor always writes it
-frigate:
+backend: frigate          # frigate | reolink | ha | auto — the editor always writes it
+nvr:
   ptz: false              # no pan / tilt, optical zoom stays
   timeline_window: 21600
+---
+type: custom:fast-camera-card
+entity: camera.attic_fluent  # Reolink integration, no Frigate
+backend: reolink
 ```
 
-Without the Frigate integration the card works with `backend: ha` and camera entities; if a card needs Frigate
+**Reolink engine** — what to expect: playback goes file by file from the camera's SD card / NVR (Reolink records motion
+clips, so the timeline has gaps; a tap in a gap jumps to the next clip); events are the clips' AI labels (person,
+vehicle, animal…) without thumbnails; optical zoom uses the camera's `number.*_zoom` entity, pan/tilt is not wired yet.
+Everything goes through Home Assistant's media source (`media_source/resolve_media`) — the card holds no camera credentials.
+
+Without a recorder integration the card works with `backend: ha` and camera entities; if a card needs Frigate
 (`backend: frigate`, or a go2rtc stream name / URL in `sd` / `hd`) and the integration is missing, it says so on the card.
 Flat keys (`ptz:`, `timeline:`, `events:` …) are still accepted.
 

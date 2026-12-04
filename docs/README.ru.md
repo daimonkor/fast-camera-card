@@ -20,6 +20,7 @@ entity: camera.driveway
 |---|---|---|---|
 | **1. Любая камера HA** | `entity:` (Reolink, ONVIF, RTSP…) | снимок → live → HD (WebRTC через go2rtc в HA), фото, картинка в картинке, качество (если есть пара `*_clear`/`*_main`) | только HA 2024.11+ |
 | **2. Камера Frigate** (рекомендуется) | `entity:` камеры интеграции Frigate | всё из 1 **плюс** таймлайн и архив, события с клипами, зум/PTZ | интеграция Frigate |
+| **2b. Камера Reolink** (без Frigate) | `entity:` камеры интеграции Reolink, `backend: reolink` | всё из 1 **плюс** таймлайн и архив с SD-карты / NVR, события (человек, машина…) с клипами, оптический зум | интеграция Reolink, запись на камере / NVR |
 | **3. Любые потоки** | `sd:` / `hd:` (RTSP, имя потока go2rtc или сущность камеры), без сущности | live + HD, фото, качество; без таймлайна | интеграция Frigate (поток тянет go2rtc Frigate) |
 | **4. Напрямую во Frigate** | `url: http://<frigate>:5000` | как 2, минуя HA | только доверенная локальная сеть — порт без авторизации, не рекомендуется |
 
@@ -49,25 +50,38 @@ entity: camera.driveway
 Если не указаны — подбираются сами (Frigate: `<камера>_sub` и сама камера; иначе сущность и её `*_clear` / `*_main`).
 Старые `sub_stream`/`rtsp` = `sd`, `hd_entity`/`rtsp_hd` = `hd`.
 
-### Источник (`backend`)
-`auto` — интеграция Frigate, если камера из неё; `frigate` — явно через интеграцию Frigate (таймлайн, события, PTZ, потоки go2rtc);
-`ha` — только Home Assistant (в `sd`/`hd` — только камеры).
+### Движок записей (`backend`)
+Откуда берутся записи, события и PTZ — всегда явно видно в `backend`:
+- `frigate` — интеграция Frigate (таймлайн, события, PTZ, потоки go2rtc);
+- `reolink` — интеграция Reolink (записи с SD-карты / NVR, события, оптический зум);
+- `ha` — только живое видео (в `sd`/`hd` — только камеры);
+- `auto` — `frigate` для камеры интеграции Frigate, `reolink` для камеры интеграции Reolink, иначе `ha`. Редактор всегда пишет `backend`.
 
-### Что требует Frigate — блок `frigate:`
-Всё, что работает только с интеграцией Frigate, лежит в одном блоке (при `backend: ha` он не используется):
+### Блок `nvr:` — записи и события выбранного движка
+Всё, что идёт из движка записей, лежит в одном блоке (при `backend: ha` он не используется; старый `frigate:` — то же самое):
 ```yaml
 type: custom:fast-camera-card
 entity: camera.front
 backend: frigate
-frigate:
+nvr:
   ptz: false            # без стрелок, оптический зум остаётся
   timeline: true        # таймлайн записей
   timeline_window: 3600
-  archive_days: 0       # 0 = сколько есть во Frigate
+  archive_days: 0       # 0 = весь архив
   events: true          # галерея событий
   media_limit: 60
 ```
-Без Frigate: `backend: ha` и камеры HA (RTSP можно добавить камерой через Generic Camera). Если карточке нужен Frigate,
+```yaml
+type: custom:fast-camera-card
+entity: camera.attic_fluent   # интеграция Reolink, без Frigate
+backend: reolink
+```
+**Reolink** — что ожидать: архив проигрывается по файлам с SD-карты / NVR (Reolink пишет ролики по движению — в таймлайне
+пропуски, тап в пропуск прыгает к следующему ролику); события — AI-метки роликов (человек, машина, животное…) без превью;
+оптический зум — через сущность `number.*_zoom` камеры, стрелки PTZ пока нет. Всё идёт через media source HA
+(`media_source/resolve_media`) — паролей камеры карточка не знает.
+
+Без записей: `backend: ha` и камеры HA (RTSP можно добавить камерой через Generic Camera). Если карточке нужен Frigate,
 а интеграции нет — на карточке так и написано. Имена потоков go2rtc и `rtsp://` в `sd`/`hd` работают только с Frigate.
 
 ### Все параметры
@@ -83,7 +97,7 @@ HACS → ⋮ → **Custom repositories** → `https://github.com/daimonkor/fast-
 ## Управление
 - тап — показать/скрыть кнопки (сами скрываются через 6 с); двойной тап — развернуть; тап снаружи или `Esc` — закрыть
 - щипок / колесо / 1× 2× 4× — цифровой зум
-- стрелки и 🔍 — PTZ (камеры Frigate)
-- 🎞 — галерея событий (камеры Frigate), тап — клип
+- стрелки и 🔍 — PTZ (Frigate; зум — и Reolink)
+- 🎞 — галерея событий (Frigate / Reolink), тап — клип
 
 Настройка потоков: [setup.md](setup.md). Проблемы: [troubleshooting.md](troubleshooting.md).

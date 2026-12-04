@@ -9,27 +9,27 @@ const CODECS = () => ['avc1.640029','avc1.64002A','avc1.640033','hvc1.1.6.L153.B
 
 const I18N = {
   en: { close: 'Close', mute: 'Sound', media: 'Events', exp: 'Expand (HD)', full: 'Fullscreen (HD)', live: 'Back to live', reload: 'Refresh', toEvents: 'Back to events',
-        events: 'Events', pause: 'Pause', play: 'Play', recLoad: 'Loading recording', noRec: 'No recording here', jump: 'no recording until', live: 'LIVE', now: 'now', back10: 'Back 10 s', fwd10: 'Forward 10 s', win: { 3600: '1 h', 21600: '6 h', 86400: '24 h' }, um: 'min', uh: 'h', ud: 'd', today: 'Today', day: 'Day', noSignal: 'No signal', retry: 'Retry', reconn: 'Reconnecting in {n} s…', conn: 'Connecting…', snap: 'Save photo', pip: 'Picture in picture', pipHint: 'Go to the home screen — the video stays in a mini window', more: 'More', saved: 'Photo saved', snapErr: 'Could not take the photo', dzoom: 'Zoom', quality: 'Quality', qauto: 'Auto', collapse: 'Collapse', zin: 'Optical zoom in', zout: 'Optical zoom out', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) or "sd" (a stream) in the card config', haOnly: 'backend: ha — sd / hd can only be camera entities (streams and URLs need the Frigate integration)', noFrigate: 'The Frigate integration is not installed', noFrigateHint: 'Use backend: ha with camera entities (an RTSP URL can be added as a camera with the Generic Camera integration)',
+        events: 'Events', pause: 'Pause', play: 'Play', recLoad: 'Loading recording', noRec: 'No recording here', jump: 'no recording until', live: 'LIVE', now: 'now', back10: 'Back 10 s', fwd10: 'Forward 10 s', win: { 3600: '1 h', 21600: '6 h', 86400: '24 h' }, um: 'min', uh: 'h', ud: 'd', today: 'Today', day: 'Day', noSignal: 'No signal', retry: 'Retry', reconn: 'Reconnecting in {n} s…', conn: 'Connecting…', snap: 'Save photo', pip: 'Picture in picture', pipHint: 'Go to the home screen — the video stays in a mini window', more: 'More', saved: 'Photo saved', snapErr: 'Could not take the photo', dzoom: 'Zoom', quality: 'Quality', qauto: 'Auto', collapse: 'Collapse', zin: 'Optical zoom in', zout: 'Optical zoom out', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) or "sd" (a stream) in the card config', haOnly: 'backend: ha (no Frigate) — sd / hd can only be camera entities; go2rtc stream names and URLs need the Frigate integration', noFrigate: 'The Frigate integration is not installed', noReolink: 'The Reolink integration is not installed', noReolinkCam: 'This camera has no Reolink recordings (is it a Reolink integration camera?)', noFrigateHint: 'Use backend: ha with camera entities (an RTSP URL can be added as a camera with the Generic Camera integration)',
         ed_backend: 'Recorder (engine)', o_frigate: 'Frigate', o_reolink: 'Reolink (SD card / NVR)', o_ha: 'None — live only', edh_backend_auto: 'auto now: ',
         ed_entity: 'Camera entity', ed_title: 'Title', ed_sd: 'SD source (tile)', ed_hd: 'HD source (opened)', ed_quality: 'Default quality', ed_slow_link: 'Auto: drop to SD on a slow link',
         ed_snapshot: 'Still picture before video', ed_snapshot_height: 'Still picture height, px (0 = full)', ed_sd_mode: 'SD transport (camera entity)', ed_hd_mode: 'HD transport (camera entity)',
-        ed_timeline: 'Recordings timeline', ed_timeline_window: 'Timeline window on open', ed_archive_days: 'Archive depth, days (0 = what Frigate has)', ed_events: 'Events gallery', ed_media_limit: 'Events in the gallery',
+        ed_timeline: 'Recordings timeline', ed_timeline_window: 'Timeline window on open', ed_archive_days: 'Archive depth, days (0 = the whole archive)', ed_events: 'Events gallery', ed_media_limit: 'Events in the gallery',
         ed_ptz: 'PTZ arrows', ed_ptz_zoom: 'Optical zoom ±', ed_double_tap: 'Double tap', ed_pinch_popup: 'Pinch on the tile opens a zoom popup', ed_rotate_fullscreen: 'Landscape phone → fullscreen', ed_muted: 'Start muted', ed_ui_timeout: 'Hide controls after, s (0 = never)',
         ed_show_name: 'Camera name', ed_show_status: 'HD / SD badge', ed_show_mute: 'Sound button', ed_show_photo: 'Photo button', ed_show_pip: 'Picture-in-picture button', ed_show_fullscreen: 'Fullscreen button', ed_show_menu: '⋮ menu', ed_show_expand: '⋮ Expand', ed_show_events: '⋮ Events', ed_show_zoom: '⋮ Digital zoom', ed_show_quality: '⋮ Quality', ed_show_timeline: 'Recordings timeline', sec_show: 'What to show',
-        ed_instance: 'Frigate instance id', ed_hide_grace: 'Keep streams after the page is hidden, s', ed_offline_after: '"No signal" after, s', ed_url: 'Direct Frigate URL (unauthenticated, LAN only)',
-        sec_video: 'Video (works without Frigate)', sec_frigate: 'Recordings and events — from the recorder', sec_frigate_off: 'Recordings and events — off (no recorder)', ed_timeline: 'Recordings timeline', ed_events: 'Events gallery', sec_archive: 'Recordings and events (Frigate camera)', sec_controls: 'Controls', sec_advanced: 'Advanced',
+        ed_instance: 'Frigate instance id (Frigate only)', ed_hide_grace: 'Keep streams after the page is hidden, s', ed_offline_after: '"No signal" after, s', ed_url: 'Direct Frigate URL (unauthenticated, LAN only)',
+        sec_video: 'Video (works without Frigate)', sec_frigate: 'Recordings and events — from the recorder', sec_frigate_off: 'Recordings and events — off (no recorder)', sec_controls: 'Controls', sec_advanced: 'Advanced',
         edh_sd: 'camera.xxx (any HA camera) — or, with Frigate: a go2rtc stream name / rtsp://… — empty = automatic', edh_hd: 'same choices — empty = automatic', auto_is: 'now: ',
         o_auto: 'Auto', o_on: 'Show', o_off: 'Hide', o_expand: 'Expand', o_fullscreen: 'Fullscreen', o_none: 'Nothing' },
   ru: { close: 'Закрыть', mute: 'Звук', media: 'События', exp: 'Развернуть (HD)', full: 'На весь экран (HD)', live: 'Назад к live', reload: 'Обновить', toEvents: 'К событиям',
-        events: 'События', pause: 'Пауза', play: 'Воспроизвести', recLoad: 'Загрузка записи', noRec: 'Здесь нет записи', jump: 'нет записи до', live: 'LIVE', now: 'сейчас', back10: 'Назад 10 с', fwd10: 'Вперёд 10 с', win: { 3600: '1 ч', 21600: '6 ч', 86400: '24 ч' }, um: 'мин', uh: 'ч', ud: 'д', today: 'Сегодня', day: 'День', noSignal: 'Нет сигнала', retry: 'Повторить', reconn: 'Переподключение через {n} с…', conn: 'Подключение…', snap: 'Сохранить фото', pip: 'Картинка в картинке', pipHint: 'Сверните приложение (Домой) — видео останется в мини-окне', more: 'Ещё', saved: 'Фото сохранено', snapErr: 'Не удалось сделать фото', dzoom: 'Зум', quality: 'Качество', qauto: 'Авто', collapse: 'Свернуть', zin: 'Приблизить (объектив)', zout: 'Отдалить (объектив)', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) или "sd" (поток) в настройках карточки', haOnly: 'backend: ha — в sd / hd можно указывать только камеры (потоки и адреса идут через интеграцию Frigate)', noFrigate: 'Интеграция Frigate не установлена', noFrigateHint: 'Используйте backend: ha и камеры HA (RTSP-адрес можно добавить камерой через интеграцию Generic Camera)',
+        events: 'События', pause: 'Пауза', play: 'Воспроизвести', recLoad: 'Загрузка записи', noRec: 'Здесь нет записи', jump: 'нет записи до', live: 'LIVE', now: 'сейчас', back10: 'Назад 10 с', fwd10: 'Вперёд 10 с', win: { 3600: '1 ч', 21600: '6 ч', 86400: '24 ч' }, um: 'мин', uh: 'ч', ud: 'д', today: 'Сегодня', day: 'День', noSignal: 'Нет сигнала', retry: 'Повторить', reconn: 'Переподключение через {n} с…', conn: 'Подключение…', snap: 'Сохранить фото', pip: 'Картинка в картинке', pipHint: 'Сверните приложение (Домой) — видео останется в мини-окне', more: 'Ещё', saved: 'Фото сохранено', snapErr: 'Не удалось сделать фото', dzoom: 'Зум', quality: 'Качество', qauto: 'Авто', collapse: 'Свернуть', zin: 'Приблизить (объектив)', zout: 'Отдалить (объектив)', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) или "sd" (поток) в настройках карточки', haOnly: 'backend: ha (без Frigate) — в sd / hd можно указывать только камеры; имена потоков go2rtc и адреса идут через интеграцию Frigate', noFrigate: 'Интеграция Frigate не установлена', noReolink: 'Интеграция Reolink не установлена', noReolinkCam: 'У этой камеры нет записей Reolink (это камера интеграции Reolink?)', noFrigateHint: 'Используйте backend: ha и камеры HA (RTSP-адрес можно добавить камерой через интеграцию Generic Camera)',
         ed_backend: 'Запись (движок)', o_frigate: 'Frigate', o_reolink: 'Reolink (SD-карта / NVR)', o_ha: 'Нет — только живое видео', edh_backend_auto: 'авто сейчас: ',
         ed_entity: 'Камера', ed_title: 'Название', ed_sd: 'SD-источник (плитка)', ed_hd: 'HD-источник (развёрнуто)', ed_quality: 'Качество по умолчанию', ed_slow_link: 'Авто: переходить на SD при слабой связи',
         ed_snapshot: 'Снимок до видео', ed_snapshot_height: 'Высота снимка, px (0 = полный)', ed_sd_mode: 'Транспорт SD (для сущности камеры)', ed_hd_mode: 'Транспорт HD (для сущности камеры)',
-        ed_timeline: 'Таймлайн записей', ed_timeline_window: 'Окно таймлайна при открытии', ed_archive_days: 'Глубина архива, дней (0 = сколько есть во Frigate)', ed_events: 'Галерея событий', ed_media_limit: 'Событий в галерее',
+        ed_timeline: 'Таймлайн записей', ed_timeline_window: 'Окно таймлайна при открытии', ed_archive_days: 'Глубина архива, дней (0 = весь архив)', ed_events: 'Галерея событий', ed_media_limit: 'Событий в галерее',
         ed_ptz: 'Стрелки PTZ', ed_ptz_zoom: 'Оптический зум ±', ed_double_tap: 'Двойной тап', ed_pinch_popup: 'Щипок по плитке открывает окно зума', ed_rotate_fullscreen: 'Телефон горизонтально → весь экран', ed_muted: 'Без звука при старте', ed_ui_timeout: 'Скрывать кнопки через, с (0 = никогда)',
         ed_show_name: 'Название камеры', ed_show_status: 'Значок HD / SD', ed_show_mute: 'Кнопка звука', ed_show_photo: 'Кнопка фото', ed_show_pip: 'Кнопка «картинка в картинке»', ed_show_fullscreen: 'Кнопка «весь экран»', ed_show_menu: 'Меню ⋮', ed_show_expand: '⋮ Развернуть', ed_show_events: '⋮ События', ed_show_zoom: '⋮ Цифровой зум', ed_show_quality: '⋮ Качество', ed_show_timeline: 'Таймлайн записей', sec_show: 'Что показывать',
-        ed_instance: 'Instance id интеграции Frigate', ed_hide_grace: 'Держать потоки после ухода со страницы, с', ed_offline_after: '«Нет сигнала» через, с', ed_url: 'Прямой адрес Frigate (без авторизации, только локалка)',
-        sec_video: 'Видео (работает и без Frigate)', sec_frigate: 'Записи и события — из выбранного движка', sec_frigate_off: 'Записи и события — выключены (движка нет)', ed_timeline: 'Таймлайн записей', ed_events: 'Галерея событий', sec_archive: 'Записи и события (камера Frigate)', sec_controls: 'Управление', sec_advanced: 'Дополнительно',
+        ed_instance: 'Instance id интеграции Frigate (только Frigate)', ed_hide_grace: 'Держать потоки после ухода со страницы, с', ed_offline_after: '«Нет сигнала» через, с', ed_url: 'Прямой адрес Frigate (без авторизации, только локалка)',
+        sec_video: 'Видео (работает и без Frigate)', sec_frigate: 'Записи и события — из выбранного движка', sec_frigate_off: 'Записи и события — выключены (движка нет)', sec_controls: 'Управление', sec_advanced: 'Дополнительно',
         edh_sd: 'camera.xxx (любая камера HA) — или, с Frigate: имя потока go2rtc / rtsp://… — пусто = автоматически', edh_hd: 'те же варианты — пусто = автоматически', auto_is: 'сейчас: ',
         o_auto: 'Авто', o_on: 'Показывать', o_off: 'Скрыть', o_expand: 'Развернуть', o_fullscreen: 'На весь экран', o_none: 'Ничего' },
 };
@@ -226,7 +226,7 @@ const FCC_DEFAULTS = {
   snapshot: true,           // a fresh still picture before live video
   snapshot_height: 360,     // px of that still picture (0 = full size)
   timeline_window: 3600,    // s shown when the timeline opens
-  archive_days: 0,          // days the day picker / zoom go back; 0 = what Frigate actually has
+  archive_days: 0,          // days the day picker / zoom go back; 0 = the oldest recording the engine has
   media_limit: 60,          // events in the gallery
   ptz: 'auto',              // PTZ arrows: auto (what Frigate reports) | true | false
   ptz_zoom: 'auto',         // optical zoom ±: auto | true | false
@@ -251,13 +251,14 @@ const FCC_DEFAULTS = {
   show_quality: true,       // ⋮ → quality Auto / HD / SD
   show_timeline: true,      // recordings timeline in the opened views
 };
-// options that need the Frigate integration — written in YAML as one `frigate:` block (flat keys still accepted)
-const FCC_FRIGATE = { timeline: 'show_timeline', timeline_window: 'timeline_window', archive_days: 'archive_days', events: 'show_events',
+// recorder options (the backend engine) — written in YAML as one `nvr:` block; `frigate:` and flat keys still accepted
+const FCC_NVR = { timeline: 'show_timeline', timeline_window: 'timeline_window', archive_days: 'archive_days', events: 'show_events',
   media_limit: 'media_limit', ptz: 'ptz', ptz_zoom: 'ptz_zoom', instance: 'instance' };
 // show_* key → what it hides
 const FCC_SHOW = { show_name: '.name', show_status: '.st', show_mute: '[data-a=mute]', show_photo: '[data-a=snap]', show_pip: '[data-a=pip]',
   show_fullscreen: '[data-a=full]', show_menu: '[data-a=more]', show_expand: '.menu [data-a=exp]', show_events: '.menu [data-a=media]',
   show_zoom: '.menu .mz:not(.mq)', show_quality: '.menu .mq', show_timeline: '.tl' };
+const fccBlock = c => { const o = x => x && typeof x === 'object' ? x : null, a = o(c.frigate), b = o(c.nvr); return a || b ? { ...a, ...b } : null; };
 // sd / hd when not set: Frigate camera → `<camera>_sub` + the entity (WebRTC, fallback stream `<camera>`);
 // other camera → the entity + its `*_clear` / `*_main` sibling if there is one; no entity → hd = sd
 function fccAuto(h, c) {
@@ -265,30 +266,41 @@ function fccAuto(h, c) {
   const detected = !!(c.url || typeof c.frigate === 'string') || h?.entities?.[ent]?.platform === 'frigate' || ('camera_name' in a && 'client_id' in a);
   const hasFrigate = !h?.config?.components || h.config.components.includes('frigate');   // integration installed?
   const be = c.backend || 'auto', frigate = !!ent && (be === 'frigate' ? true : be === 'auto' ? detected && hasFrigate : false);
+  const live = !!ent && be !== 'ha' && (be === 'frigate' || detected && hasFrigate);   // live picture: a Frigate entity uses Frigate's go2rtc whatever the recorder; backend: ha = no Frigate at all
   // recorder engine: frigate | reolink (the HA Reolink integration: SD card / NVR recordings) | ha (live only)
   const engine = !ent ? 'ha' : frigate ? 'frigate' : be === 'reolink' || (be === 'auto' && h?.entities?.[ent]?.platform === 'reolink') ? 'reolink' : 'ha';
   const cam = c.camera || a.camera_name || (ent ? ent.split('.')[1] : c.title || 'camera');
-  let sd = c.sd ?? c.sub_stream ?? c.rtsp, hd = c.hd ?? c.hd_entity ?? c.rtsp_hd ?? (c.stream && !frigate ? c.stream : undefined);
+  let sd = c.sd ?? c.sub_stream ?? c.rtsp, hd = c.hd ?? c.hd_entity ?? c.rtsp_hd ?? (c.stream && !live ? c.stream : undefined);
   const autoSd = sd == null, autoHd = hd == null;
-  if (autoSd) sd = frigate ? `${cam}_sub` : ent;
-  if (autoHd) { if (frigate) hd = ent; else if (ent) { const s2 = ent.replace(/_fluent$/, '_clear').replace(/_sub$/, '_main'); hd = h?.states?.[s2] ? s2 : ent; } else hd = sd; }
-  return { frigate, engine, detected, hasFrigate, cam, sd, hd, autoSd, autoHd };
+  if (autoSd) sd = live ? `${cam}_sub` : ent;
+  if (autoHd) { if (live) hd = ent; else if (ent) { const s2 = ent.replace(/_fluent$/, '_clear').replace(/_sub$/, '_main'); hd = h?.states?.[s2] ? s2 : ent; } else hd = sd; }
+  return { frigate, live, engine, detected, hasFrigate, cam, sd, hd, autoSd, autoHd };
 }
 // ───── recorder engines: one contract, one class per recorder (ideas from Advanced Camera Card engines + Scrypted) ─────
 // All times are epoch seconds. Everything goes through Home Assistant (its WebSocket API / signed proxy paths):
 // the card never holds recorder credentials.
-//   caps                → { timeline, events, seek }
+//   caps                → { timeline, events, ptz: { pt, zoom } }  — what the engine can ever do (forced options can't go beyond it)
+//   check()             → null if usable, else a message for the user (integration missing, camera not found…)
 //   archiveFrom()       → oldest moment with recordings (or null)
 //   timeline(from, to)  → { ranges: [[start, end]…], events: [{ id, start, label }…] }
-//   playback(t, end)    → null (nothing at/after t) | { url, kind: 'hls'|'mp4', t (real start), map: [[wall, media, len]…] }
+//   playback(t, end)    → null (nothing at/after t) | { url, kind: 'hls'|'mp4', t (real start), offset (s into the media), map: [[wall, media, len]…] }
 //   events(limit)       → [{ id, start, label, sub, clip: bool, thumb: bool, raw }] newest first
 //   media(ev, kind)     → url for 'thumb' | 'clip' | 'snapshot'  (+ kind of the clip: hls / mp4)
 //   ptzCaps()           → { pt, zoom } ;  ptz(action, arg) — only the engine's own services
-const J = r => typeof r === 'string' ? JSON.parse(r) : r;
-class EngineHA {   // live only
+// wall time y-m-d h:m:s in an IANA zone (HA's time zone) → epoch seconds; no zone → the browser's
+function fccWall(tz, y, mo, d, hh = 0, mi = 0, ss = 0) {
+  if (!tz) return new Date(y, mo - 1, d, hh, mi, ss).getTime() / 1000;
+  const want = Date.UTC(y, mo - 1, d, hh, mi, ss);
+  const off = ms => { const p = {}; for (const x of new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(new Date(ms))) p[x.type] = +x.value;
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second) - ms; };
+  let t = want - off(want); t = want - off(t); return t / 1000;
+}
+const fccJ = r => typeof r === 'string' ? JSON.parse(r) : r;
+class FccEngineHA {   // live only
   constructor(card) { this.card = card; }
   get h() { return this.card._hass; }
-  get caps() { return { timeline: false, events: false, seek: false }; }
+  get caps() { return { timeline: false, events: false, ptz: { pt: false, zoom: false } }; }
+  async check() { return null; }
   async archiveFrom() { return null; }
   async timeline() { return { ranges: [], events: [] }; }
   async playback() { return null; }
@@ -297,18 +309,19 @@ class EngineHA {   // live only
   async ptzCaps() { return { pt: false, zoom: false }; }
   ptz() {}
 }
-class EngineFrigate extends EngineHA {
-  get caps() { return { timeline: !this.card.base, events: true, seek: true }; }
+class FccEngineFrigate extends FccEngineHA {
+  get caps() { return { timeline: !this.card.base, events: true, ptz: { pt: true, zoom: true } }; }
+  async check() { return this.card._noFrigate ? T('noFrigate') : null; }
   get q() { return { instance_id: this.card.inst, camera: this.card.cam }; }
   async archiveFrom() {
-    const r = J(await this.h.callWS({ type: 'frigate/recordings/summary', ...this.q, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }));
+    const r = fccJ(await this.h.callWS({ type: 'frigate/recordings/summary', ...this.q, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }));
     const d = (r || []).map(x => x.day).filter(Boolean).sort()[0]; if (!d) return null;
     const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd).getTime() / 1000; }
-  async _segs(a, b) { return (J(await this.h.callWS({ type: 'frigate/recordings/get', ...this.q, after: Math.floor(a), before: Math.ceil(b) })) || [])
+  async _segs(a, b) { return (fccJ(await this.h.callWS({ type: 'frigate/recordings/get', ...this.q, after: Math.floor(a), before: Math.ceil(b) })) || [])
     .map(x => [x.start_time, x.end_time]).filter(x => x[1] > a && x[0] < b).sort((x, y) => x[0] - y[0]); }   // the API may return segments outside the range
   async timeline(from, to) {
     const [ranges, ev] = await Promise.all([this._segs(from, to).catch(() => []),
-      this.h.callWS({ type: 'frigate/events/get', instance_id: this.card.inst, cameras: [this.card.cam], after: Math.floor(from), before: Math.ceil(to), limit: 300 }).then(J).catch(() => [])]);
+      this.h.callWS({ type: 'frigate/events/get', instance_id: this.card.inst, cameras: [this.card.cam], after: Math.floor(from), before: Math.ceil(to), limit: 300 }).then(fccJ).catch(() => [])]);
     return { ranges, events: (ev || []).map(e => ({ id: e.id, start: e.start_time, label: e.label })) }; }
   async playback(t, end) {
     const segs = await this._segs(Math.floor(t) - 12, end).then(x => x.filter(g => g[1] > t)).catch(() => []);
@@ -316,75 +329,83 @@ class EngineFrigate extends EngineHA {
     if (segs[0][0] > t + 1) t = segs[0][0];   // motion-only recording: jump over the gap to the next piece
     let acc = 0; const map = segs.map(([a, b]) => { const s0 = Math.max(a, Math.floor(t)), d = Math.max(0, b - s0), e = [s0, acc, d]; acc += d; return e; });
     const r = await this.h.callWS({ type: 'auth/sign_path', path: `/api/frigate/${encodeURIComponent(this.card.inst)}/vod/${encodeURIComponent(this.card.cam)}/start/${Math.floor(t)}/end/${Math.floor(end)}/index.m3u8`, expires: 3600 });
-    return { url: this.h.hassUrl(r.path), kind: 'hls', t, map }; }
+    return { url: this.h.hassUrl(r.path), kind: 'hls', t, offset: 0, map }; }
   async events(limit) {
-    const ev = J(await this.h.callWS({ type: 'frigate/events/get', instance_id: this.card.inst, cameras: [this.card.cam], limit }));
+    const ev = fccJ(await this.h.callWS({ type: 'frigate/events/get', instance_id: this.card.inst, cameras: [this.card.cam], limit }));
     return (ev || []).map(e => ({ id: e.id, start: e.start_time, label: e.label || '', sub: Array.isArray(e.sub_label) ? e.sub_label[0] : e.sub_label || '', clip: !!e.has_clip, thumb: true, raw: e })); }
   async media(e, kind) {
     const id = encodeURIComponent(e.id), b = this.card.base;
     if (b) return { url: `${b.http}/api/events/${id}/${kind === 'thumb' ? 'thumbnail.webp' : kind === 'clip' ? 'clip.mp4' : 'snapshot.jpg'}`, kind: 'mp4' };
     return { url: this.h.hassUrl(`/api/frigate/${encodeURIComponent(this.card.inst)}/notifications/${id}/${kind === 'clip' ? 'clip.mp4' : kind === 'thumb' ? 'thumbnail.jpg' : 'snapshot.jpg'}`), kind: 'mp4' }; }
-  async ptzCaps() { const r = J(await this.h.callWS({ type: 'frigate/ptz/info', ...this.q })), f = r?.features || [];
+  async ptzCaps() { const r = fccJ(await this.h.callWS({ type: 'frigate/ptz/info', ...this.q })), f = r?.features || [];
     return { pt: f.includes('pt'), zoom: f.includes('zoom') || f.includes('zoom-r') }; }
   ptz(action, argument) { const data = { entity_id: this.card.c.entity, action }; if (argument) data.argument = argument;
     return this.h.callService('frigate', 'ptz', data); }
 }
 // Reolink integration: recordings on the camera's SD card / the NVR, through HA's media browser
 // (camera → resolution → day → files "HH:MM:SS 0:01:12 Person"); each file = a timeline piece and an event.
-class EngineReolink extends EngineHA {
-  get caps() { return { timeline: true, events: true, seek: true }; }
-  _ts(s) { return new Date(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8), +s.slice(8, 10), +s.slice(10, 12), +s.slice(12, 14)).getTime() / 1000; }   // camera local time
+class FccEngineReolink extends FccEngineHA {
+  get caps() { return { timeline: true, events: true, ptz: { pt: false, zoom: true } }; }
+  async check() {
+    if (this.h.config?.components && !this.h.config.components.includes('reolink')) return T('noReolink');
+    try { if (!await this._root()) return T('noReolinkCam'); } catch (_) { return T('noReolinkCam'); }
+    return null; }
+  get tz() { return this.h.config?.time_zone; }
+  _ts(s) { return s.length < 14 ? NaN : fccWall(this.tz, +s.slice(0, 4), +s.slice(4, 6), +s.slice(6, 8), +s.slice(8, 10), +s.slice(10, 12), +s.slice(12, 14)); }   // camera wall time = HA's time zone
   async _root() {   // media-source id of this camera: CAM|<config entry>|<channel>
     if (this._cam) return this._cam;
-    const ent = this.card.c.entity, dev = this.h.devices?.[this.h.entities?.[ent]?.device_id], entry = dev?.config_entries?.[0];
+    const ent = this.card.c.entity, dev = this.h.devices?.[this.h.entities?.[ent]?.device_id], entry = dev?.config_entries?.[0]; if (!entry) return null;
     const r = await this.h.callWS({ type: 'media_source/browse_media', media_content_id: 'media-source://reolink' });
     const mine = (r.children || []).filter(x => x.media_content_id.includes(`|${entry}|`));
-    const c = mine.find(x => x.title === (dev?.name_by_user || dev?.name)) || mine[0] || null;
+    const ch = JSON.stringify(dev?.identifiers || []).match(/_ch(\d+)"/)?.[1];   // NVR channel device: "<uid>_ch<N>"
+    const c = (ch != null && mine.find(x => x.media_content_id.endsWith(`|${entry}|${ch}`))) || mine.find(x => x.title === dev?.name_by_user || x.title === dev?.name)
+      || (mine.length === 1 ? mine[0] : null);   // several channels and no match → none (never another camera's archive)
     return this._cam = c && c.media_content_id.replace('media-source://reolink/CAM|', ''); }   // "<entry>|<ch>"
   async _days() { const k = await this._root(); if (!k) return [];
-    if (this._dl && Date.now() - this._dlt < 300000) return this._dl;
+    const today = new Date().toDateString(); if (this._dl && Date.now() - this._dlt < 300000 && this._dld === today) return this._dl; this._dld = today;
     const r = await this.h.callWS({ type: 'media_source/browse_media', media_content_id: `media-source://reolink/RES|${k}|${this.stream}` });
-    this._dlt = Date.now(); return this._dl = (r.children || []).map(x => { const [y, m, d] = x.title.split('/').map(Number); return { t: new Date(y, m - 1, d).getTime() / 1000, id: x.media_content_id }; }).sort((a, b) => a.t - b.t); }
+    this._dlt = Date.now(); return this._dl = (r.children || []).map(x => { const [y, m, d] = x.title.split('/').map(Number); return { t: fccWall(this.tz, y, m, d), id: x.media_content_id }; }).sort((a, b) => a.t - b.t); }
   get stream() { return 'main'; }
   async _files(day) {   // one day, cached (today: 1 min)
-    this._fc ||= {}; const today = day.t > Date.now() / 1000 - 86400, c = this._fc[day.id];
+    this._fc ||= {}; const today = day.t > Date.now() / 1000 - 90000, c = this._fc[day.id];
     if (c && (!today || Date.now() - c.at < 60000)) return c.f;
     const r = await this.h.callWS({ type: 'media_source/browse_media', media_content_id: day.id });
     const f = (r.children || []).map(x => { const p = x.media_content_id.split('|'), a = this._ts(p[p.length - 2] || ''), b = this._ts(p[p.length - 1] || '');
-      return { id: x.media_content_id, start: a, end: b > a ? b : a + 30, label: (x.title.split(' ').pop() || '').toLowerCase() }; })
+      const tr = x.title.trim().split(/\s+/).slice(2).map(w => w.toLowerCase());   // triggers after time + duration
+      return { id: x.media_content_id, start: a, end: b > a ? b : a + 30, label: tr.join(' '), tag: tr[0] || '' }; })
       .filter(x => isFinite(x.start)).sort((x, y) => x.start - y.start);
     this._fc[day.id] = { at: Date.now(), f }; return f; }
   async _range(from, to) { const days = (await this._days()).filter(d => d.t + 86400 > from && d.t < to); let out = [];
     for (const d of days) out = out.concat(await this._files(d)); return out.filter(x => x.end > from && x.start < to); }
   async archiveFrom() { return (await this._days())[0]?.t ?? null; }
   async timeline(from, to) { const f = await this._range(from, to);
-    return { ranges: f.map(x => [x.start, x.end]), events: f.filter(x => x.label && x.label !== 'motion').map(x => ({ id: x.id, start: x.start, label: x.label })) }; }
+    return { ranges: f.map(x => [x.start, x.end]), events: f.filter(x => x.tag && x.tag !== 'motion').map(x => ({ id: x.id, start: x.start, label: x.tag })) }; }
   async playback(t) {   // the file that holds t, else the next one (files are motion clips)
     const f = await this._range(t - 300, t + 86400); const x = f.find(y => y.end > t); if (!x) return null;
     const r = await this.h.callWS({ type: 'media_source/resolve_media', media_content_id: x.id });   // signed by HA
-    const s = Math.max(t, x.start); return { url: this.h.hassUrl(r.url), kind: /\.m3u8/.test(r.url) ? 'hls' : 'mp4', t: s, map: [[x.start, 0, x.end - x.start]] }; }
+    const s = Math.max(t, x.start); return { url: this.h.hassUrl(r.url), kind: /\.m3u8/.test(r.url) ? 'hls' : 'mp4', t: s, offset: s - x.start, map: [[x.start, 0, x.end - x.start]] }; }
   async events(limit) { const days = (await this._days()).slice().reverse(); let out = [];
     for (const d of days) { out = out.concat((await this._files(d)).slice().reverse()); if (out.length >= limit) break; }
-    return out.slice(0, limit).map(x => ({ id: x.id, start: x.start, label: x.label, sub: '', clip: true, thumb: false })); }
+    return out.slice(0, limit).map(x => ({ id: x.id, start: x.start, label: x.label || 'motion', sub: '', clip: true, thumb: false })); }
   async media(e, kind) { if (kind !== 'clip') return null; const r = await this.h.callWS({ type: 'media_source/resolve_media', media_content_id: e.id });
     return { url: this.h.hassUrl(r.url), kind: /\.m3u8/.test(r.url) ? 'hls' : 'mp4' }; }
-  _zoomEnt() { const dev = this.h.entities?.[this.card.c.entity]?.device_id;
-    return Object.values(this.h.entities || {}).find(e => e.device_id === dev && e.entity_id.startsWith('number.') && /_zoom$/.test(e.entity_id))?.entity_id; }
+  _zoomEnt() { const dev = this.h.entities?.[this.card.c.entity]?.device_id; if (!dev) return null;
+    return Object.values(this.h.entities || {}).find(e => e.device_id === dev && e.platform === 'reolink' && e.entity_id.startsWith('number.') && /_zoom$/.test(e.entity_id))?.entity_id; }
   async ptzCaps() { return { pt: false, zoom: !!this._zoomEnt() }; }   // pan / tilt: Reolink PTZ models use reolink.ptz_move — not wired yet
   ptz(action, argument) { const z = this._zoomEnt(); if (action !== 'zoom' || !z) return;
     const st = this.h.states[z], a = st?.attributes || {}, step = Math.max(1, Math.round(((a.max ?? 33) - (a.min ?? 0)) / 8));
     const v = Math.max(a.min ?? 0, Math.min(a.max ?? 33, (+st?.state || 0) + (argument === 'out' ? -step : step)));
     return this.h.callService('number', 'set_value', { entity_id: z, value: v }); }
 }
-const FCC_ENGINES = { frigate: EngineFrigate, reolink: EngineReolink, ha: EngineHA };
+const FCC_ENGINES = { frigate: FccEngineFrigate, reolink: FccEngineReolink, ha: FccEngineHA };
 class FastCameraCard extends HTMLElement {
   setConfig(c) {
     const entity = c.entity || (c.camera && `camera.${c.camera}`);
     if (!entity && !(c.sd || c.rtsp)) throw new Error(T('noEntity'));   // without an entity: sd / hd sources only (go2rtc stream or URL)
     const url = c.url || (typeof c.frigate === 'string' ? c.frigate : null);   // optional direct host; a string `frigate:` = legacy alias of `url`
     this.c = { ...FCC_DEFAULTS, ...c, entity };
-    const blk = c.nvr && typeof c.nvr === 'object' ? c.nvr : c.frigate && typeof c.frigate === 'object' ? c.frigate : null;   // nvr: { … } (old name: frigate:)
-    if (blk) for (const [k, flat] of Object.entries(FCC_FRIGATE)) if (blk[k] !== undefined) this.c[flat] = blk[k];
+    const blk = fccBlock(c);   // nvr: { … } (old name: frigate:, merged)
+    if (blk) for (const [k, flat] of Object.entries(FCC_NVR)) if (blk[k] !== undefined) this.c[flat] = blk[k];
     if (c.sub_mode && !c.sd_mode) this.c.sd_mode = c.sub_mode;   // old names
     if (c.timeline === false && c.show_timeline == null) this.c.show_timeline = false;
     if (c.events === false && c.show_events == null) this.c.show_events = false;
@@ -401,7 +422,7 @@ class FastCameraCard extends HTMLElement {
   _resolve() {
     const h = this._hass, c = this.c, ent = c.entity, a = h.states[ent]?.attributes || {}, g = () => this._hass;
     const isFrig = e => !!e && (h.entities?.[e]?.platform === 'frigate' || ('camera_name' in (h.states[e]?.attributes || {}) && 'client_id' in (h.states[e]?.attributes || {})));
-    const { frigate, engine, cam, sd, hd, hasFrigate } = fccAuto(h, c);
+    const { live, engine, cam, sd, hd, hasFrigate } = fccAuto(h, c);
     const needsFrigate = c.backend === 'frigate' || [sd, hd].some(x => x && !/^camera\./.test(x));
     this._noFrigate = !this.base && needsFrigate && !hasFrigate;
     this.eng = new FCC_ENGINES[engine](this);   // recorder engine: timeline / playback / events / PTZ
@@ -418,7 +439,7 @@ class FastCameraCard extends HTMLElement {
     const mse = v => new MseStream(v, src => this._wsUrl(src), null);
     const mk = (video, spec, mode, onStall) => {
       if (!/^camera\./.test(spec)) { const s1 = mse(video); s1.onStall = onStall; return { s: s1, src: spec }; }
-      const fr = spec === ent ? frigate : isFrig(spec);
+      const fr = spec === ent ? live : isFrig(spec);
       const fbSrc = fr ? (spec === ent ? c.stream || this.cam : h.states[spec]?.attributes?.camera_name || spec.split('.')[1]) : spec;
       const fb = fr ? mse(video) : new HlsStream(video, g, null), rtc = new WebRtcStream(video, g, null);
       const s1 = mode === 'webrtc' ? rtc : mode === 'mse' && fr || mode === 'hls' && !fr ? fb
@@ -572,7 +593,7 @@ class FastCameraCard extends HTMLElement {
       .trk{position:relative;height:36px;border-radius:8px;background:#0b0f14eb;overflow:hidden;touch-action:none;cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff33,0 1px 6px #0009}
       .trk .rec>i{position:absolute;top:0;bottom:14px;background:#1e88e5a6;box-shadow:inset 0 -2px 0 #64b5f6}
       .trk .evs>i{position:absolute;top:3px;height:16px;width:4px;margin-left:-2px;border-radius:2px;background:#fff;box-shadow:0 0 0 1px #0008}
-      .trk .evs>i.person{background:#ff9800}.trk .evs>i.car{background:#4caf50}.trk .evs>i.dog,.trk .evs>i.cat{background:#ab47bc}
+      .trk .evs>i.person{background:#ff9800}.trk .evs>i.car,.trk .evs>i.vehicle{background:#4caf50}.trk .evs>i.dog,.trk .evs>i.cat,.trk .evs>i.animal,.trk .evs>i.pet{background:#ab47bc}
       .trk .tks>i{position:absolute;bottom:1px;transform:translateX(-50%);color:#ffffffeb;font:600 11px Roboto,sans-serif;font-style:normal;white-space:nowrap;text-shadow:0 1px 2px #000}
       .trk .tks>b{position:absolute;top:0;bottom:0;width:1px;background:#ffffff26}
       .trk .ph{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#ffeb3b;box-shadow:0 0 0 1px #000a,0 0 8px #ffeb3b;right:0}
@@ -691,7 +712,7 @@ class FastCameraCard extends HTMLElement {
       this._setMode(back); }
     else if (!landscape) this._autoFull = null;
   }
-  disconnectedCallback() { document.removeEventListener('visibilitychange', this._vis); this._mq?.removeEventListener?.('change', this._orient); removeEventListener('resize', this._refit); window.visualViewport?.removeEventListener('resize', this._refit); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._stopAll(); }
+  disconnectedCallback() { document.removeEventListener('visibilitychange', this._vis); this._mq?.removeEventListener?.('change', this._orient); removeEventListener('resize', this._refit); window.visualViewport?.removeEventListener('resize', this._refit); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._vvKey = null; this._vvHls?.destroy(); this._vvHls = null; this._stopAll(); }
 
   _start() { if (!this.c || !this._hass || document.visibilityState !== 'visible') return; if (!this._kind) { this._resolve(); if (this.c.muted === false && this.muted) this._act('mute'); }
     this._snapshot(false); this._startSub(); if (this._wantHd()) this._startHd(); }
@@ -840,7 +861,7 @@ class FastCameraCard extends HTMLElement {
   }
   // ───── timeline: Frigate recordings (continuous) + event marks; drag to go back in time, LIVE to return ─────
   get _win() { return this._tlWin || this.c.timeline_window || 3600; }
-  // how far back the archive goes: `archive_days`, else the oldest day Frigate has recordings for (else 4 days until known)
+  // how far back the archive goes: `archive_days`, else the oldest day the engine has recordings for (else 4 days until known)
   _archSpan() { const d = this.c.archive_days; if (d > 0) return d * 86400; return this._archFrom ? Math.max(86400, Date.now() / 1000 - this._archFrom) : 4 * 86400; }
   async _archLoad() { if (this._archFrom || this.c.archive_days > 0 || !this.eng?.caps.timeline) return;
     try { this._archFrom = await this.eng.archiveFrom() || null; } catch (_) {} }
@@ -927,7 +948,9 @@ class FastCameraCard extends HTMLElement {
     const now = Date.now() / 1000, cur = this._pbNow() ?? now;
     if (a === 'live') { this._tlFix = null; this._tlWin = Math.min(this._win, 86400); this._tlZoom(this._win); this._goLive(); }
     else if (a === 'pp') { const v = this.pbV; if (!this._pb) return; v.paused ? v.play().catch(() => {}) : v.pause(); this._ppIcon(); }
-    else if (a === 'back') this._seek(cur - 10);
+    else if (a === 'back') { let t = cur - 10; const m0 = this._pb?.map?.[0];   // before the loaded piece in a gap → end of the previous recording
+      if (m0 && t < m0[0]) { const prev = (this._tl?.ranges || []).filter(r => r[1] <= m0[0] + 0.5).pop(); if (prev && t > prev[1]) t = Math.max(prev[0], prev[1] - 10); }
+      this._seek(t); }
     else if (a === 'fwd') this._pb && this._seek(cur + 10);
     else if (a === 'rate') { const r = [1, 2, 4, 8], n = r[(r.indexOf(this._rate || 1) + 1) % r.length]; this._rate = n; this.pbV.playbackRate = n;
       this.shadowRoot.querySelector('[data-t=rate]').textContent = n + '×'; }
@@ -955,25 +978,27 @@ class FastCameraCard extends HTMLElement {
     const fmt = x => new Date(x * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + (new Date(x * 1000).toDateString() !== new Date().toDateString() ? ' · ' + fullDate(x) : '');
     const pbt = this.shadowRoot.querySelector('.pbt'); pbt.classList.remove('msg'); pbt.textContent = `${T('recLoad')} · ${fmt(t)}`;
     const end = Math.min(Math.floor(now), Math.floor(t) + 3600);
-    let pb = null; try { pb = await this.eng.playback(t, end); } catch (e) { console.warn('fast-camera-card playback', e); }
+    let pb = null, bad = null; try { bad = await this.eng.check(); if (!bad) pb = await this.eng.playback(t, end); } catch (e) { console.warn('fast-camera-card playback', e); bad = `${T('error')}: ${e.message || e.code || e}`; }
     if (this._pbKey !== k) return;
-    if (!pb) { this.box.classList.remove('pbfz', 'pbdim'); this._pbHls?.destroy(); this._pbHls = null; { const v = this.pbV; v.onended = v.ontimeupdate = v.onplaying = v.onloadedmetadata = null; v.removeAttribute('src'); v.load(); } pbt.classList.add('msg'); pbt.textContent = `${T('noRec')} · ${fmt(t)}`; this.box.classList.remove('wait');
+    if (!pb) { this.box.classList.remove('pbfz', 'pbdim'); this._pbHls?.destroy(); this._pbHls = null; { const v = this.pbV; v.onended = v.ontimeupdate = v.onplaying = v.onloadedmetadata = null; v.removeAttribute('src'); v.load(); } pbt.classList.add('msg'); pbt.textContent = bad || `${T('noRec')} · ${fmt(t)}`; this.box.classList.remove('wait');
       return; }   // stay on the chosen time (history browsing); LIVE / another point on the timeline moves on
     if (pb.t > t + 1) { const t2 = pb.t; pbt.textContent = `${fmt(t)} — ${T('jump')} ${fmt(t2)}`; pbt.classList.add('msg'); setTimeout(() => { if (this._pbKey === k) pbt.classList.remove('msg'); }, 3500);   // keep the hint readable after playback starts
       this._pb.t0 = Math.floor(pb.t); }
-    t = pb.t; this._pb.map = pb.map; const url = pb.url, off = pb.map?.length ? Math.max(0, t - pb.map[0][0]) : 0;   // a whole file (Reolink): start inside it
+    t = pb.t; this._pb.map = pb.map; const lastM = pb.map?.[pb.map.length - 1], endW = lastM ? lastM[0] + lastM[2] : null; const url = pb.url, off = Math.max(0, pb.offset || 0);   // a whole file (Reolink): start inside it
     const v = this.pbV; this._pbHls?.destroy(); this._pbHls = null;
     const Hls = pb.kind !== 'hls' || v.canPlayType('application/vnd.apple.mpegurl') ? null : await loadHls().catch(() => null);
     if (this._pbKey !== k) return;
     if (Hls && Hls.isSupported()) { const hls = this._pbHls = new Hls({ maxBufferLength: 20 }); hls.loadSource(url); hls.attachMedia(v); } else v.src = url;
-    v.onloadedmetadata = () => { if (this._pbKey === k && off > 0.5) v.currentTime = Math.min(off, Math.max(0, (v.duration || off) - 0.5)); };
+    v.onloadedmetadata = () => { if (this._pbKey !== k) return;
+      if (pb.map?.length === 1 && isFinite(v.duration) && v.duration > 0) pb.map[0][2] = v.duration;   // one file: its real length (names can lie)
+      if (off > 0.5) v.currentTime = Math.min(off, Math.max(0, (v.duration || off) - 0.5)); };
     v.muted = this.muted; v.playbackRate = this._rate || 1;
     v.onplaying = () => { if (this._pbKey !== k) return; v.playbackRate = this._rate || 1; this._ppIcon();
       const shown = () => { if (this._pbKey === k) this.box.classList.remove('wait', 'pbfz', 'pbdim'); };
       if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => requestAnimationFrame(shown)); else { const t0 = v.currentTime, f = () => { if (v.currentTime > t0 + 0.05) { v.removeEventListener('timeupdate', f); shown(); } }; v.addEventListener('timeupdate', f); } };
     v.onpause = () => this._ppIcon();
     v.ontimeupdate = () => { if (this._pbKey === k) this._tlHead(); };
-    v.onended = () => { if (this._pbKey === k) this._seek((this._pbNow() ?? this._pb.t0) + 1); };   // next hour, or live once we reach now
+    v.onended = () => { if (this._pbKey === k) this._seek(Math.max(this._pbNow() ?? this._pb.t0, endW ?? 0) + 1); };   // next piece / file, or live once we reach now
     v.play().catch(() => {});
   }
   _goLive(quiet) {
@@ -983,13 +1008,14 @@ class FastCameraCard extends HTMLElement {
   }
   async _openMedia() { this.gal.classList.add('on'); this.ui.classList.remove('on'); await this._loadEvents(); }
   _closeMedia() { this._closeView(); this.gal.classList.remove('on'); }
-  _closeView() { this._vvHls?.destroy(); this._vvHls = null; this.vv.pause(); this.vv.removeAttribute('src'); this.vv.load(); this.vi.removeAttribute('src'); this.view.classList.remove('on');
+  _closeView() { this._vvKey = null; this._vvHls?.destroy(); this._vvHls = null; this.vv.pause(); this.vv.removeAttribute('src'); this.vv.load(); this.vi.removeAttribute('src'); this.view.classList.remove('on');
     if (this._pausedLive) { this._pausedLive = false; this._start(); } }
   async _loadEvents() {
     const g = this.grid, msg = t => { g.innerHTML = ''; const m = document.createElement('div'); m.className = 'msg'; m.textContent = t; g.appendChild(m); };
     msg(T('loading'));
     if (!this._hass) return msg(T('noHass'));
     try {
+      const bad = await this.eng.check(); if (bad) return msg(bad);
       const ev = await this.eng.events(this.c.media_limit || 60);
       if (!ev.length) return msg(T('none'));
       g.innerHTML = '';
@@ -997,7 +1023,7 @@ class FastCameraCard extends HTMLElement {
         const d = new Date(e.start * 1000), today = new Date().toDateString() === d.toDateString();
         const tm = (today ? '' : fullDate(d.getTime() / 1000) + ' ') + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const lab = String(e.sub || e.label || ''), L = lab.charAt(0).toUpperCase() + lab.slice(1);
-        const it = document.createElement('div'); it.className = 'it ' + String(e.label || '').replace(/[^\w-]/g, '');   // recorder text never goes in as HTML
+        const it = document.createElement('div'); it.className = 'it ' + String(e.label || '').split(' ')[0].replace(/[^\w-]/g, '');   // recorder text never goes in as HTML
         const img = document.createElement('img'); img.loading = 'lazy';
         if (e.thumb) this.eng.media(e, 'thumb').then(m => { if (m) img.src = m.url; }).catch(() => {}); else it.classList.add('nothumb');
         const cap = document.createElement('div'); cap.className = 'cap'; const s1 = document.createElement('span'), s2 = document.createElement('span');
@@ -1010,23 +1036,25 @@ class FastCameraCard extends HTMLElement {
   async _play(e, title) {
     this.view.querySelector('.t').textContent = title; this.view.classList.add('on');
     this._stopAll(); this._pausedLive = true;           // free the live connection while a clip is playing
-    const m = await this.eng.media(e, e.clip ? 'clip' : 'snapshot').catch(() => null); if (!m) return;
+    const k = this._vvKey = {}; this._vvHls?.destroy(); this._vvHls = null;
+    const m = await this.eng.media(e, e.clip ? 'clip' : 'snapshot').catch(() => null); if (!m || this._vvKey !== k) return;
     if (e.clip) { this.vi.style.display = 'none'; this.vv.style.display = ''; this.vv.muted = this.muted;
-      this._vvHls?.destroy(); this._vvHls = null;
       const Hls = m.kind === 'hls' && !this.vv.canPlayType('application/vnd.apple.mpegurl') ? await loadHls().catch(() => null) : null;
+      if (this._vvKey !== k) return; this._vvHls?.destroy(); this._vvHls = null;
       if (Hls && Hls.isSupported()) { this._vvHls = new Hls(); this._vvHls.loadSource(m.url); this._vvHls.attachMedia(this.vv); } else this.vv.src = m.url;
       this.vv.play().catch(() => {}); }
     else { this.vv.style.display = 'none'; this.vi.style.display = ''; this.vi.src = m.url; }
   }
-  // PTZ buttons: `ptz` (pan/tilt arrows) and `ptz_zoom` (optical zoom ±): auto = what Frigate reports for the camera (ONVIF), true / false = force.
+  // PTZ buttons: `ptz` (pan/tilt arrows) and `ptz_zoom` (optical zoom ±): auto = what the engine reports, true / false = force (never beyond engine caps).
   // Note: some cameras report pan/tilt over ONVIF without having motors (e.g. Reolink RLC-511WA) — set `ptz: false` for those.
   async _ptzCaps() {
     const c = this.c, b = this.box, set = (pt, zm) => { b.classList.toggle('noptz', !pt); b.classList.toggle('nozoom', !zm); };
     const want = v => v === true || v === 'true' ? true : v === false || v === 'false' ? false : null;
-    let pt = want(c.ptz), zm = want(c.ptz_zoom); set(!!pt, !!zm);
+    const can = this.eng?.caps.ptz || { pt: false, zoom: false };   // what the engine can ever do — `true` can't add buttons that do nothing
+    let pt = want(c.ptz), zm = want(c.ptz_zoom); set(!!pt && can.pt, !!zm && can.zoom);
     if (pt !== null && zm !== null) return;
-    let f = { pt: false, zoom: false }; try { f = await this.eng.ptzCaps(); } catch (_) {}
-    set(pt ?? f.pt, zm ?? f.zoom);
+    const eng = this.eng; let f = { pt: false, zoom: false }; try { f = await eng.ptzCaps(); } catch (_) {}
+    if (this.eng !== eng) return; set((pt ?? f.pt) && can.pt, (zm ?? f.zoom) && can.zoom);
   }
   _ptz(action, argument) {   // only the engine's own service (frigate.ptz / the camera's Reolink zoom) — never an arbitrary one
     if (!this._hass || !this.c.entity || !this.eng) return;
@@ -1129,7 +1157,7 @@ class FastCameraCardEditor extends HTMLElement {
     const tri = sel(['auto', T('o_auto')], ['on', T('o_on')], ['off', T('o_off')]), tr = sel(['auto', 'Auto'], ['webrtc', 'WebRTC'], ['mse', 'MSE'], ['hls', 'HLS']);
     const bool = { boolean: {} }, num = (min, max, step = 1) => ({ number: { min, max, step, mode: 'box' } }), txt = { text: {} };
     const sec = (title, schema, expanded) => ({ type: 'expandable', name: '', flatten: true, title: T(title), expanded, schema });
-    const fr = this._backend() !== 'ha';
+    const engN = this._engine(), fr = engN !== 'ha', can = (() => { try { return new FCC_ENGINES[engN]({ c: {} }).caps; } catch (_) { return { ptz: { pt: true, zoom: true } }; } })();
     this._f.schema = [
       { name: 'entity', selector: { entity: { domain: 'camera' } } },
       { name: 'backend', selector: sel(['auto', T('o_auto')], ['frigate', T('o_frigate')], ['reolink', T('o_reolink')], ['ha', T('o_ha')]) },
@@ -1139,14 +1167,14 @@ class FastCameraCardEditor extends HTMLElement {
         { name: 'quality', selector: sel(['auto', T('qauto')], ['hd', 'HD'], ['sd', 'SD']) },
         { name: 'slow_link', selector: bool }, { name: 'snapshot', selector: bool }, { name: 'snapshot_height', selector: num(0, 2160, 10) },
         { type: 'grid', name: '', schema: [{ name: 'sd_mode', selector: tr }, { name: 'hd_mode', selector: tr }] }], true),
-      // everything that needs Frigate, in one place — stored as the `frigate:` block
+      // recorder options, in one place — stored as the `nvr:` block
       { type: 'expandable', name: 'nvr', title: T(fr ? 'sec_frigate' : 'sec_frigate_off'), expanded: fr, schema: [
         { name: 'timeline', selector: bool, disabled: !fr },
         { name: 'timeline_window', disabled: !fr, selector: sel(['600', '10 ' + T('um')], ['3600', '1 ' + T('uh')], ['21600', '6 ' + T('uh')], ['86400', '24 ' + T('uh')]) },
         { name: 'archive_days', selector: num(0, 365), disabled: !fr },
         { name: 'events', selector: bool, disabled: !fr }, { name: 'media_limit', selector: num(10, 500, 10), disabled: !fr },
-        { type: 'grid', name: '', schema: [{ name: 'ptz', selector: tri, disabled: !fr }, { name: 'ptz_zoom', selector: tri, disabled: !fr }] },
-        { name: 'instance', selector: txt, disabled: !fr }] },
+        { type: 'grid', name: '', schema: [{ name: 'ptz', selector: tri, disabled: !can.ptz.pt }, { name: 'ptz_zoom', selector: tri, disabled: !can.ptz.zoom }] },
+        { name: 'instance', selector: txt, disabled: engN !== 'frigate' }] },
       sec('sec_show', Object.keys(FCC_SHOW).filter(k => k !== 'show_timeline' && k !== 'show_events').map(name => ({ name, selector: bool }))),
       sec('sec_controls', [
         { name: 'double_tap', selector: sel(['expand', T('o_expand')], ['fullscreen', T('o_fullscreen')], ['none', T('o_none')]) },
@@ -1154,18 +1182,20 @@ class FastCameraCardEditor extends HTMLElement {
       sec('sec_advanced', [{ name: 'hide_grace', selector: num(0, 60, 0.5) }, { name: 'offline_after', selector: num(3, 60) }, { name: 'url', selector: txt }])];
     const t = v => v === true || v === 'true' ? 'on' : v === false || v === 'false' ? 'off' : 'auto', c = this._c;
     this._f.hass = this._hass;
-    const full = { ...FCC_DEFAULTS, ...c }, ob = c.nvr && typeof c.nvr === 'object' ? c.nvr : c.frigate && typeof c.frigate === 'object' ? c.frigate : null; if (ob) for (const [k, flat] of Object.entries(FCC_FRIGATE)) if (ob[k] !== undefined) full[flat] = ob[k];
-    const frig = {}; for (const [k, flat] of Object.entries(FCC_FRIGATE)) frig[k] = full[flat];
+    const full = { ...FCC_DEFAULTS, ...c }, ob = fccBlock(c); if (c.timeline === false && c.show_timeline == null) full.show_timeline = false; if (c.events === false && c.show_events == null) full.show_events = false; if (ob) for (const [k, flat] of Object.entries(FCC_NVR)) if (ob[k] !== undefined) full[flat] = ob[k];
+    const frig = {}; for (const [k, flat] of Object.entries(FCC_NVR)) frig[k] = full[flat];
     Object.assign(frig, { ptz: t(frig.ptz), ptz_zoom: t(frig.ptz_zoom), timeline_window: String(frig.timeline_window ?? FCC_DEFAULTS.timeline_window), instance: frig.instance || '' });
     this._f.data = { ...full, backend: this._backend(), nvr: frig };
   }
+  // the engine the card will actually use (backend: auto resolved)
+  _engine() { const c = this._c; if (!c.entity) return 'ha'; try { return fccAuto(this._hass, { ...c, backend: this._backend() }).engine; } catch (_) { return 'ha'; } }
   // the source shown and written: an explicit backend, else what the card would pick
   _backend() { const c = this._c; if (c.backend) return c.backend; if (!c.entity) return 'auto'; return fccAuto(this._hass, { ...c, backend: 'auto' }).engine; }
   _changed(v) {
     const b = x => x === 'on' ? true : x === 'off' ? false : 'auto', o = { ...this._c, ...v };
-    // Frigate options → one `frigate:` block with only what differs from the defaults
+    // recorder options → one `nvr:` block with only what differs from the defaults
     const f = { ...(v.nvr || {}), ptz: b(v.nvr?.ptz), ptz_zoom: b(v.nvr?.ptz_zoom), timeline_window: +(v.nvr?.timeline_window ?? FCC_DEFAULTS.timeline_window) }, blk = {};
-    for (const [k, flat] of Object.entries(FCC_FRIGATE)) { delete o[flat]; const val = f[k];
+    for (const [k, flat] of Object.entries(FCC_NVR)) { delete o[flat]; const val = f[k];
       if (val === undefined || val === '' || val === null || (flat in FCC_DEFAULTS && val === FCC_DEFAULTS[flat])) continue; blk[k] = val; }
     if (typeof o.frigate !== 'string') delete o.frigate; delete o.nvr; delete o.timeline; delete o.events; if (Object.keys(blk).length) o.nvr = blk;
     for (const k of Object.keys(o)) if (k !== 'backend' && k !== 'nvr' && (o[k] === undefined || o[k] === '' || o[k] === null || (k in FCC_DEFAULTS && o[k] === FCC_DEFAULTS[k]))) delete o[k];   // YAML keeps only what differs from the defaults — backend is always written
