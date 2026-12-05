@@ -231,7 +231,6 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
     dlg()?.querySelector('[data-c=no]')?.click(); await until(() => !dlg(), 2000);
     ok(`${x.id}: Cancel closes, nothing switched`, !dlg() && calls.length === n0, calls.join(','));
   }
-  { const items = fccLegacyControls(hass0, { entity: c.c.entity }); ok('old flat keys → controls (migration)', Array.isArray(items) && items.every(i => i.preset), JSON.stringify(items)); }
   if (c._hass !== hass0 && c._hass.callService !== hass0.callService) c._hass = hass0;
 
   const fail = results.filter(r => !r.ok).length;

@@ -3,232 +3,152 @@
 [![hacs](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
 [![release](https://img.shields.io/github/v/release/daimonkor/fast-camera-card)](https://github.com/daimonkor/fast-camera-card/releases)
 
-A Home Assistant Lovelace card that shows a camera **as fast as possible** and then improves the picture step by step:
+A camera card for Home Assistant that shows a picture **at once** and then makes it better:
 
-1. **Instant snapshot** — a small, fresh JPEG is shown immediately on every open (no stale frame).
-2. **Live sub-stream** — low-resolution live video via MSE over a go2rtc WebSocket, usually first frame in ~1–2 s.
-3. **HD stream** — the main stream starts only when the card is expanded or fullscreen; the sub-stream keeps playing until HD delivers its first frame, so there is never a black gap.
+1. **Snapshot** — a small fresh JPEG the moment the card opens.
+2. **Live** — the low-resolution sub-stream, first frame in about 1–2 s.
+3. **HD** — the main stream, only when you expand the card or go fullscreen. Live keeps playing until HD has a frame, so the picture never goes black.
 
-**Self-contained:** the only required option is a camera entity. Everything goes through Home Assistant, so it works
-locally, remotely and over HTTPS without exposing anything else. Frigate is **optional** — see [Ways to use it](#ways-to-use-it-with-or-without-frigate).
+Everything goes through Home Assistant, so it works at home, remotely and over HTTPS. All you need is a camera entity.
+Frigate and the Reolink integration are optional: with them you also get recordings, a timeline and events.
 
 Документация на русском: [docs/README.ru.md](docs/README.ru.md)
 
-## Features
+## Contents
 
-- Snapshot → sub-stream → HD, with automatic reconnect on tab return and on stalled streams
-- **Expand** and **fullscreen**: opened views look like a phone player: the picture on top, the controls and timeline in a panel under it, the page dimmed and blurred behind; on a phone portrait screen the expanded view is a bottom sheet. The system Back gesture / button closes an opened view
-- Tap — show/hide controls; double-tap / double-click — expand; tap outside or `Esc` — close
-- Clean YouTube-style controls: flat icons on soft gradients; sound, **photo**, **picture-in-picture**, fullscreen on top, the rest (events, expand, 1× / 2× / 4×) in the ⋮ menu
-- **Save photo** of the current frame in full resolution (live: a fresh full-size camera picture or the HD frame; history: the recorded frame), file name `Camera_YYYY-MM-DD_HH-MM-SS.jpg`; in the HA companion app it goes to Downloads under that name, in a phone browser it opens the share sheet
-- **Picture in picture** (browser): starts at once, switches to HD as soon as HD plays (quality Auto / HD); the ⋮ Quality menu also changes the PiP window. Chrome / Edge / Firefox desktop on an **HTTPS** dashboard get a window of their own with **Auto / HD / SD** and sound buttons (Document Picture-in-Picture; browsers allow it on HTTPS only). In the HA Android app the ▣ button opens fullscreen and asks to go Home — the app keeps the video in a mini window (picture only, no controls)
-- **Quality** (⋮ menu): Auto (sub-stream on the tile, HD when opened, SD on a slow link) / HD (HD everywhere, no fallback) / SD (sub-stream only); remembered per camera on this device, default from `quality:`. Works for any source that has two streams: Frigate, HA cameras with a main/sub pair, `sd` + `hd`
-- Digital zoom: 1× / 2× / 4× (⋮ menu), pinch, mouse wheel, drag to pan
-- **Recorder engines**: recordings, events and PTZ come from the chosen `backend` — **Frigate** (Frigate integration) or **Reolink** (the camera's SD card / NVR through Home Assistant's Reolink integration); plain cameras work without either
-- **PTZ** buttons (pan/tilt/optical zoom, hold to move) through the Frigate integration; optical zoom of Reolink cameras through their zoom entity
-- **Timeline** of recordings (Frigate or Reolink) in expanded / fullscreen / zoom views: drag back in time, ⟲10 / ⟳10 s, 1–8× speed, 1 / 6 / 24 h window, LIVE to return
-  - pinch (or mouse wheel) on the timeline zooms the time scale from 10 min to 4 days; ‹ date › picks any day of the archive (00:00–24:00)
-  - pause / play (centre button like YouTube), ⟲10 / ⟳10 seek inside the loaded piece without reloading, the last frame stays while the next piece loads
-  - motion-only recordings: a tap in a gap jumps to the next recording and says so
-  - coloured **event marks** (person, vehicle, animal, sound, motion); a tap on a mark plays the event from 2 s before and shows its card: snapshot, time, kind, zone, length, recognised name / plate and the Frigate GenAI description
-  - the legend under the timeline is a filter: a tap hides / shows that kind (remembered on this device)
-  - short motion clips (Reolink SD card) play back to back: the next clip loads in the background once the current one is downloaded
-  - mute works for the recording too: sound follows what is on screen
-- **Pinch on the tile** opens a zoom popup over the page, keeping the picture proportions (the whole frame at the largest size that fits; the next pinch zooms in); rotating the phone switches expanded / popup views to fullscreen and back
-- HD over WebRTC through Home Assistant (~1 s), automatic fallback to MSE / HLS; "no signal" screen with retry
-- **Events gallery**: recent events of the camera with label and time (thumbnails with Frigate); tap to play the clip
-- Sound on/off
-- **Visual editor** with every option, grouped (video, recordings, controls, advanced); shows what automatic choices resolve to
-- English and Russian UI (follows the Home Assistant language)
+- [Quick start](#quick-start)
+- [What you get](#what-you-get)
+- [Pick your setup](#pick-your-setup)
+- [Buttons on the picture (`controls:`)](#buttons-on-the-picture-controls)
+- [All options](#all-options)
+- [Frigate: how the card talks to it, and safe setup](#frigate-how-the-card-talks-to-it-and-safe-setup)
+- [Development and releases](#development-and-releases)
 
-## Ways to use it (with or without Frigate)
+## Quick start
 
-| | How the card is set up | What you get | What it needs |
-|---|---|---|---|
-| **1. Any camera entity** | `entity: camera.driveway` (Reolink, ONVIF, generic…) | snapshot → live → HD (WebRTC through HA's go2rtc), photo, picture-in-picture, quality switch when a main/sub pair exists (`*_clear` / `*_main`) | nothing but Home Assistant 2024.11+ |
-| **2. Frigate camera** (recommended with Frigate) | `entity: camera.front` from the Frigate integration | everything from 1 **plus** timeline of recordings, playback, events gallery with clips, optical zoom / PTZ | the [Frigate integration](https://github.com/blakeblackshear/frigate-hass-integration) |
-| **2b. Reolink camera** (no Frigate) | `entity: camera.driveway_fluent` from the Reolink integration, `backend: reolink` | everything from 1 **plus** timeline and playback of the recordings on the camera's SD card / NVR, events (person, vehicle, …) with clips, optical zoom | the Reolink integration, a camera / NVR with recording |
-| **3. Any streams** | `sd:` / `hd:` (RTSP URL, go2rtc name or camera entity), no entity | live + HD, photo, quality switch; no timeline / events | the Frigate integration — Frigate's go2rtc pulls the URL |
-| **4. Direct to Frigate** (`url`) | `entity` + `url: http://<frigate>:5000` | like 2, skipping the HA hop | LAN only, Frigate's **unauthenticated** port — not recommended, see below |
+1. Install with HACS: [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=daimonkor&repository=fast-camera-card&category=plugin)
+   (or HACS → ⋮ → **Custom repositories** → `https://github.com/daimonkor/fast-camera-card`, type **Dashboard**), then reload the browser.
+   Without HACS: copy `fast-camera-card.js` to `config/www/` and add the dashboard resource `/local/fast-camera-card.js` (*JavaScript module*).
+2. Add a card:
 
-### How the card talks to Frigate (modes 2 and 3)
+   ```yaml
+   type: custom:fast-camera-card
+   entity: camera.driveway
+   ```
 
-The card never talks to Frigate itself and holds **no Frigate credentials**. It asks Home Assistant as the logged-in
-dashboard user; the Frigate integration forwards the request with its own account:
+3. Open the card in the **visual editor**. Every option is there, grouped, and it shows what the automatic choices resolve to.
+   The YAML keeps only what you changed.
 
-| Card feature | Request to Home Assistant | Frigate endpoint behind it |
+Needs Home Assistant **2024.11** or newer.
+
+## What you get
+
+**Video**
+- Snapshot → live → HD, with automatic reconnect when the tab comes back or a stream stalls; a "no signal" screen with Retry.
+- HD over WebRTC through Home Assistant (about 1 s), falling back to MSE / HLS by itself.
+- **Quality** in the ⋮ menu: Auto (live on the tile, HD when opened, SD on a slow link), HD or SD. Remembered per camera on each device.
+- Digital zoom 1× / 2× / 4×, pinch, mouse wheel, drag to pan. A pinch on the tile opens a zoom popup over the page.
+- **Save photo** of the current frame in full resolution, as `Camera_YYYY-MM-DD_HH-MM-SS.jpg`.
+- **Picture in picture**. On an HTTPS dashboard in desktop Chrome / Edge / Firefox it gets its own window with Auto / HD / SD and sound buttons.
+- Sound on / off.
+
+**Opened views**
+- Tap shows or hides the buttons. Double tap expands. Tap outside or `Esc` closes.
+- Expanded and fullscreen views look like a phone video player: the picture on top, buttons and timeline below, the page dimmed behind.
+  On a phone held upright the expanded view is a bottom sheet; turning the phone sideways goes fullscreen. The system Back gesture closes the view.
+
+**Recordings** (with Frigate or the Reolink integration)
+- **Timeline** in the opened views: drag back in time, ⟲10 / ⟳10 s, 1–8× speed, pinch to zoom the scale from 10 minutes to 4 days, pick any day of the archive, LIVE to come back.
+- Coloured **event marks** (person, vehicle, animal, sound, motion). A tap plays the event from 2 s before and shows its card: snapshot, time, zone, length, recognised name or plate, Frigate's GenAI description.
+  The legend under the timeline is a filter.
+- **Events gallery** in the ⋮ menu; a tap plays the clip.
+- **PTZ** arrows and optical zoom (Frigate); optical zoom on Reolink cameras.
+
+**Buttons** for the camera's floodlight, siren, two-way audio (talk through the camera's speaker) or any other Home Assistant entity, such as a gate or a lock.
+See [Buttons on the picture](#buttons-on-the-picture-controls).
+
+The interface follows the Home Assistant language (English, Russian).
+
+## Pick your setup
+
+| Setup | What you get | What it needs |
 |---|---|---|
-| tile live / MSE fallback / `rtsp:` streams | WebSocket `/api/frigate/<instance>/mse/api/ws?src=…` (signed with `auth/sign_path`, 60 s) | go2rtc `/live/mse/api/ws` |
-| recording playback | `/api/frigate/<instance>/vod/<camera>/start/<t>/end/<t>/index.m3u8` (signed, 1 h) | `/vod/…` |
-| timeline (recorded pieces) | WS `frigate/recordings/get` | `/api/<camera>/recordings` |
-| event marks, events gallery | WS `frigate/events/get` | `/api/events` |
-| thumbnails, snapshots, clips | `/api/frigate/<instance>/notifications/<id>/{thumbnail.jpg,snapshot.jpg,clip.mp4}` | `/api/events/<id>/…` |
-| zoom / PTZ buttons shown? | WS `frigate/ptz/info` | `/api/<camera>/ptz/info` |
-| zoom / PTZ move | service `frigate.ptz` | MQTT |
+| **Any camera entity** (Reolink, ONVIF, generic…) | live video, HD, photo, picture in picture, quality switch when the camera has a main / sub pair (`*_clear` / `*_main`) | nothing else |
+| **Frigate camera** — recommended with Frigate | all of the above **plus** timeline, recordings, events with clips, PTZ | the [Frigate integration](https://github.com/blakeblackshear/frigate-hass-integration) |
+| **Reolink camera**, no Frigate | all of the first row **plus** timeline and recordings from the camera's SD card / NVR, events with clips, optical zoom | the Reolink integration (built into HA) |
+| **Just streams**, no entity | live and HD from RTSP URLs or go2rtc stream names, photo, quality switch | the Frigate integration (its go2rtc pulls the URL) |
 
-HD of a Frigate camera goes over WebRTC through Home Assistant's own go2rtc (`camera/webrtc/offer`), the first
-picture is the entity's `camera_proxy` snapshot — neither touches the Frigate API.
-
-### Connecting the Frigate integration safely
-
-Frigate has two ports: **8971** — authenticated UI/API with roles; **5000** — internal, no authentication, every request
-is treated as **admin**. Recommended setup:
-
-1. In Frigate (Settings → Users) create a separate user for Home Assistant with the **`viewer`** role
-   (a custom role limited to some cameras also works — the card only shows those cameras).
-2. Point the Frigate integration at `http://<frigate>:8971` with that user (auth mode *login*; the integration logs in and
-   refreshes Frigate's JWT itself — Frigate has no long-lived API tokens). With Frigate's TLS on, use `https://` and turn
-   off certificate validation for a self-signed certificate.
-3. Do not publish port 5000 outside the Frigate host / Docker network.
-
-The `viewer` role covers everything the card uses (streams, recordings, events, clips, PTZ info). Only admin-only
-integration features are lost: manual events (`frigate.create_event` / `end_event`) and face lists (a harmless 403 for
-`/api/faces` appears in the log when face recognition is used).
-
-### Direct mode (`url`) — only for a trusted LAN
-
-`url` makes the browser fetch snapshots and streams straight from Frigate's port 5000. That port has no authentication
-(anyone on the network gets admin access), the browser blocks it on an HTTPS dashboard (mixed content), and it stops
-working once port 5000 is closed. Prefer mode 2.
-
-## Requirements
-
-| What | Needed for | Required? | Install |
-|---|---|---|---|
-| Home Assistant **2024.11+** | everything (built-in WebRTC / go2rtc) | **required** | — |
-| [HACS](https://hacs.xyz/docs/use/download/download/) | installing / updating the card | **required** (or the manual way below) | see hacs.xyz |
-| **Fast Camera Card** (this repo, HACS → Dashboard) | the card itself | **required** | [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=daimonkor&repository=fast-camera-card&category=plugin) |
-| **Frigate integration** (HACS → Integration) | `backend: frigate`: timeline, recordings, events, PTZ, go2rtc streams / `rtsp://` in `sd`/`hd` | required **only for Frigate features** | [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=blakeblackshear&repository=frigate-hass-integration&category=integration) then [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=frigate) |
-| **Frigate NVR add-on** (or Frigate on another host) | the NVR the Frigate integration talks to | required **only for Frigate features**, if Frigate is not running elsewhere | 1. [![Add add-on repository](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fblakeblackshear%2Ffrigate-hass-addons) 2. [![Install add-on](https://my.home-assistant.io/badges/supervisor_addon.svg)](https://my.home-assistant.io/redirect/supervisor_addon/?addon=ccab4aaf_frigate&repository_url=https%3A%2F%2Fgithub.com%2Fblakeblackshear%2Ffrigate-hass-addons) |
-| **Reolink integration** (built into HA) | `backend: reolink`: SD-card / NVR recordings, events, zoom, floodlight, siren | required **only for Reolink features** | [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=reolink) |
-
-Ordinary camera entities (`backend: ha`) need nothing but the card. Recommended for Frigate: streams `<camera>` (HD) and
-`<camera>_sub` (tile) in Frigate's go2rtc config — see [docs/setup.md](docs/setup.md); connect the integration with a
-*viewer* user on port 8971, see [Connecting the Frigate integration safely](#connecting-the-frigate-integration-safely).
-
-## Installation
-
-### HACS (recommended)
-1. [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=daimonkor&repository=fast-camera-card&category=plugin) — or HACS → ⋮ → **Custom repositories** → add `https://github.com/daimonkor/fast-camera-card`, type **Dashboard**.
-2. Install **Fast Camera Card** and reload the browser.
-
-### Manual
-Copy `fast-camera-card.js` to `config/www/` and add a dashboard resource `/local/fast-camera-card.js` (type *JavaScript module*).
-
-## Configuration
-
-Minimal:
+Where recordings come from is set by `backend`: `frigate`, `reolink`, `ha` (live video only) or `auto`
+(Frigate for a Frigate camera, Reolink for a Reolink camera, otherwise `ha`). The editor always writes it out.
+Recording options go in one `nvr:` block.
 
 ```yaml
-type: custom:fast-camera-card
-entity: camera.driveway
-```
-
-Every option is also in the **visual editor**; the YAML keeps only what differs from the defaults. Nothing else is decided
-silently — the only automatic choices are `backend: auto` and empty `sd` / `hd`, and the editor shows what they resolve to.
-
-| Option | Default | Description |
-|---|---|---|
-| `entity` | — | Camera entity (required unless `sd` is set) |
-| `controls` | — | Buttons on the picture: floodlight, siren, two-way audio or **any entity** — see **Buttons** below |
-| `backend` | `auto` | Where recordings / events / PTZ come from. `frigate` — the Frigate integration (timeline, events, PTZ, go2rtc streams); `reolink` — the Reolink integration (SD card / NVR recordings, events, zoom); `ha` — live video only (`sd`/`hd` must be camera entities); `auto` — `frigate` for an entity of the Frigate integration, `reolink` for one of the Reolink integration, else `ha` |
-| `title` | entity name | Label shown on the card |
-| **Video** | | |
-| `sd` | Frigate: `<camera>_sub`; HA: `entity` | Tile source — see **Sources** below |
-| `hd` | Frigate: the entity (WebRTC, fallback stream `stream` / `<camera>`); HA: `*_clear` / `*_main` sibling, else `entity`; no entity: `sd` | Source for expand / fullscreen / forced HD |
-| `quality` | `auto` | `auto` (SD on the tile, HD when opened) · `hd` · `sd`; the ⋮ menu choice overrides it on that device |
-| `slow_link` | `true` | quality `auto`: drop HD to SD when the link delivers < 0.85× real time (retry after 2 min) |
-| `snapshot` / `snapshot_height` | `true` / `360` | Fresh still picture before live video, its height in px (`0` = full size) |
-| `sd_mode` / `hd_mode` | `auto` | Transport when the source is a camera entity: `auto` (WebRTC, then fallback), `webrtc`, `mse`, `hls` |
-| **`nvr:` block — recordings, events, PTZ from the `backend` engine** (ignored with `backend: ha`; `frigate:` is accepted as the same block) | | |
-| `nvr.timeline` | `true` | Recordings timeline in the opened views |
-| `nvr.timeline_window` | `3600` | Seconds shown when the timeline opens |
-| `nvr.archive_days` | `0` | How far back the day picker / zoom go; `0` = the oldest recording |
-| `nvr.events` / `nvr.media_limit` | `true` / `60` | Events gallery in the ⋮ menu, number of events in it |
-| `nvr.ptz` / `nvr.ptz_zoom` | `auto` | PTZ arrows / optical zoom ±: `auto` (what the engine reports), `true`, `false` |
-| `nvr.instance` | from the entity | Frigate only: integration `instance_id` |
-| **What to show** (all `true`) | | |
-| `show_mute` · `show_photo` · `show_pip` · `show_fullscreen` | `true` | Top-bar buttons |
-| `show_menu` · `show_expand` · `show_zoom` · `show_quality` | `true` | ⋮ menu and its items; ⋮ hides itself when nothing is left in it |
-| `show_name` · `show_status` | `true` | Camera name on the tile, HD / SD badge |
-| **Controls** | | |
-| `double_tap` | `expand` | `expand`, `fullscreen`, `none` |
-| `pinch_popup` | `true` | Pinch on the tile opens a zoom popup over the page |
-| `rotate_fullscreen` | `true` | Phone turned landscape → an open view goes fullscreen (and back) |
-| `muted` | `true` | Start without sound (browsers allow sound only after a tap) |
-| `ui_timeout` | `6` | Seconds until the controls hide (`0` = never) |
-| **Advanced** | | |
-| `hide_grace` | `2.5` | Seconds the streams keep running after the page is hidden |
-| `offline_after` | `9` | Seconds without a picture before the "no signal" screen |
-| `url` | — | Direct Frigate host, e.g. `http://192.168.1.10:5000` — unauthenticated port, trusted LAN only (see [Direct mode](#direct-mode-url--only-for-a-trusted-lan)) |
-
-Examples — the recorder is always named in `backend`, its options in `nvr:`:
-
-```yaml
+# Frigate camera
 type: custom:fast-camera-card
 entity: camera.front
-backend: frigate          # frigate | reolink | ha | auto — the editor always writes it
+backend: frigate
 nvr:
-  ptz: false              # no pan / tilt, optical zoom stays
-  timeline_window: 21600
----
+  ptz: false              # no pan / tilt arrows, optical zoom stays
+  timeline_window: 21600  # timeline opens on the last 6 hours
+```
+
+```yaml
+# Reolink camera, no Frigate
 type: custom:fast-camera-card
-entity: camera.attic_fluent  # Reolink integration, no Frigate
+entity: camera.attic_fluent
 backend: reolink
 ```
 
-**Reolink engine** — what to expect: playback goes file by file from the camera's SD card / NVR (Reolink records motion
-clips, so the timeline has gaps; a tap in a gap jumps to the next clip); events are the clips' AI labels (person,
-vehicle, animal…) without thumbnails; optical zoom uses the camera's `number.*_zoom` entity, pan/tilt is not wired yet.
-Everything goes through Home Assistant's media source (`media_source/resolve_media`) — the card holds no camera credentials.
-
-Without a recorder integration the card works with `backend: ha` and camera entities; if a card needs Frigate
-(`backend: frigate`, or a go2rtc stream name / URL in `sd` / `hd`) and the integration is missing, it says so on the card.
-Flat keys (`ptz:`, `timeline:`, `events:` …) are still accepted.
-
-**Sources** (`sd` / `hd`) — each is one of:
-- `camera.xxx` — a Home Assistant camera entity: WebRTC through HA's go2rtc (fallback MSE for Frigate cameras, HLS otherwise);
-- *(Frigate)* a stream name from Frigate's go2rtc config, e.g. `front_sub` — MSE through the HA Frigate proxy;
-- *(Frigate)* a URL, e.g. `rtsp://user:pass@192.168.1.20:554/sub` — pulled by Frigate's go2rtc, MSE through the HA Frigate proxy.
-  Without Frigate add the RTSP URL to Home Assistant as a camera (Generic Camera integration) and use that entity.
-
 ```yaml
+# two streams, no entity (needs the Frigate integration)
 type: custom:fast-camera-card
-entity: camera.front     # Frigate camera: timeline, events, PTZ
-sd: front_sub            # tile
-hd: camera.front         # opened (WebRTC through HA)
----
-type: custom:fast-camera-card   # no entity, no Frigate camera: just two streams
 title: Garage
 sd: rtsp://user:pass@192.168.1.30:554/h264Preview_01_sub
 hd: rtsp://user:pass@192.168.1.30:554/h264Preview_01_main
 ```
 
-Older options still work as aliases: `sub_stream` / `rtsp` → `sd`; `hd_entity` / `rtsp_hd` → `hd`; `sub_mode` → `sd_mode`; `stream` = the HD
-fallback stream of a Frigate camera.
+**About Reolink recordings.** The camera records motion clips, so the timeline has gaps; a tap in a gap jumps to the next clip,
+and short clips play back to back. Events are the clips' AI labels (person, vehicle, animal…) without thumbnails. Optical zoom
+uses the camera's `number.*_zoom` entity; pan / tilt is not wired yet. The card goes through Home Assistant's media source and
+never sees the camera's password.
 
-More: [docs/configuration.md](docs/configuration.md) · [docs/setup.md](docs/setup.md) · [docs/troubleshooting.md](docs/troubleshooting.md)
+**Without any recorder** use `backend: ha` with camera entities. An RTSP camera can be added to Home Assistant with the
+Generic Camera integration. If a card needs Frigate and the integration is missing, the card says so.
 
+**What to install**
 
-## Buttons (`controls:`)
+| What | Needed for | Install |
+|---|---|---|
+| Home Assistant 2024.11+ | everything | — |
+| [HACS](https://hacs.xyz/docs/use/download/download/) | installing and updating the card (or copy it by hand) | see hacs.xyz |
+| Fast Camera Card | the card | [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=daimonkor&repository=fast-camera-card&category=plugin) |
+| Frigate integration | `backend: frigate`, go2rtc stream names and `rtsp://` in `sd` / `hd` | [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=blakeblackshear&repository=frigate-hass-integration&category=integration) then [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=frigate) |
+| Frigate NVR add-on (or Frigate on another host) | the recorder the Frigate integration talks to | [![Add add-on repository](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fblakeblackshear%2Ffrigate-hass-addons) [![Install add-on](https://my.home-assistant.io/badges/supervisor_addon.svg)](https://my.home-assistant.io/redirect/supervisor_addon/?addon=ccab4aaf_frigate&repository_url=https%3A%2F%2Fgithub.com%2Fblakeblackshear%2Ffrigate-hass-addons) |
+| Reolink integration | `backend: reolink` | [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=reolink) |
 
-A list; its order is the order of the buttons. Anything that does not fit in one row of the top bar goes to the ⋮ menu (from the end of the list).
-Nothing is picked automatically: an item without an entity gives no button. In the visual editor the dropdowns list every entity of the right type —
-the camera's own device first, then its area, then the rest.
+With Frigate, name the streams `<camera>` (HD) and `<camera>_sub` (tile) in Frigate's go2rtc config — see [docs/setup.md](docs/setup.md).
+
+## Buttons on the picture (`controls:`)
+
+`controls:` is a list of buttons, in the order they appear. Whatever does not fit in one row moves to the ⋮ menu, starting from the end of the list.
+**No `controls:` means no buttons.** The card never looks for entities by itself.
+
+The easiest way is the visual editor, section **Buttons**: add a button, pick a preset or an entity. The dropdowns list every entity
+of the right type, with the camera's own device first, then its area, then the rest.
 
 ```yaml
 controls:
-  - preset: talk                     # 🎤 two-way audio (needs HTTPS and a speaker backchannel in go2rtc)
-    source: card                     # card = this card's live stream; or a go2rtc stream name / camera.xxx
+  - preset: talk                     # 🎤 two-way audio
+    source: card                     # this card's stream; or a go2rtc stream name / camera.xxx
     level: number.front_volume       # speaker volume slider while talking
-  - preset: light                    # 🔦
+  - preset: light                    # 🔦 floodlight
     entity: light.front_floodlight
-    level: self                      # brightness slider (dimmable light)
+    level: self                      # brightness slider
     level_from: number.front_floodlight_turn_on_brightness   # optional: brightness shown before turning on
   - preset: siren                    # 🚨
     entity: siren.front_siren
-    level: number.front_volume       # volume slider; `self` = the siren's own volume_level
-    duration: 10                     # s; 0 = until turned off
+    level: number.front_volume       # volume slider
+    duration: 10                     # seconds; 0 = until turned off
   - entity: lock.gate                # any entity
     icon: mdi:gate-open
     confirm: on                      # ask only before unlocking
@@ -236,28 +156,116 @@ controls:
     name: Gate
   - entity: cover.garage
     level: self                      # position slider
-    place: menu                      # straight to ⋮
+    place: menu                      # always in ⋮
 ```
 
-| Key | Values |
+| Key | What it does |
 |---|---|
-| `preset` | `light`, `siren`, `talk` — icon, colour and confirm defaults; a plain string (`- light`) is a preset, a string with a dot is an entity |
-| `entity` | any `light`, `switch`, `input_boolean`, `siren`, `fan`, `cover`, `valve`, `lock`, `button`, `input_button`, `script`, `scene`, `automation`, `number`, `input_number`, `media_player` |
-| `source` | talk only: `card`, a go2rtc stream (Frigate) or `camera.xxx` |
-| `action` | `toggle` (default for on/off types), `on` (only turn on / open), `press` (default for button / script / scene / automation), `hold` (on while held); `number` / `media_player` open their slider |
-| `level` | slider: `self` (the entity's own brightness / volume / speed / position) or another `number` / `input_number` / `media_player` |
-| `confirm` | `true`, `false`, `on` (ask only before turning on); presets light / siren: `true` |
-| `duration` | s; passed to the service when it takes one (siren), otherwise the card switches it off itself |
+| `preset` | `light`, `siren` or `talk`: sets the icon, colour and whether to ask first. A plain string works too: `- light` is a preset, `- switch.porch` is an entity |
+| `entity` | the entity to control: `light`, `switch`, `input_boolean`, `siren`, `fan`, `cover`, `valve`, `lock`, `button`, `input_button`, `script`, `scene`, `automation`, `number`, `input_number`, `media_player` |
+| `source` | talk only: `card` (this card's stream), a go2rtc stream name (Frigate) or `camera.xxx` |
+| `action` | `toggle` (default for things that turn on and off), `on` (only turn on / open), `press` (default for buttons, scripts, scenes, automations), `hold` (on while you hold it). `number` and `media_player` open a slider |
+| `level` | a slider: `self` (the entity's own brightness, volume, speed or position) or another `number` / `input_number` / `media_player` |
+| `confirm` | `true` (ask before every switch), `false` (never), `on` (ask only before turning on). Light and siren ask by default |
+| `duration` | seconds; sent to the service when it accepts one (siren), otherwise the card turns it off itself |
 | `data` | extra service data (`tone`, `code`, script variables…) |
-| `name` · `icon` · `icon_off` · `color` · `place` (`bar` / `menu`) | look and placement |
+| `name`, `icon`, `icon_off`, `color` | how the button looks |
+| `place` | `bar` (default) or `menu` |
 
+Two-way audio needs an **HTTPS** dashboard and a camera whose go2rtc stream has a speaker backchannel. Tap to talk, tap again to stop.
 Entities that report no state (a Reolink siren, buttons, scripts) are lit by the card while it knows they are on.
-Configs written before 1.27 (`light`, `siren`, `talk`, `volume`, `light_level`, `siren_volume`, … keys) keep working with their old automatic search;
-opening the card in the visual editor converts them to `controls:` once, with what was found written out.
+
+> **Upgrading from 1.27 or older:** the old keys `light`, `siren`, `talk`, `volume`, `light_level`, `siren_volume`, `show_light`… are no longer read.
+> Add the buttons again under `controls:` (in the editor: section **Buttons**).
+
+## All options
+
+| Option | Default | What it does |
+|---|---|---|
+| `entity` | — | Camera entity. Required unless `sd` is set |
+| `title` | entity name | Name shown on the card |
+| `backend` | `auto` | Where recordings, events and PTZ come from: `frigate`, `reolink`, `ha` or `auto` (see [Pick your setup](#pick-your-setup)) |
+| `controls` | — | Buttons on the picture, see [above](#buttons-on-the-picture-controls) |
+| **Video** | | |
+| `sd` | Frigate: `<camera>_sub`; otherwise `entity` | Source for the tile |
+| `hd` | Frigate: the entity; otherwise its `*_clear` / `*_main` sibling, else `entity` | Source for expanded / fullscreen / HD |
+| `quality` | `auto` | `auto`, `hd` or `sd`; the ⋮ menu choice overrides it on that device |
+| `slow_link` | `true` | In `auto`, drop HD to SD when the connection can't keep up (retries after 2 minutes) |
+| `snapshot` / `snapshot_height` | `true` / `360` | Show a still picture before live video; its height in px (`0` = full size) |
+| `sd_mode` / `hd_mode` | `auto` | Transport for camera entities: `auto`, `webrtc`, `mse`, `hls` |
+| **Recordings** — the `nvr:` block, ignored with `backend: ha` | | |
+| `nvr.timeline` | `true` | Timeline in the opened views |
+| `nvr.timeline_window` | `3600` | Seconds shown when the timeline opens |
+| `nvr.archive_days` | `0` | How far back you can go; `0` = to the oldest recording |
+| `nvr.events` / `nvr.media_limit` | `true` / `60` | Events gallery in the ⋮ menu and how many events it holds |
+| `nvr.ptz` / `nvr.ptz_zoom` | `auto` | PTZ arrows / optical zoom: `auto` (what the recorder reports), `true`, `false` |
+| `nvr.instance` | from the entity | Frigate only: the integration's `instance_id` |
+| **What to show** | | |
+| `show_mute`, `show_photo`, `show_pip`, `show_fullscreen` | `true` | Top bar buttons |
+| `show_menu`, `show_expand`, `show_zoom`, `show_quality`, `show_events` | `true` | The ⋮ menu and its items; ⋮ hides itself when empty |
+| `show_name`, `show_status`, `show_timeline` | `true` | Camera name, HD / SD badge, timeline |
+| **Behaviour** | | |
+| `double_tap` | `expand` | `expand`, `fullscreen` or `none` |
+| `pinch_popup` | `true` | Pinch on the tile opens a zoom popup |
+| `rotate_fullscreen` | `true` | Turning the phone sideways makes an open view fullscreen |
+| `muted` | `true` | Start without sound (browsers allow sound only after a tap) |
+| `ui_timeout` | `6` | Seconds until the buttons hide (`0` = never) |
+| **Advanced** | | |
+| `hide_grace` | `2.5` | Seconds the streams keep running after the page is hidden |
+| `offline_after` | `9` | Seconds without a picture before "no signal" |
+| `url` | — | Talk to Frigate directly, e.g. `http://192.168.1.10:5000`. Trusted LAN only, see [below](#direct-mode-url) |
+
+**Sources** (`sd` / `hd`) can be:
+- `camera.xxx` — a Home Assistant camera (WebRTC through HA);
+- a stream name from Frigate's go2rtc config, e.g. `front_sub` (Frigate integration);
+- a URL, e.g. `rtsp://user:pass@192.168.1.20:554/sub`, pulled by Frigate's go2rtc (Frigate integration).
+
+```yaml
+type: custom:fast-camera-card
+entity: camera.front     # Frigate camera: timeline, events, PTZ
+sd: front_sub            # tile
+hd: camera.front         # opened, WebRTC through HA
+```
+
+Older names still work: `sub_stream` / `rtsp` → `sd`, `hd_entity` / `rtsp_hd` → `hd`, `sub_mode` → `sd_mode`, a `frigate:` block = `nvr:`,
+flat `ptz:` / `timeline:` / `events:` = the same keys in `nvr:`. `stream` is the HD fallback stream of a Frigate camera.
+
+More: [docs/configuration.md](docs/configuration.md) · [docs/setup.md](docs/setup.md) · [docs/troubleshooting.md](docs/troubleshooting.md)
+
+## Frigate: how the card talks to it, and safe setup
+
+The card never talks to Frigate itself and holds **no Frigate password**. It asks Home Assistant as the logged-in user,
+and the Frigate integration forwards the request with its own account:
+
+| Card feature | Request to Home Assistant | Frigate behind it |
+|---|---|---|
+| live, MSE fallback, `rtsp:` streams | WebSocket `/api/frigate/<instance>/mse/api/ws?src=…` (signed link, 60 s) | go2rtc `/live/mse/api/ws` |
+| playing recordings | `/api/frigate/<instance>/vod/<camera>/start/<t>/end/<t>/index.m3u8` (signed, 1 h) | `/vod/…` |
+| timeline | WS `frigate/recordings/get` | `/api/<camera>/recordings` |
+| event marks, events gallery | WS `frigate/events/get` | `/api/events` |
+| thumbnails, snapshots, clips | `/api/frigate/<instance>/notifications/<id>/…` | `/api/events/<id>/…` |
+| PTZ buttons | WS `frigate/ptz/info`, service `frigate.ptz` | `/api/<camera>/ptz/info`, MQTT |
+
+HD of a Frigate camera goes over WebRTC through Home Assistant's own go2rtc and the first picture is the entity's snapshot; neither touches the Frigate API.
+
+**Safe setup.** Frigate has two ports: **8971** with logins and roles, and **5000** with no login at all (every request is admin).
+
+1. In Frigate (Settings → Users) create a user for Home Assistant with the **`viewer`** role.
+2. Point the Frigate integration at `http://<frigate>:8971` with that user (auth mode *login*).
+3. Don't expose port 5000 outside the Frigate host / Docker network.
+
+The `viewer` role covers everything the card uses. You only lose admin-only integration features: manual events and the face list
+(a harmless 403 for `/api/faces` in the log).
+
+### Direct mode (`url`)
+
+`url` makes the browser fetch straight from Frigate's port 5000. That port has no login, the browser blocks it on an HTTPS dashboard,
+and it stops working once the port is closed. Use it only on a trusted LAN; the normal setup above is better.
 
 ## Development and releases
 
-- `main` — development; changes are tested on a separate test dashboard first.
-- Tests (run in the browser on a dashboard with the card): `tests/smoke.js` (card behaviour), `tests/perf.js` (speed), `tests/rotate.js` (phone rotation). Load one and call `await fccSmoke({ tag: 'fast-camera-card' })`, `fccPerf(...)` or `fccRotate(...)`.
-- `release` — only tested code. Pushing `main` → `release` makes a GitHub Action create release `v<FCC_VERSION>`; HACS then offers the update.
-- The version is the `FCC_VERSION` constant at the top of `fast-camera-card.js`; without bumping it no release is created.
+- `main` is development; changes are tried on a separate test dashboard first.
+- Tests run in the browser on a dashboard with the card: `tests/smoke.js` (behaviour), `tests/perf.js` (speed), `tests/rotate.js` (phone rotation).
+  Load one and call `await fccSmoke({ tag: 'fast-camera-card' })`, `fccPerf(...)` or `fccRotate(...)`.
+- The version is `FCC_VERSION` at the top of `fast-camera-card.js`. Pushing `main` to the `release` branch makes a GitHub Action
+  publish release `v<FCC_VERSION>`, and HACS offers the update. Without a version bump no release is made.

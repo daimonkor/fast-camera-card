@@ -1,123 +1,243 @@
-# Fast Camera Card — кратко по-русски
+# Fast Camera Card
 
 Карточка камеры для Home Assistant, которая показывает картинку **сразу**, а потом улучшает её:
 
-1. **Снимок** — маленький свежий JPEG при каждом открытии.
-2. **Sub-поток** — живое видео низкого разрешения, 1–2 с до первого кадра.
-3. **HD** — только в развёрнутом/полноэкранном режиме; sub играет, пока HD не дал первый кадр.
+1. **Снимок** — маленький свежий JPEG в момент открытия.
+2. **Живое видео** — sub-поток низкого разрешения, первый кадр за 1–2 с.
+3. **HD** — основной поток, только когда карточку развернули или открыли на весь экран. Живое видео играет, пока HD не дал кадр, поэтому чёрного экрана не бывает.
 
-## Самодостаточная, Frigate — по желанию
-Нужна только сущность камеры — всё идёт через сам Home Assistant (дома, удалённо, по HTTPS).
+Всё идёт через сам Home Assistant: работает дома, удалённо и по HTTPS. Нужна только сущность камеры.
+Frigate и интеграция Reolink — по желанию: с ними появляются записи, таймлайн и события.
+
+English: [README.md](../README.md)
+
+## Содержание
+
+- [Быстрый старт](#быстрый-старт)
+- [Что умеет](#что-умеет)
+- [Какой вариант выбрать](#какой-вариант-выбрать)
+- [Кнопки на картинке (`controls:`)](#кнопки-на-картинке-controls)
+- [Все параметры](#все-параметры)
+- [Frigate: как карточка к нему ходит и как подключить безопасно](#frigate-как-карточка-к-нему-ходит-и-как-подключить-безопасно)
+
+## Быстрый старт
+
+1. Установить через HACS: [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=daimonkor&repository=fast-camera-card&category=plugin)
+   (или HACS → ⋮ → **Custom repositories** → `https://github.com/daimonkor/fast-camera-card`, тип **Dashboard**), потом обновить страницу.
+   Без HACS: положить `fast-camera-card.js` в `config/www/` и добавить ресурс дашборда `/local/fast-camera-card.js` (*JavaScript module*).
+2. Добавить карточку:
+
+   ```yaml
+   type: custom:fast-camera-card
+   entity: camera.driveway
+   ```
+
+3. Открыть карточку в **визуальном редакторе**. Там все параметры по разделам, и видно, что выбралось автоматически.
+   В YAML остаётся только то, что вы поменяли.
+
+Нужен Home Assistant **2024.11** или новее.
+
+## Что умеет
+
+**Видео**
+- Снимок → живое видео → HD; само переподключается, когда вкладка вернулась или поток завис; экран «Нет сигнала» с кнопкой «Повторить».
+- HD по WebRTC через Home Assistant (около 1 с), если не вышло — сам переходит на MSE / HLS.
+- **Качество** в меню ⋮: Авто (на плитке живое видео, развёрнуто — HD, на медленной сети — SD), HD или SD. Запоминается для каждой камеры на устройстве.
+- Цифровой зум 1× / 2× / 4×, щипок, колесо мыши, перетаскивание. Щипок по плитке открывает попап с зумом поверх страницы.
+- **Сохранить фото** текущего кадра в полном разрешении, файл `Camera_ГГГГ-ММ-ДД_ЧЧ-ММ-СС.jpg`.
+- **Картинка в картинке**. На дашборде по HTTPS в Chrome / Edge / Firefox на компьютере — своё окно с кнопками Авто / HD / SD и звуком.
+- Звук вкл / выкл.
+
+**Открытые виды**
+- Тап — показать / скрыть кнопки. Двойной тап — развернуть. Тап снаружи или `Esc` — закрыть.
+- Развёрнутый и полноэкранный вид как плеер в телефоне: картинка сверху, кнопки и таймлайн под ней, страница за окном затемнена.
+  На телефоне вертикально развёрнутый вид — шторка снизу; повернул телефон — весь экран. Системное «Назад» закрывает вид.
+
+**Записи** (с Frigate или интеграцией Reolink)
+- **Таймлайн** в открытых видах: тянуть назад во времени, ⟲10 / ⟳10 с, скорость 1–8×, щипком масштаб от 10 минут до 4 дней, выбор любого дня архива, LIVE — назад к живому.
+- Цветные **метки событий** (человек, транспорт, животное, звук, движение). Тап — запись с 2 с до события и карточка события: снимок, время, зона, длительность, имя или номер, описание от GenAI Frigate.
+  Легенда под таймлайном — фильтр.
+- **Галерея событий** в меню ⋮, тап — клип.
+- **PTZ** стрелки и оптический зум (Frigate); оптический зум у камер Reolink.
+
+**Кнопки** для прожектора, сирены, двустороннего звука (говорить через динамик камеры) или любой другой сущности HA, например ворот или замка.
+См. [Кнопки на картинке](#кнопки-на-картинке-controls).
+
+Язык интерфейса — как в Home Assistant (русский, английский).
+
+## Какой вариант выбрать
+
+| Вариант | Что даёт | Что нужно |
+|---|---|---|
+| **Любая камера HA** (Reolink, ONVIF, generic…) | живое видео, HD, фото, картинка в картинке, переключение качества, если у камеры есть пара main / sub (`*_clear` / `*_main`) | больше ничего |
+| **Камера Frigate** — рекомендуется, если есть Frigate | всё из первой строки **плюс** таймлайн, записи, события с клипами, PTZ | [интеграция Frigate](https://github.com/blakeblackshear/frigate-hass-integration) |
+| **Камера Reolink** без Frigate | всё из первой строки **плюс** таймлайн и записи с SD-карты / NVR, события с клипами, оптический зум | интеграция Reolink (встроена в HA) |
+| **Просто потоки**, без сущности | живое видео и HD по RTSP-ссылкам или именам потоков go2rtc, фото, качество | интеграция Frigate (поток тянет её go2rtc) |
+
+Откуда берутся записи, задаёт `backend`: `frigate`, `reolink`, `ha` (только живое видео) или `auto`
+(Frigate для камеры Frigate, Reolink для камеры Reolink, иначе `ha`). Редактор всегда пишет его явно.
+Настройки записей лежат в одном блоке `nvr:`.
 
 ```yaml
-type: custom:fast-camera-card
-entity: camera.driveway
-```
-
-## Варианты использования
-
-| | Настройка | Что даёт | Что нужно |
-|---|---|---|---|
-| **1. Любая камера HA** | `entity:` (Reolink, ONVIF, RTSP…) | снимок → live → HD (WebRTC через go2rtc в HA), фото, картинка в картинке, качество (если есть пара `*_clear`/`*_main`) | только HA 2024.11+ |
-| **2. Камера Frigate** (рекомендуется) | `entity:` камеры интеграции Frigate | всё из 1 **плюс** таймлайн и архив, события с клипами, зум/PTZ | интеграция Frigate |
-| **2b. Камера Reolink** (без Frigate) | `entity:` камеры интеграции Reolink, `backend: reolink` | всё из 1 **плюс** таймлайн и архив с SD-карты / NVR, события (человек, машина…) с клипами, оптический зум | интеграция Reolink, запись на камере / NVR |
-| **3. Любые потоки** | `sd:` / `hd:` (RTSP, имя потока go2rtc или сущность камеры), без сущности | live + HD, фото, качество; без таймлайна | интеграция Frigate (поток тянет go2rtc Frigate) |
-| **4. Напрямую во Frigate** | `url: http://<frigate>:5000` | как 2, минуя HA | только доверенная локальная сеть — порт без авторизации, не рекомендуется |
-
-### Как карточка ходит во Frigate
-Сама карточка во Frigate не ходит и **логин/пароль Frigate не знает**: запросы идут в HA от имени того, кто открыл
-дашборд, а интеграция Frigate пересылает их со своей учёткой. Используется: поток go2rtc (`/api/frigate/<inst>/mse/api/ws`,
-подписанная ссылка), архив (`…/vod/…/index.m3u8`), `frigate/recordings/get` (таймлайн), `frigate/events/get` (события),
-`…/notifications/<id>/…` (превью, снимки, клипы), `frigate/ptz/info` и сервис `frigate.ptz` (зум/PTZ). HD камеры Frigate
-идёт по WebRTC через go2rtc самого HA, первый кадр — снимок `camera_proxy` сущности.
-
-### Безопасное подключение интеграции Frigate
-У Frigate два порта: **8971** — с авторизацией и ролями, **5000** — без авторизации, любой запрос = **admin**.
-1. Во Frigate (Settings → Users) создать отдельного пользователя для HA с ролью **`viewer`**.
-2. Интеграцию Frigate направить на `http://<frigate>:8971` с этим пользователем (режим *login*: интеграция сама
-   логинится и обновляет JWT; постоянных API-токенов во Frigate нет).
-3. Порт 5000 наружу (в локальную сеть) не публиковать.
-
-Роли `viewer` хватает на всё, что использует карточка. Теряются только админские функции интеграции: ручные события
-(`frigate.create_event` / `end_event`) и список лиц (в логе безвредная ошибка 403 на `/api/faces`).
-
-### Источники SD / HD
-`sd` — плитка, `hd` — развёрнуто / весь экран / принудительный HD. Каждый — одно из:
-- `camera.xxx` — сущность камеры HA (WebRTC через go2rtc HA);
-- имя потока из go2rtc Frigate, например `front_sub`;
-- URL, например `rtsp://user:pass@IP:554/sub` (тянет go2rtc Frigate).
-
-Если не указаны — подбираются сами (Frigate: `<камера>_sub` и сама камера; иначе сущность и её `*_clear` / `*_main`).
-Старые `sub_stream`/`rtsp` = `sd`, `hd_entity`/`rtsp_hd` = `hd`.
-
-### Движок записей (`backend`)
-Откуда берутся записи, события и PTZ — всегда явно видно в `backend`:
-- `frigate` — интеграция Frigate (таймлайн, события, PTZ, потоки go2rtc);
-- `reolink` — интеграция Reolink (записи с SD-карты / NVR, события, оптический зум);
-- `ha` — только живое видео (в `sd`/`hd` — только камеры);
-- `auto` — `frigate` для камеры интеграции Frigate, `reolink` для камеры интеграции Reolink, иначе `ha`. Редактор всегда пишет `backend`.
-
-### Блок `nvr:` — записи и события выбранного движка
-Всё, что идёт из движка записей, лежит в одном блоке (при `backend: ha` он не используется; старый `frigate:` — то же самое):
-```yaml
+# камера Frigate
 type: custom:fast-camera-card
 entity: camera.front
 backend: frigate
 nvr:
-  ptz: false            # без стрелок, оптический зум остаётся
-  timeline: true        # таймлайн записей
-  timeline_window: 3600
-  archive_days: 0       # 0 = весь архив
-  events: true          # галерея событий
-  media_limit: 60
+  ptz: false              # без стрелок, оптический зум остаётся
+  timeline_window: 21600  # таймлайн открывается на последних 6 часах
 ```
+
 ```yaml
+# камера Reolink без Frigate
 type: custom:fast-camera-card
-entity: camera.attic_fluent   # интеграция Reolink, без Frigate
+entity: camera.attic_fluent
 backend: reolink
 ```
-**Reolink** — что ожидать: архив проигрывается по файлам с SD-карты / NVR (Reolink пишет ролики по движению — в таймлайне
-пропуски, тап в пропуск прыгает к следующему ролику); события — AI-метки роликов (человек, машина, животное…) без превью;
-оптический зум — через сущность `number.*_zoom` камеры, стрелки PTZ пока нет. Всё идёт через media source HA
-(`media_source/resolve_media`) — паролей камеры карточка не знает.
 
-Без записей: `backend: ha` и камеры HA (RTSP можно добавить камерой через Generic Camera). Если карточке нужен Frigate,
-а интеграции нет — на карточке так и написано. Имена потоков go2rtc и `rtsp://` в `sd`/`hd` работают только с Frigate.
+```yaml
+# два потока без сущности (нужна интеграция Frigate)
+type: custom:fast-camera-card
+title: Гараж
+sd: rtsp://user:pass@192.168.1.30:554/h264Preview_01_sub
+hd: rtsp://user:pass@192.168.1.30:554/h264Preview_01_main
+```
 
-### Все параметры
-Все параметры (видео, записи и события, управление, дополнительно) есть в **визуальном редакторе**; в YAML остаётся только то,
-что отличается от значений по умолчанию. Полный список с умолчаниями — в английском README. Под шумок ничего не решается:
-автоматически выбираются только `backend: auto` и пустые `sd`/`hd`, и редактор показывает, во что они превратились.
+**Про записи Reolink.** Камера пишет ролики по движению, поэтому в таймлайне есть пропуски; тап в пропуск прыгает к следующему ролику,
+короткие ролики идут подряд без пауз. События — AI-метки роликов (человек, машина, животное…) без превью. Оптический зум — через
+сущность `number.*_zoom` камеры; стрелок PTZ пока нет. Карточка ходит через media source HA и пароля камеры не знает.
 
-Остальные параметры: [configuration.md](configuration.md).
+**Без записей** — `backend: ha` и камеры HA. RTSP-камеру можно добавить в HA через интеграцию Generic Camera.
+Если карточке нужен Frigate, а интеграции нет, карточка так и напишет.
 
-## Что нужно установить
+**Что установить**
 
-| Что | Для чего | Обязательно? | Установка |
-|---|---|---|---|
-| Home Assistant **2024.11+** | всё (встроенный WebRTC / go2rtc) | **обязательно** | — |
-| [HACS](https://hacs.xyz/docs/use/download/download/) | установка и обновления карточки | **обязательно** (или вручную) | см. hacs.xyz |
-| **Fast Camera Card** (этот репозиторий, HACS → Dashboard) | сама карточка | **обязательно** | [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=daimonkor&repository=fast-camera-card&category=plugin) |
-| **Интеграция Frigate** (HACS → Integration) | `backend: frigate`: таймлайн, архив, события, PTZ, потоки go2rtc и `rtsp://` в `sd`/`hd` | обязательно **только для функций Frigate** | [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=blakeblackshear&repository=frigate-hass-integration&category=integration), затем [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=frigate) |
-| **Аддон Frigate NVR** (или Frigate на другом хосте) | сам видеорегистратор, к которому ходит интеграция | обязательно **только для функций Frigate**, если Frigate не запущен где-то ещё | 1. [![Add add-on repository](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fblakeblackshear%2Ffrigate-hass-addons) 2. [![Install add-on](https://my.home-assistant.io/badges/supervisor_addon.svg)](https://my.home-assistant.io/redirect/supervisor_addon/?addon=ccab4aaf_frigate&repository_url=https%3A%2F%2Fgithub.com%2Fblakeblackshear%2Ffrigate-hass-addons) |
-| **Интеграция Reolink** (встроена в HA) | `backend: reolink`: архив с SD-карты / NVR, события, зум, прожектор, сирена | обязательно **только для функций Reolink** | [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=reolink) |
+| Что | Для чего | Установка |
+|---|---|---|
+| Home Assistant 2024.11+ | всё | — |
+| [HACS](https://hacs.xyz/docs/use/download/download/) | установка и обновления карточки (или вручную) | см. hacs.xyz |
+| Fast Camera Card | сама карточка | [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=daimonkor&repository=fast-camera-card&category=plugin) |
+| Интеграция Frigate | `backend: frigate`, имена потоков go2rtc и `rtsp://` в `sd` / `hd` | [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=blakeblackshear&repository=frigate-hass-integration&category=integration), затем [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=frigate) |
+| Аддон Frigate NVR (или Frigate на другом хосте) | сам регистратор, к которому ходит интеграция | [![Add add-on repository](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fblakeblackshear%2Ffrigate-hass-addons) [![Install add-on](https://my.home-assistant.io/badges/supervisor_addon.svg)](https://my.home-assistant.io/redirect/supervisor_addon/?addon=ccab4aaf_frigate&repository_url=https%3A%2F%2Fgithub.com%2Fblakeblackshear%2Ffrigate-hass-addons) |
+| Интеграция Reolink | `backend: reolink` | [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=reolink) |
 
-Для обычных камер HA (`backend: ha`) ничего, кроме карточки, не нужно. Интеграцию Frigate подключай пользователем с ролью
-*viewer* на порту 8971 (см. «Безопасное подключение интеграции Frigate» выше).
+С Frigate назовите потоки в его конфиге go2rtc `<камера>` (HD) и `<камера>_sub` (плитка) — см. [setup.md](setup.md).
 
-## Установка
-[![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=daimonkor&repository=fast-camera-card&category=plugin) — или HACS → ⋮ → **Custom repositories** → `https://github.com/daimonkor/fast-camera-card`, тип **Dashboard** → установить, обновить страницу.
+## Кнопки на картинке (`controls:`)
 
-## Управление
-- Кнопки на картинке — блок `controls:` (список, порядок = порядок кнопок; что не помещается в панель, уходит в ⋮): пресеты 🔦 `light`, 🚨 `siren`, 🎤 `talk` и **любая сущность** HA — свет, выключатель, замок, ворота/шторы (`cover`), клапан, кнопка, скрипт, сцена, `number`, `media_player`. Сама карточка ничего не ищет: в редакторе в списке все сущности нужного типа, сверху — с устройства камеры, потом из её помещения. У каждой кнопки: `level` (ползунок яркости / громкости / положения — свой `self` или другой `number` / `media_player`), `confirm` (`true` / `false` / `on` — спрашивать только перед включением), `duration`, `action` (`toggle` / `on` / `press` / `hold`), `name`, `icon`, `place: menu`. Разговор: `source: card` (поток карточки) или поток go2rtc / `camera.xxx`, нужен **HTTPS**; тап — говорить, ещё тап — стоп. Старые ключи (`light`, `siren`, `talk`, `volume`…) работают как раньше; редактор при открытии один раз переписывает их в `controls:`. Пример — в README.md
-- ▣ — картинка в картинке: сразу, потом само переходит на HD (качество Авто / HD); меню ⋮ → Качество меняет и окно PiP. В Chrome / Edge / Firefox на компьютере при открытии дашборда по **HTTPS** — своё окно с кнопками **Авто / HD / SD** и звуком (по HTTP браузер такого окна не даёт). В приложении HA на Android — как раньше: весь экран → «Домой»
-- тап — показать/скрыть кнопки (сами скрываются через 6 с); двойной тап — развернуть; тап снаружи или `Esc` — закрыть
-- щипок / колесо / 1× 2× 4× — цифровой зум
-- стрелки и 🔍 — PTZ (Frigate; зум — и Reolink)
-- 🎞 — галерея событий (Frigate / Reolink), тап — клип
-- открытые виды как плеер в телефоне: картинка сверху, кнопки и таймлайн в панели под ней, страница за окном затемнена и размыта; на телефоне вертикально развёрнутый вид — шторка снизу. Системное «Назад» (жест или кнопка) закрывает открытый вид
-- щипок по плитке открывает попап в пропорциях кадра: весь кадр на максимальном размере, следующий щипок — зум
-- таймлайн: цветные метки событий (человек, транспорт, животное, звук, движение); тап по метке — запись с 2 с до события и карточка события: снимок, время, тип, зона, длительность, имя / номер и описание от GenAI Frigate. Легенда под таймлайном — фильтр: тап скрывает / показывает тип (запоминается на устройстве)
-- короткие ролики Reolink с SD-карты идут подряд без пауз: следующий грузится заранее, когда текущий скачан. Кнопка звука работает и для записи
+`controls:` — список кнопок в том порядке, в каком они стоят. Что не влезло в один ряд, уходит в меню ⋮, начиная с конца списка.
+**Нет `controls:` — нет кнопок.** Сама карточка сущности не ищет.
 
-Настройка потоков: [setup.md](setup.md). Проблемы: [troubleshooting.md](troubleshooting.md).
+Проще всего через визуальный редактор, раздел **Кнопки**: добавить кнопку, выбрать пресет или сущность. В выпадающих списках все
+сущности нужного типа: сначала с устройства камеры, потом из её помещения, потом остальные.
+
+```yaml
+controls:
+  - preset: talk                     # 🎤 двусторонний звук
+    source: card                     # поток этой карточки; или имя потока go2rtc / camera.xxx
+    level: number.front_volume       # ползунок громкости динамика во время разговора
+  - preset: light                    # 🔦 прожектор
+    entity: light.front_floodlight
+    level: self                      # ползунок яркости
+    level_from: number.front_floodlight_turn_on_brightness   # необязательно: яркость, которую показать до включения
+  - preset: siren                    # 🚨
+    entity: siren.front_siren
+    level: number.front_volume       # ползунок громкости
+    duration: 10                     # секунды; 0 = пока не выключишь
+  - entity: lock.gate                # любая сущность
+    icon: mdi:gate-open
+    confirm: on                      # спрашивать только перед открытием
+  - entity: script.open_gate
+    name: Ворота
+  - entity: cover.garage
+    level: self                      # ползунок положения
+    place: menu                      # всегда в ⋮
+```
+
+| Ключ | Что делает |
+|---|---|
+| `preset` | `light`, `siren` или `talk`: иконка, цвет и спрашивать ли перед включением. Можно строкой: `- light` — пресет, `- switch.porch` — сущность |
+| `entity` | чем управлять: `light`, `switch`, `input_boolean`, `siren`, `fan`, `cover`, `valve`, `lock`, `button`, `input_button`, `script`, `scene`, `automation`, `number`, `input_number`, `media_player` |
+| `source` | только для talk: `card` (поток карточки), имя потока go2rtc (Frigate) или `camera.xxx` |
+| `action` | `toggle` (по умолчанию для того, что включается и выключается), `on` (только включить / открыть), `press` (по умолчанию для кнопок, скриптов, сцен, автоматизаций), `hold` (включено, пока держишь). `number` и `media_player` открывают ползунок |
+| `level` | ползунок: `self` (своя яркость, громкость, скорость или положение) или другой `number` / `input_number` / `media_player` |
+| `confirm` | `true` (спрашивать всегда), `false` (никогда), `on` (только перед включением). Прожектор и сирена спрашивают по умолчанию |
+| `duration` | секунды; передаётся в сервис, если он умеет (сирена), иначе карточка выключит сама |
+| `data` | дополнительные данные сервиса (`tone`, `code`, переменные скрипта…) |
+| `name`, `icon`, `icon_off`, `color` | как выглядит кнопка |
+| `place` | `bar` (по умолчанию) или `menu` |
+
+Двусторонний звук работает только на дашборде по **HTTPS** и с камерой, у которой в go2rtc есть обратный аудиоканал. Тап — говорить, ещё тап — стоп.
+Сущности без состояния (сирена Reolink, кнопки, скрипты) карточка подсвечивает сама, пока знает, что они включены.
+
+> **Обновляетесь с 1.27 и старше:** старые ключи `light`, `siren`, `talk`, `volume`, `light_level`, `siren_volume`, `show_light`… больше не читаются.
+> Добавьте кнопки заново в `controls:` (в редакторе — раздел **Кнопки**).
+
+## Все параметры
+
+| Параметр | По умолчанию | Что делает |
+|---|---|---|
+| `entity` | — | Сущность камеры. Обязательна, если не задан `sd` |
+| `title` | имя сущности | Название на карточке |
+| `backend` | `auto` | Откуда записи, события и PTZ: `frigate`, `reolink`, `ha` или `auto` (см. [Какой вариант выбрать](#какой-вариант-выбрать)) |
+| `controls` | — | Кнопки на картинке, см. [выше](#кнопки-на-картинке-controls) |
+| **Видео** | | |
+| `sd` | Frigate: `<камера>_sub`; иначе `entity` | Источник для плитки |
+| `hd` | Frigate: сама сущность; иначе соседняя `*_clear` / `*_main`, или `entity` | Источник для развёрнутого / весь экран / HD |
+| `quality` | `auto` | `auto`, `hd` или `sd`; выбор в меню ⋮ важнее на этом устройстве |
+| `slow_link` | `true` | В `auto` переходить с HD на SD, если сеть не тянет (новая попытка через 2 минуты) |
+| `snapshot` / `snapshot_height` | `true` / `360` | Показывать снимок до живого видео; его высота в px (`0` = полный размер) |
+| `sd_mode` / `hd_mode` | `auto` | Способ для сущностей камер: `auto`, `webrtc`, `mse`, `hls` |
+| **Записи** — блок `nvr:`, при `backend: ha` не используется | | |
+| `nvr.timeline` | `true` | Таймлайн в открытых видах |
+| `nvr.timeline_window` | `3600` | Сколько секунд видно при открытии таймлайна |
+| `nvr.archive_days` | `0` | Насколько далеко назад; `0` = до самой старой записи |
+| `nvr.events` / `nvr.media_limit` | `true` / `60` | Галерея событий в ⋮ и сколько в ней событий |
+| `nvr.ptz` / `nvr.ptz_zoom` | `auto` | Стрелки PTZ / оптический зум: `auto` (что сообщает регистратор), `true`, `false` |
+| `nvr.instance` | из сущности | Только Frigate: `instance_id` интеграции |
+| **Что показывать** | | |
+| `show_mute`, `show_photo`, `show_pip`, `show_fullscreen` | `true` | Кнопки верхней панели |
+| `show_menu`, `show_expand`, `show_zoom`, `show_quality`, `show_events` | `true` | Меню ⋮ и его пункты; пустое ⋮ прячется само |
+| `show_name`, `show_status`, `show_timeline` | `true` | Имя камеры, значок HD / SD, таймлайн |
+| **Поведение** | | |
+| `double_tap` | `expand` | `expand`, `fullscreen` или `none` |
+| `pinch_popup` | `true` | Щипок по плитке открывает попап с зумом |
+| `rotate_fullscreen` | `true` | Повернул телефон — открытый вид на весь экран |
+| `muted` | `true` | Начинать без звука (браузеры дают звук только после тапа) |
+| `ui_timeout` | `6` | Через сколько секунд прятать кнопки (`0` = никогда) |
+| **Дополнительно** | | |
+| `hide_grace` | `2.5` | Сколько секунд потоки работают после того, как страницу скрыли |
+| `offline_after` | `9` | Сколько секунд без картинки до «Нет сигнала» |
+| `url` | — | Ходить во Frigate напрямую, например `http://192.168.1.10:5000`. Только доверенная локальная сеть, см. [ниже](#напрямую-url) |
+
+**Источники** (`sd` / `hd`) — одно из:
+- `camera.xxx` — камера HA (WebRTC через HA);
+- имя потока из go2rtc Frigate, например `front_sub` (интеграция Frigate);
+- ссылка, например `rtsp://user:pass@192.168.1.20:554/sub`, её тянет go2rtc Frigate (интеграция Frigate).
+
+Старые имена работают: `sub_stream` / `rtsp` = `sd`, `hd_entity` / `rtsp_hd` = `hd`, `sub_mode` = `sd_mode`, блок `frigate:` = `nvr:`,
+плоские `ptz:` / `timeline:` / `events:` = те же ключи в `nvr:`. `stream` — запасной HD-поток камеры Frigate.
+
+Ещё: [configuration.md](configuration.md) · [setup.md](setup.md) · [troubleshooting.md](troubleshooting.md)
+
+## Frigate: как карточка к нему ходит и как подключить безопасно
+
+Сама карточка во Frigate не ходит и **пароля Frigate не знает**. Она спрашивает Home Assistant от имени вошедшего пользователя,
+а интеграция Frigate пересылает запрос со своей учёткой: поток go2rtc (`/api/frigate/<inst>/mse/api/ws`, подписанная ссылка),
+записи (`…/vod/…/index.m3u8`), таймлайн (`frigate/recordings/get`), события (`frigate/events/get`), превью, снимки и клипы
+(`…/notifications/<id>/…`), PTZ (`frigate/ptz/info`, сервис `frigate.ptz`). HD камеры Frigate идёт по WebRTC через go2rtc самого HA,
+первый кадр — снимок сущности; в API Frigate это не ходит.
+
+**Безопасное подключение.** У Frigate два порта: **8971** — с логином и ролями, **5000** — без логина вообще (любой запрос = admin).
+
+1. Во Frigate (Settings → Users) создать пользователя для HA с ролью **`viewer`**.
+2. Интеграцию Frigate направить на `http://<frigate>:8971` с этим пользователем (режим *login*).
+3. Порт 5000 наружу из хоста / Docker-сети Frigate не открывать.
+
+Роли `viewer` хватает на всё, что делает карточка. Теряются только админские функции интеграции: ручные события и список лиц
+(в логе безвредная ошибка 403 на `/api/faces`).
+
+### Напрямую (`url`)
+
+С `url` браузер ходит прямо в порт 5000 Frigate. Там нет логина, на дашборде по HTTPS браузер такое блокирует, и всё перестаёт
+работать, как только порт закрыт. Только для доверенной локальной сети; обычное подключение выше лучше.
