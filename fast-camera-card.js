@@ -22,7 +22,7 @@ const I18N = {
         o_auto: 'Auto', o_on: 'Show', o_off: 'Hide', o_expand: 'Expand', o_fullscreen: 'Fullscreen', o_none: 'Nothing' ,
         ctlNA: '{n}: unavailable', ctlOn: 'Turn on “{n}”?', ctlOff: 'Turn off “{n}”?', ctlOpen: 'Open “{n}”?', ctlClose: 'Close “{n}”?', ctlPress: 'Run “{n}”?', yesRun: 'Run', yesOpen: 'Open', yesClose: 'Close', level: 'level',
         sec_buttons: 'Buttons on the picture', edh_buttons: 'Floodlight, siren, talk or any entity (light, switch, lock, cover, button, script, number…). Order = order in the top bar; what does not fit goes to ⋮.',
-        add: 'Add a button…', p_talk: 'Talk (two-way audio)', p_entity: 'Any entity', g_cam: 'this camera', o_none_sel: '— none (no button) —', o_self: 'its own level (brightness / volume)', o_card: 'this card\'s live stream',
+        add: 'Add a button…', p_talk: 'Talk (two-way audio)', p_entity: 'Any entity', g_cam: 'this camera', o_none_sel: '— none (no button) —', o_self: 'its own level (brightness / volume)', o_card: 'this card\'s live stream', o_stream: 'go2rtc stream by name…', ed_c_stream: 'go2rtc stream name',
         o_bar: 'Top bar (extra ones go to ⋮)', o_menu: '⋮ menu', o_no: 'No', o_yes: 'Always', o_cf_on: 'Only before turning on', o_act_def: 'Default for this entity type', o_toggle: 'On / off', o_aon: 'Turn on / open only', o_press: 'Press / run', o_hold: 'On while held',
         ed_c_entity: 'Entity', ed_c_source: 'Speak to (stream or camera)', ed_c_level: 'Slider', ed_c_level_from: 'Brightness before turning on, from', ed_c_confirm: 'Ask first', ed_c_duration: 'Switch off after, s (0 = never)', ed_c_place: 'Where', ed_c_name: 'Name', ed_c_icon: 'Icon', ed_c_action: 'Tap does',
         edh_c_level: 'brightness / volume / position — its own, or another entity (number, media_player)' },
@@ -40,7 +40,7 @@ const I18N = {
         o_auto: 'Авто', o_on: 'Показывать', o_off: 'Скрыть', o_expand: 'Развернуть', o_fullscreen: 'На весь экран', o_none: 'Ничего' ,
         ctlNA: '{n}: недоступно', ctlOn: 'Включить «{n}»?', ctlOff: 'Выключить «{n}»?', ctlOpen: 'Открыть «{n}»?', ctlClose: 'Закрыть «{n}»?', ctlPress: 'Выполнить «{n}»?', yesRun: 'Выполнить', yesOpen: 'Открыть', yesClose: 'Закрыть', level: 'уровень',
         sec_buttons: 'Кнопки на картинке', edh_buttons: 'Прожектор, сирена, разговор или любая сущность (свет, выключатель, замок, ворота, кнопка, скрипт, number…). Порядок = порядок в панели; что не поместилось, уходит в ⋮.',
-        add: 'Добавить кнопку…', p_talk: 'Разговор (двусторонний звук)', p_entity: 'Любая сущность', g_cam: 'эта камера', o_none_sel: '— нет (кнопки нет) —', o_self: 'свой уровень (яркость / громкость)', o_card: 'живой поток этой карточки',
+        add: 'Добавить кнопку…', p_talk: 'Разговор (двусторонний звук)', p_entity: 'Любая сущность', g_cam: 'эта камера', o_none_sel: '— нет (кнопки нет) —', o_self: 'свой уровень (яркость / громкость)', o_card: 'живой поток этой карточки', o_stream: 'поток go2rtc по имени…', ed_c_stream: 'Имя потока go2rtc',
         o_bar: 'Верхняя панель (лишние уходят в ⋮)', o_menu: 'Меню ⋮', o_no: 'Нет', o_yes: 'Всегда', o_cf_on: 'Только перед включением', o_act_def: 'Как принято для типа сущности', o_toggle: 'Вкл / выкл', o_aon: 'Только включить / открыть', o_press: 'Нажать / выполнить', o_hold: 'Включено, пока держишь',
         ed_c_entity: 'Сущность', ed_c_source: 'Куда говорить (поток или камера)', ed_c_level: 'Ползунок', ed_c_level_from: 'Яркость до включения брать из', ed_c_confirm: 'Спрашивать', ed_c_duration: 'Выключить через, с (0 = нет)', ed_c_place: 'Где', ed_c_name: 'Название', ed_c_icon: 'Иконка', ed_c_action: 'Тап делает',
         edh_c_level: 'яркость / громкость / положение — своя или другой сущности (number, media_player)' },
@@ -1239,7 +1239,7 @@ class FastCameraCard extends HTMLElement {
     this._viz = ctx; draw(); }
   _vizStop() { cancelAnimationFrame(this._vizRaf); this._vizRaf = 0; if (this._viz) { try { this._viz.close(); } catch (_) {} this._viz = null; } }
   _talkRoute() { const t = this._talkCtl?.cfg.source; if (!this._talkCtl) return null;
-    const s = typeof t === 'string' && t && t !== 'card' && t !== 'auto' ? t : this.subSrc; if (!s || (this._noFrigate && !/^camera\./.test(s))) return null;   // `talk:` = go2rtc stream (Frigate) or camera entity with a speaker backchannel
+    const s = typeof t === 'string' && t && t !== 'card' && t !== 'auto' && t !== 'stream' ? t : this.subSrc; if (!s || (this._noFrigate && !/^camera\./.test(s))) return null;   // `talk:` = go2rtc stream (Frigate) or camera entity with a speaker backchannel
     if (/^camera\./.test(s)) return { entity: s };   // HA's own go2rtc
     const q = `src=${encodeURIComponent(s)}`;
     return { wsUrl: () => this.base ? Promise.resolve(`${this.base.ws}/live/webrtc/api/ws?${q}`)
@@ -1802,7 +1802,7 @@ class FastCameraCardEditor extends HTMLElement {
         { name: 'pinch_popup', selector: bool }, { name: 'rotate_fullscreen', selector: bool }, { name: 'muted', selector: bool }, { name: 'ui_timeout', selector: num(0, 120) }]),
       sec('sec_advanced', [{ name: 'hide_grace', selector: num(0, 60, 0.5) }, { name: 'offline_after', selector: num(3, 60) }, { name: 'url', selector: txt }])];
     const t = v => v === true || v === 'true' ? 'on' : v === false || v === 'false' ? 'off' : 'auto', c = this._c;
-    this._f.hass = this._hass;
+    this._f.hass = this._hh();
     const full = { ...FCC_DEFAULTS, ...c }, ob = fccBlock(c); if (c.timeline === false && c.show_timeline == null) full.show_timeline = false; if (c.events === false && c.show_events == null) full.show_events = false; if (ob) for (const [k, flat] of Object.entries(FCC_NVR)) if (ob[k] !== undefined) full[flat] = ob[k];
     const frig = {}; for (const [k, flat] of Object.entries(FCC_NVR)) frig[k] = full[flat];
     Object.assign(frig, { ptz: t(frig.ptz), ptz_zoom: t(frig.ptz_zoom), timeline_window: String(frig.timeline_window ?? FCC_DEFAULTS.timeline_window), instance: frig.instance || '' });
@@ -1826,7 +1826,7 @@ class FastCameraCardEditor extends HTMLElement {
       this._cwa.addEventListener('value-changed', e => { const p = e.detail.value?.add; if (!p) return;
         const it = p === 'entity' ? { entity: '' } : { preset: p, ...(p === 'talk' ? { source: 'card' } : { entity: (fccCandidates(h, cam, FCC_PRESETS[p].domains, FCC_PRESETS[p].prefer)[0] || {}).id || '' }), ...(p === 'light' ? { level: 'self' } : {}) };
         this._ctlCommit([...this._ctlList(), it]); }); }
-    this._cwa.hass = h; this._cwa.data = { add: '' };
+    this._cwa.hass = this._hh(); this._cwa.data = { add: '' };
     this._cwa.schema = [{ name: 'add', selector: { select: { mode: 'dropdown', options: [['light', T('light')], ['siren', T('siren')], ['talk', T('p_talk')], ['entity', T('p_entity')]].map(([value, label]) => ({ value, label })) } } }];
     const list = this._ctlList(), forms = this._cwl.children;
     while (forms.length > list.length) this._cwl.lastChild.remove();
@@ -1851,9 +1851,9 @@ class FastCameraCardEditor extends HTMLElement {
       const cf = { name: 'confirm', selector: sel([['no', T('o_no')], ['yes', T('o_yes')], ['on', T('o_cf_on')]]) };
       let schema;
       if (it.preset === 'talk') {
-        const src = [['card', T('o_card')], ...cands(['camera']).filter(([id]) => id !== cam)];
-        if (it.source && !src.some(([v]) => v === it.source)) src.push([it.source, it.source]);
-        schema = [{ name: 'source', selector: sel(src, true) }, { name: 'level', selector: sel(lvOpts(false, P.lprefer)) }];
+        const src = [['card', T('o_card')], ...cands(['camera']).filter(([id]) => id !== cam), ['stream', T('o_stream')]];
+        const isStream = it.source === 'stream' || (it.source && !src.some(([v]) => v === it.source));
+        schema = [{ name: 'source', selector: sel(src) }, ...(isStream ? [{ name: 'stream', selector: { text: {} } }] : []), { name: 'level', selector: sel(lvOpts(false, P.lprefer)) }];
       } else if (P) {
         const e = [none, ...cands(P.domains, P.prefer)]; if (ent && !e.some(([v]) => v === ent)) e.push([ent, ent]);
         schema = [{ name: 'entity', selector: sel(e) }, { name: 'level', selector: sel(lvOpts(!!A?.lvl, P.lprefer)) },
@@ -1866,11 +1866,14 @@ class FastCameraCardEditor extends HTMLElement {
           ...(A?.lvl || it.level ? [{ name: 'level', selector: sel(lvOpts(!!A?.lvl)) }] : [{ name: 'level', selector: sel(lvOpts(false)) }]),
           cf, { name: 'duration', selector: { number: { min: 0, max: 3600, step: 1, mode: 'box' } } }, place];
       }
-      f.hass = h; f.schema = schema;
+      f.hass = this._hh(); f.schema = schema;
       const cfv = it.confirm ?? P?.confirm ?? false;
       f.data = { ...it, entity: ent, level: it.level === true ? 'self' : it.level || '', level_from: it.level_from || '', place: it.place || 'bar', action: it.action || '', duration: it.duration || 0,
-        confirm: cfv === true ? 'yes' : cfv === 'on' ? 'on' : 'no', source: it.source || '' }; });
+        confirm: cfv === true ? 'yes' : cfv === 'on' ? 'on' : 'no', source: it.source || '', stream: '' };
+      if (it.preset === 'talk' && it.source && it.source !== 'card' && it.source !== 'stream' && !/^camera\./.test(it.source)) Object.assign(f.data, { source: 'stream', stream: it.source }); });
   }
+  // ha-form and its selectors call hass.localize; outside HA's own edit dialog it can be missing — give them a fallback
+  _hh() { const h = this._hass; if (typeof h?.localize === 'function') return h; if (this._hhSrc !== h) { this._hhSrc = h; this._hhv = { ...h, localize: (k, ...a) => '' }; } return this._hhv; }
   _ctlList() { const v = this._c.controls; return (Array.isArray(v) ? v : fccCtlItems(v).map(({ id, ...x }) => x)).map(x => typeof x === 'string' ? (x.includes('.') ? { entity: x } : { preset: x }) : { ...x }); }
   // only what differs from the defaults goes to YAML
   _ctlClean(x) { const P = FCC_PRESETS[x.preset], o = { ...x };
@@ -1879,7 +1882,8 @@ class FastCameraCardEditor extends HTMLElement {
     if (o.place === 'bar') delete o.place; if (!+o.duration) delete o.duration; else o.duration = +o.duration;
     for (const k of Object.keys(o)) if (o[k] === '' || o[k] == null) delete o[k];
     if (x.preset !== 'light' || o.level !== 'self') delete o.level_from;
-    if (x.preset === 'talk') delete o.entity; else delete o.source;
+    if (x.preset === 'talk') { delete o.entity; if (o.source === 'stream') o.source = (x.stream || '').trim() || 'stream'; } else delete o.source;
+    delete o.stream;
     return o; }
   _ctlCommit(l) { this._c = { ...this._c, controls: l.map(x => this._ctlClean(x)) }; this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: this._c }, bubbles: true, composed: true })); this._render(); }
   // config written before v1.27 (flat light / siren / talk / volume … keys): rewrite it as `controls:` once, with what the card found automatically written out
