@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.28.0';
+const FCC_VERSION = '1.29.0';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -9,7 +9,7 @@ const CODECS = () => ['avc1.640029','avc1.64002A','avc1.640033','hvc1.1.6.L153.B
 
 const I18N = {
   en: { close: 'Close', mute: 'Sound', media: 'Events', exp: 'Expand (HD)', full: 'Fullscreen (HD)', live: 'Back to live', reload: 'Refresh', toEvents: 'Back to events',
-        events: 'Events', sec: 's', evCnt: 'tap to hide / show on the timeline', pause: 'Pause', play: 'Play', recLoad: 'Loading recording', noRec: 'No recording here', jump: 'no recording until', live: 'LIVE', now: 'now', back10: 'Back 10 s', fwd10: 'Forward 10 s', win: { 3600: '1 h', 21600: '6 h', 86400: '24 h' }, um: 'min', uh: 'h', ud: 'd', today: 'Today', day: 'Day', noSignal: 'No signal', retry: 'Retry', reconn: 'Reconnecting in {n} s…', conn: 'Connecting…', snap: 'Save photo', pip: 'Picture in picture', pipHint: 'Go to the home screen — the video stays in a mini window', more: 'More', saved: 'Photo saved', snapErr: 'Could not take the photo', dzoom: 'Zoom', quality: 'Quality', qauto: 'Auto', collapse: 'Collapse', zin: 'Optical zoom in', zout: 'Optical zoom out', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) or "sd" (a stream) in the card config', haOnly: 'backend: ha (no Frigate) — sd / hd can only be camera entities; go2rtc stream names and URLs need the Frigate integration', noFrigate: 'The Frigate integration is not installed', light: 'Floodlight', lightOn: 'Turn the floodlight on?', lightOff: 'Turn the floodlight off?', yesOn: 'Turn on', yesOff: 'Turn off', cancel: 'Cancel', lightNA: 'Floodlight unavailable', talk: 'Talk (microphone)', talkOn: 'Microphone on — the camera speaker plays your voice', talkHttps: 'The microphone works only over HTTPS — open Home Assistant via https://', talkDenied: 'No access to the microphone — allow it in the browser / app settings', talkNA: 'This camera has no two-way audio (no speaker backchannel)', talkErr: 'Two-way audio failed', talkHint: 'pick another talk source in controls (a go2rtc stream or camera that has one)', edh_talk: 'empty = this card\'s live stream; a go2rtc stream name (Frigate) or a camera entity with a speaker backchannel; false = no microphone button', talkStop: 'Stop talking', vol: 'Speaker volume', bright: 'Brightness', k_person: 'Person', k_vehicle: 'Vehicle', k_animal: 'Animal', k_audio: 'Sound', k_motion: 'Motion', k_other: 'Other', evGo: 'Event', opened: 'Opened', siren: 'Siren', sirenOn: 'Turn the siren on?', sirenOff: 'Turn the siren off?', sirenNA: 'Siren unavailable', sirVol: 'Siren volume', noReolink: 'The Reolink integration is not installed', noReolinkCam: 'This camera has no Reolink recordings (is it a Reolink integration camera?)', noFrigateHint: 'Use backend: ha with camera entities (an RTSP URL can be added as a camera with the Generic Camera integration)',
+        events: 'Events', sec: 's', evCnt: 'tap to hide / show on the timeline', pause: 'Pause', play: 'Play', recLoad: 'Loading recording', noRec: 'No recording here', jump: 'no recording until', live: 'LIVE', now: 'now', back10: 'Back 10 s', fwd10: 'Forward 10 s', win: { 3600: '1 h', 21600: '6 h', 86400: '24 h' }, um: 'min', uh: 'h', ud: 'd', today: 'Today', day: 'Day', noSignal: 'No signal', retry: 'Retry', reconn: 'Reconnecting in {n} s…', conn: 'Connecting…', snap: 'Save photo', pip: 'Picture in picture', pipHint: 'Go to the home screen — the video stays in a mini window', tapAgain: 'tap again to confirm', pipHttp: 'Quality and buttons in this window need Home Assistant over https', more: 'More', saved: 'Photo saved', snapErr: 'Could not take the photo', dzoom: 'Zoom', quality: 'Quality', qauto: 'Auto', collapse: 'Collapse', zin: 'Optical zoom in', zout: 'Optical zoom out', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) or "sd" (a stream) in the card config', haOnly: 'backend: ha (no Frigate) — sd / hd can only be camera entities; go2rtc stream names and URLs need the Frigate integration', noFrigate: 'The Frigate integration is not installed', light: 'Floodlight', lightOn: 'Turn the floodlight on?', lightOff: 'Turn the floodlight off?', yesOn: 'Turn on', yesOff: 'Turn off', cancel: 'Cancel', lightNA: 'Floodlight unavailable', talk: 'Talk (microphone)', talkOn: 'Microphone on — the camera speaker plays your voice', talkHttps: 'The microphone works only over HTTPS — open Home Assistant via https://', talkDenied: 'No access to the microphone — allow it in the browser / app settings', talkNA: 'This camera has no two-way audio (no speaker backchannel)', talkErr: 'Two-way audio failed', talkHint: 'pick another talk source in controls (a go2rtc stream or camera that has one)', edh_talk: 'empty = this card\'s live stream; a go2rtc stream name (Frigate) or a camera entity with a speaker backchannel; false = no microphone button', talkStop: 'Stop talking', vol: 'Speaker volume', bright: 'Brightness', k_person: 'Person', k_vehicle: 'Vehicle', k_animal: 'Animal', k_audio: 'Sound', k_motion: 'Motion', k_other: 'Other', evGo: 'Event', opened: 'Opened', siren: 'Siren', sirenOn: 'Turn the siren on?', sirenOff: 'Turn the siren off?', sirenNA: 'Siren unavailable', sirVol: 'Siren volume', noReolink: 'The Reolink integration is not installed', noReolinkCam: 'This camera has no Reolink recordings (is it a Reolink integration camera?)', noFrigateHint: 'Use backend: ha with camera entities (an RTSP URL can be added as a camera with the Generic Camera integration)',
         ed_backend: 'Recorder (engine)', o_frigate: 'Frigate', o_reolink: 'Reolink (SD card / NVR)', o_ha: 'None — live only', edh_backend_auto: 'auto now: ',
         ed_entity: 'Camera entity', ed_title: 'Title', ed_sd: 'SD source (tile)', ed_hd: 'HD source (opened)', ed_quality: 'Default quality', ed_slow_link: 'Auto: drop to SD on a slow link',
         ed_snapshot: 'Still picture before video', ed_snapshot_height: 'Still picture height, px (0 = full)', ed_sd_mode: 'SD transport (camera entity)', ed_hd_mode: 'HD transport (camera entity)',
@@ -27,7 +27,7 @@ const I18N = {
         ed_c_entity: 'Entity', ed_c_source: 'Speak to (stream or camera)', ed_c_level: 'Slider', ed_c_level_from: 'Brightness before turning on, from', ed_c_confirm: 'Ask first', ed_c_duration: 'Switch off after, s (0 = never)', ed_c_place: 'Where', ed_c_name: 'Name', ed_c_icon: 'Icon', ed_c_action: 'Tap does',
         edh_c_level: 'brightness / volume / position — its own, or another entity (number, media_player)' },
   ru: { close: 'Закрыть', mute: 'Звук', media: 'События', exp: 'Развернуть (HD)', full: 'На весь экран (HD)', live: 'Назад к live', reload: 'Обновить', toEvents: 'К событиям',
-        events: 'События', sec: 'с', evCnt: 'тап скрывает / показывает на таймлайне', pause: 'Пауза', play: 'Воспроизвести', recLoad: 'Загрузка записи', noRec: 'Здесь нет записи', jump: 'нет записи до', live: 'LIVE', now: 'сейчас', back10: 'Назад 10 с', fwd10: 'Вперёд 10 с', win: { 3600: '1 ч', 21600: '6 ч', 86400: '24 ч' }, um: 'мин', uh: 'ч', ud: 'д', today: 'Сегодня', day: 'День', noSignal: 'Нет сигнала', retry: 'Повторить', reconn: 'Переподключение через {n} с…', conn: 'Подключение…', snap: 'Сохранить фото', pip: 'Картинка в картинке', pipHint: 'Сверните приложение (Домой) — видео останется в мини-окне', more: 'Ещё', saved: 'Фото сохранено', snapErr: 'Не удалось сделать фото', dzoom: 'Зум', quality: 'Качество', qauto: 'Авто', collapse: 'Свернуть', zin: 'Приблизить (объектив)', zout: 'Отдалить (объектив)', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) или "sd" (поток) в настройках карточки', haOnly: 'backend: ha (без Frigate) — в sd / hd можно указывать только камеры; имена потоков go2rtc и адреса идут через интеграцию Frigate', noFrigate: 'Интеграция Frigate не установлена', light: 'Прожектор', lightOn: 'Включить прожектор?', lightOff: 'Выключить прожектор?', yesOn: 'Включить', yesOff: 'Выключить', cancel: 'Отмена', lightNA: 'Прожектор недоступен', talk: 'Говорить (микрофон)', talkOn: 'Микрофон включён — камера воспроизводит ваш голос', talkHttps: 'Микрофон работает только по HTTPS — откройте Home Assistant через https://', talkDenied: 'Нет доступа к микрофону — разрешите его в настройках браузера / приложения', talkNA: 'У этой камеры нет двустороннего звука (нет обратного аудиоканала)', talkErr: 'Не удалось включить двусторонний звук', talkHint: 'выберите в controls другой источник звука (поток go2rtc или камеру, где он есть)', edh_talk: 'пусто = живой поток этой карточки; имя потока go2rtc (Frigate) или камера с обратным аудиоканалом; false = без кнопки микрофона', talkStop: 'Выключить микрофон', vol: 'Громкость динамика', bright: 'Яркость', k_person: 'Человек', k_vehicle: 'Транспорт', k_animal: 'Животное', k_audio: 'Звук', k_motion: 'Движение', k_other: 'Другое', evGo: 'Событие', opened: 'Открыто', siren: 'Сирена', sirenOn: 'Включить сирену?', sirenOff: 'Выключить сирену?', sirenNA: 'Сирена недоступна', sirVol: 'Громкость сирены', noReolink: 'Интеграция Reolink не установлена', noReolinkCam: 'У этой камеры нет записей Reolink (это камера интеграции Reolink?)', noFrigateHint: 'Используйте backend: ha и камеры HA (RTSP-адрес можно добавить камерой через интеграцию Generic Camera)',
+        events: 'События', sec: 'с', evCnt: 'тап скрывает / показывает на таймлайне', pause: 'Пауза', play: 'Воспроизвести', recLoad: 'Загрузка записи', noRec: 'Здесь нет записи', jump: 'нет записи до', live: 'LIVE', now: 'сейчас', back10: 'Назад 10 с', fwd10: 'Вперёд 10 с', win: { 3600: '1 ч', 21600: '6 ч', 86400: '24 ч' }, um: 'мин', uh: 'ч', ud: 'д', today: 'Сегодня', day: 'День', noSignal: 'Нет сигнала', retry: 'Повторить', reconn: 'Переподключение через {n} с…', conn: 'Подключение…', snap: 'Сохранить фото', pip: 'Картинка в картинке', pipHint: 'Сверните приложение (Домой) — видео останется в мини-окне', tapAgain: 'нажмите ещё раз для подтверждения', pipHttp: 'Качество и кнопки в окне доступны, только если HA открыт по https', more: 'Ещё', saved: 'Фото сохранено', snapErr: 'Не удалось сделать фото', dzoom: 'Зум', quality: 'Качество', qauto: 'Авто', collapse: 'Свернуть', zin: 'Приблизить (объектив)', zout: 'Отдалить (объектив)', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) или "sd" (поток) в настройках карточки', haOnly: 'backend: ha (без Frigate) — в sd / hd можно указывать только камеры; имена потоков go2rtc и адреса идут через интеграцию Frigate', noFrigate: 'Интеграция Frigate не установлена', light: 'Прожектор', lightOn: 'Включить прожектор?', lightOff: 'Выключить прожектор?', yesOn: 'Включить', yesOff: 'Выключить', cancel: 'Отмена', lightNA: 'Прожектор недоступен', talk: 'Говорить (микрофон)', talkOn: 'Микрофон включён — камера воспроизводит ваш голос', talkHttps: 'Микрофон работает только по HTTPS — откройте Home Assistant через https://', talkDenied: 'Нет доступа к микрофону — разрешите его в настройках браузера / приложения', talkNA: 'У этой камеры нет двустороннего звука (нет обратного аудиоканала)', talkErr: 'Не удалось включить двусторонний звук', talkHint: 'выберите в controls другой источник звука (поток go2rtc или камеру, где он есть)', edh_talk: 'пусто = живой поток этой карточки; имя потока go2rtc (Frigate) или камера с обратным аудиоканалом; false = без кнопки микрофона', talkStop: 'Выключить микрофон', vol: 'Громкость динамика', bright: 'Яркость', k_person: 'Человек', k_vehicle: 'Транспорт', k_animal: 'Животное', k_audio: 'Звук', k_motion: 'Движение', k_other: 'Другое', evGo: 'Событие', opened: 'Открыто', siren: 'Сирена', sirenOn: 'Включить сирену?', sirenOff: 'Выключить сирену?', sirenNA: 'Сирена недоступна', sirVol: 'Громкость сирены', noReolink: 'Интеграция Reolink не установлена', noReolinkCam: 'У этой камеры нет записей Reolink (это камера интеграции Reolink?)', noFrigateHint: 'Используйте backend: ha и камеры HA (RTSP-адрес можно добавить камерой через интеграцию Generic Camera)',
         ed_backend: 'Запись (движок)', o_frigate: 'Frigate', o_reolink: 'Reolink (SD-карта / NVR)', o_ha: 'Нет — только живое видео', edh_backend_auto: 'авто сейчас: ',
         ed_entity: 'Камера', ed_title: 'Название', ed_sd: 'SD-источник (плитка)', ed_hd: 'HD-источник (развёрнуто)', ed_quality: 'Качество по умолчанию', ed_slow_link: 'Авто: переходить на SD при слабой связи',
         ed_snapshot: 'Снимок до видео', ed_snapshot_height: 'Высота снимка, px (0 = полный)', ed_sd_mode: 'Транспорт SD (для сущности камеры)', ed_hd_mode: 'Транспорт HD (для сущности камеры)',
@@ -671,6 +671,7 @@ class FastCameraCard extends HTMLElement {
       .bar [data-c].on{background:color-mix(in srgb,var(--cc) 82%,transparent);filter:none}.menu [data-c].on ha-icon{color:var(--cc)}
       .tiny .ui,.tiny .name,.tiny .st,.tiny .toast,.tiny .pbt,.tiny .ld,.tiny .menu,.tiny .off-ov button{display:none!important}
       .tiny .stage{transform:none!important}
+      .tb{display:none}.tiny .tb{display:block;position:absolute;left:4px;top:4px;z-index:5;font:600 10px system-ui,sans-serif;line-height:1.3;color:#fff;background:#0009;padding:1px 5px;border-radius:7px;pointer-events:none}   /* mini window (HA app PiP): state only, taps go to the system there */
       .tiny img,.tiny video,.tiny canvas.pbf{object-fit:cover!important}
       /* same without JS: in the app's PiP the page scripts may be paused, the CSS still applies */
       @media (max-width:480px) and (max-height:280px){
@@ -773,6 +774,11 @@ class FastCameraCard extends HTMLElement {
       .exp:not(.norec) .pad,.full:not(.norec) .pad,.zoom:not(.norec) .pad,.exp:not(.norec) .oz,.full:not(.norec) .oz,.zoom:not(.norec) .oz{bottom:calc(var(--tlh,72px) + 14px)}   /* above the timeline, whatever its height */
       .notl .pad,.notl .oz{bottom:8px!important}
       /* phone fullscreen: keep the controls out of the system gesture strips (home swipe at the bottom, back swipe at the sides) */
+      /* phone fullscreen: keep the top buttons out of the camera cutout / status area — the browser reports it (viewport-fit=cover) as safe-area insets; where it reports none, a margin of the usual punch-hole size */
+      @media (pointer:coarse) and (orientation:portrait){ .box.full{--gt:max(30px,env(safe-area-inset-top,0px));--gx:max(4px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))} }
+      @media (pointer:coarse) and (orientation:landscape){ .box.full{--gt:max(4px,env(safe-area-inset-top,0px));--gx:max(36px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))} }
+      .box.full .bar{top:var(--gt,4px);left:var(--gx,4px);right:var(--gx,4px)}
+      .box.full :is(.menu,.pop){top:calc(42px + var(--gt,4px))} .box.full .menu{right:calc(4px + var(--gx,4px))} .box.full .st{top:calc(52px + var(--gt,4px));right:calc(4px + var(--gx,4px))}
       @media (pointer:coarse){ .box.full{--gb:max(32px,env(safe-area-inset-bottom,0px));--gs:max(20px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))}
         .full .tl{bottom:var(--gb);left:var(--gs);right:var(--gs)}
         .full:not(.norec):not(.notl) :is(.pad,.oz,.tkb){bottom:calc(var(--tlh,72px) + 14px + var(--gb))}
@@ -871,6 +877,7 @@ class FastCameraCard extends HTMLElement {
       <div class="stage"><img><video class="sub" muted playsinline poster="${NOPOSTER}"></video><video class="hd" muted playsinline poster="${NOPOSTER}"></video><canvas class="pbf"></canvas><video class="pbv" muted playsinline poster="${NOPOSTER}"></video><video class="pbq" muted playsinline poster="${NOPOSTER}"></video></div>
       <div class="ld"><div class="sp"></div><div class="pg"></div></div><div class="pbt"></div>
       <div class="off-ov"><div class="ic"><ha-icon icon="mdi:video-off-outline"></ha-icon></div><div class="t1">${T('noSignal')}</div><div class="t2"></div><button data-a="retry"><ha-icon icon="mdi:refresh"></ha-icon>&nbsp;${T('retry')}</button></div>
+      <div class="tb"></div>
       <div class="ui"><div class="tmr"></div><button class="cpp" data-t="pp"><ha-icon icon="mdi:pause"></ha-icon></button>
         <div class="bar">
           <button data-a="mute" title="${T('mute')}"><ha-icon icon="mdi:volume-off"></ha-icon></button>
@@ -918,6 +925,7 @@ class FastCameraCard extends HTMLElement {
     this.muted = true; this.z = { s: 1, x: 0, y: 0 };   // real start value comes from `muted` in _start
     r.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); this._act(b.dataset.a); this._showUi(this._menuOn || !!this._popK); }));
     if (!(document.pictureInPictureEnabled && HTMLVideoElement.prototype.requestPictureInPicture)) $('.box').dataset.pip = window.externalAppV2 || window.externalApp ? 'app' : 'no';   // HA Android app: no web PiP API, the app itself does PiP from fullscreen
+    if (window.documentPictureInPicture && /Firefox\//.test(navigator.userAgent)) this.shadowRoot.querySelectorAll('video').forEach(v => v.setAttribute('disablepictureinpicture', ''));   // Firefox: hide its own PiP toggle on the video (bare window, no quality / buttons) — the card's PiP button opens ours
     $('.box').addEventListener('pointerdown', e => { if (this._popK && !e.composedPath().some(x => x.classList?.contains('pop') || (x.dataset?.a && x.dataset.a === this._popK))) { e.stopPropagation(); this._pop(null); } }, true);   // a tap outside closes the slider
     { const p = $('.pop'), rg = p.querySelector('input'), unit = () => this._popVal(this._popK).unit;
       ['pointerdown', 'pointerup', 'pointermove', 'dblclick', 'wheel', 'touchstart', 'touchmove'].forEach(t => p.addEventListener(t, e => e.stopPropagation()));
@@ -970,7 +978,9 @@ class FastCameraCard extends HTMLElement {
   _tinyChk() { const vv = window.visualViewport, w = vv?.width || innerWidth, h = vv?.height || innerHeight;
     const t = (this.mode === 'full' || matchMedia('(display-mode: picture-in-picture)').matches) && w <= 480 && h <= 280;
     if (t === this.box.classList.contains('tiny')) return;
-    this.box.classList.toggle('tiny', t); if (t) { this._menu?.(false); this.ui.classList.remove('on'); clearTimeout(this._uit); } }
+    this.box.classList.toggle('tiny', t); clearInterval(this._tbIv); if (t) { this._tbUpd(); this._tbIv = setInterval(() => this._tbUpd(), 1000); }
+    if (t) { this._menu?.(false); this.ui.classList.remove('on'); clearTimeout(this._uit); } }
+  _tbUpd() { const e = this.shadowRoot.querySelector('.tb'); if (e) e.textContent = (this._talkOn ? '🎙 ' : '') + (this.muted ? '🔇' : '🔊') + ' ' + (this._pb ? 'REC' : this._curVideo() === this.hdV ? 'HD' : 'SD'); }
   _dbl() { const d = this.c.double_tap; if (d === 'none') return; this._setMode(this.mode === 'tile' || !this.mode ? (d === 'fullscreen' ? 'full' : 'exp') : 'tile'); }   // double tap / double click
   _onOrient(landscape, force) {
     if (!this.c.rotate_fullscreen) return;
@@ -1232,7 +1242,8 @@ class FastCameraCard extends HTMLElement {
       || (c.show_events !== false && !b.classList.contains('noevents')) || (c.show_quality !== false && !b.classList.contains('nohd')) || (this._ctls || []).some(x => x.mb && !x.mb.hidden);
     this.shadowRoot.querySelector('[data-a=more]').classList.toggle('empty', !any); }
   _menu(on) { this._menuOn = on; this.shadowRoot.querySelector('.menu').classList.toggle('on', on); this.shadowRoot.querySelector('[data-a=more]').classList.toggle('act', on); this._showUi(on); }
-  _toast(t, ms = 2200) { const e = this.shadowRoot.querySelector('.toast'); e.textContent = t; e.classList.add('on'); clearTimeout(this._tt); this._tt = setTimeout(() => e.classList.remove('on'), ms); }
+  _toast(t, ms = 2200) { const pt = this._dpw?.document.querySelector('.tst'); if (pt) { pt.textContent = t; pt.classList.add('on'); clearTimeout(this._dptt); this._dptt = setTimeout(() => pt.classList.remove('on'), ms); }
+    const e = this.shadowRoot.querySelector('.toast'); e.textContent = t; e.classList.add('on'); clearTimeout(this._tt); this._tt = setTimeout(() => e.classList.remove('on'), ms); }
   _inPip() { if (this._dpw) return true; const p = this.shadowRoot.pictureInPictureElement;   /* document's one is retargeted to the outer host */ return !!p && [this.subV, this.hdV, this.pbV].includes(p); }
   // the video on screen now: recording, HD, or the sub-stream
   _curVideo() { if (this._pb) return this.pbV; if (this.hd?.live && this.hdV.videoWidth) return this.hdV; return this.subV; }
@@ -1244,18 +1255,38 @@ class FastCameraCard extends HTMLElement {
       if (this._dpw) return this._dpw.close();
       if (this._inPip()) return await document.exitPictureInPicture();
       const v = this._curVideo(); if (!v.videoWidth) return this._toast(T('loading'));
-      if (window.documentPictureInPicture && (v.srcObject || v.captureStream)) { try { return await this._docPip(v); } catch (e) { console.info('fast-camera-card: document PiP not available, native PiP', e); } }
+      if (window.documentPictureInPicture && (v.srcObject || v.captureStream || v.mozCaptureStream)) { try { return await this._docPip(v); } catch (e) { console.info('fast-camera-card: document PiP not available, native PiP', e); this._toast('PiP: ' + (e.message || e), 4000); } }
+      if (!window.isSecureContext && !this._pipHttpHint) { this._pipHttpHint = true; this._toast(T('pipHttp'), 6000); }   // http: browsers give the window with our buttons (Document PiP) to https pages only
       await v.requestPictureInPicture(); this._pipStart();
     } catch (e) { console.warn('fast-camera-card pip', e); this._toast(T('error') + ': ' + (e.message || e)); } }
-  _pipStart() { this._pipHd = true; if (!this._pb && this._wantHd() && !this.hd?.live) this._startHd(); this._pipSync(); }
-  _pipEnd() { this._pipHd = false; clearInterval(this._pipIv); this._pipIv = null;
+  _pipStart() { this._pipHd = true; this._msOn(); if (!this._pb && this._wantHd() && !this.hd?.live) this._startHd(); this._pipSync(); }
+  _pipEnd() { this._pipHd = false; this._msOff(); clearInterval(this._pipIv); this._pipIv = null;
     if (!this._pb && !this._wantHd()) { clearInterval(this._hdChk); this.hd?.stop(); this._st(''); this._ld(); }
     if (document.visibilityState !== 'visible') this._vis(); }
+  // native PiP window (Android / desktop Chrome, Safari): the browser draws its own buttons from Media Session — pause / play and the microphone (talk)
+  _msOn() { const ms = navigator.mediaSession; if (!ms) return; const set = (a, f) => { try { ms.setActionHandler(a, f); } catch (_) {} };
+    try { ms.metadata = new MediaMetadata({ title: this.c.title || this.cam || "Camera", artist: "Fast Camera Card" }); } catch (_) {}
+    set("play", () => { ms.playbackState = "playing"; if (this._msPaused) return this._msResume(); this._curVideo().play().catch(() => {}); });
+    set("pause", () => { ms.playbackState = "paused"; this._msPause(); });
+    if (this._talkCtl) { set("togglemicrophone", () => { this._act("talk"); setTimeout(() => { try { ms.setMicrophoneActive(!!this._talkOn); } catch (_) {} }, 600); });
+      try { ms.setMicrophoneActive(!!this._talkOn); } catch (_) {} }
+    ms.playbackState = "playing"; }
+  // pause in the PiP window = really stop the camera streams (no traffic, no battery); the window keeps the last frame. Play = back to live.
+  _msPause() { if (this._pb) { this.pbV.pause(); return; }
+    if (this._talkOn) this._talk(false);
+    this._msPaused = true; clearTimeout(this._rt); clearTimeout(this._offT); clearInterval(this._hdChk);
+    for (const st of [this.sub, this.hd]) { if (!st) continue;
+      const vs = [...new Set([st, st.prim, st.fb].map(x => x?.v).filter(Boolean))];
+      for (const v of vs) { const so = v.srcObject; v.pause();
+        Object.defineProperty(v, "srcObject", { configurable: true, get: () => so, set: () => {} }); v.load = () => {}; v.removeAttribute = () => {}; }   // stop the network side only, keep the frame on screen
+      try { st.stop(); } finally { for (const v of vs) { delete v.srcObject; delete v.load; delete v.removeAttribute; } } } }
+  _msResume() { this._msPaused = false; if (this._pb) { this.pbV.play().catch(() => {}); return; } this._startSub(); if (this._wantHd()) this._startHd(); this._pipSync(); }   // not _start(): the page is hidden while in PiP
+  _msOff() { if (this._msPaused) { this._msPaused = false; this._start(); } const ms = navigator.mediaSession; if (!ms) return; for (const a of ["play", "pause", "togglemicrophone"]) { try { ms.setActionHandler(a, null); } catch (_) {} } }
   // keep the PiP picture on the best video: HD once it plays (and the quality wants it), else the sub-stream; recordings as they are
   _pipSync() { if (!this._inPip()) return;
     const tick = () => { if (!this._inPip()) { clearInterval(this._pipIv); this._pipIv = null; return; }
-      const want = this._curVideo();
-      if (this._dpw) return this._dpFeed(want);
+      if (this._msPaused) return; const want = this._curVideo();
+      if (this._dpw) { this._dpFeed(want); return this._dpUi(); }
       const cur = this.shadowRoot.pictureInPictureElement; if (cur === want || this._pipSwap || !want.videoWidth) return;
       this._pipSwap = true; Promise.resolve(want.requestPictureInPicture()).catch(() => {}).finally(() => { this._pipSwap = false; }); };   // swap without a gesture while PiP is open (spec); refused → stays as is
     tick(); if (!this._pipIv) this._pipIv = setInterval(tick, 700); }
@@ -1267,32 +1298,82 @@ class FastCameraCard extends HTMLElement {
     const st = d.createElement('style');
     st.textContent = `html,body{margin:0;height:100%;background:#000;overflow:hidden;font:600 13px system-ui,sans-serif;color:#fff}
       video{width:100%;height:100%;object-fit:contain;display:block;background:#000}
-      .bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;align-items:center;padding:28px 10px 10px;background:linear-gradient(transparent,#000a);opacity:0;transition:opacity .2s}
-      body:hover .bar,.bar.on{opacity:1} .sp{flex:1} .nm{position:fixed;left:10px;top:8px;text-shadow:0 1px 3px #000;opacity:0;transition:opacity .2s} body:hover .nm{opacity:.9}
-      button{all:unset;cursor:pointer;padding:5px 10px;border-radius:14px;background:#0008;border:1px solid #fff3;line-height:1}
-      button:hover{background:#fff3} button.on{background:#fff;color:#000} .q{display:flex;gap:4px} .badge{opacity:.8;font-weight:500}`;
+      .bar{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:28px 8px 8px;background:linear-gradient(transparent,#000b);opacity:0;transition:opacity .2s}
+      .top{position:fixed;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:8px 10px 24px;background:linear-gradient(#000a,transparent);opacity:0;transition:opacity .2s;text-shadow:0 1px 3px #000}
+      body:hover .bar,body:hover .top,body.ui .bar,body.ui .top{opacity:1} .sp{flex:1} .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      button{all:unset;box-sizing:border-box;cursor:pointer;height:32px;min-width:32px;padding:0 9px;border-radius:16px;background:#0008;border:1px solid #fff3;display:inline-flex;align-items:center;justify-content:center;gap:4px;line-height:1}
+      button:hover{background:#fff3} button svg{width:20px;height:20px;fill:currentColor} button[hidden]{display:none}
+      .q button.on{background:#fff;color:#000} .q{display:flex;gap:4px}
+      .b.on{background:#fff;color:#000} .b[data-c].on{background:color-mix(in srgb,var(--cc) 82%,transparent);color:#fff} .b.wait{opacity:.6}
+      .b.arm{background:#d32f2f;color:#fff;border-color:#fff8;animation:fp .6s infinite alternate} @keyframes fp{to{opacity:.6}}
+      .badge{opacity:.85;font-weight:600;padding:2px 6px;border-radius:6px;background:#0007}
+      .tst{position:fixed;left:50%;top:44px;transform:translateX(-50%);max-width:90%;padding:6px 12px;border-radius:10px;background:#000c;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center} .tst.on{opacity:1}`;
     d.head.appendChild(st);
-    d.body.innerHTML = '<video autoplay playsinline></video><div class="nm"></div><div class="bar"><div class="q"></div><span class="badge"></span><span class="sp"></span><button data-m></button></div>';
+    d.body.innerHTML = '<video autoplay playsinline></video><div class="top"><span class="nm"></span><span class="sp"></span><span class="badge"></span></div><div class="tst"></div><div class="bar"><div class="q"></div><span class="sp"></span></div>';
     d.querySelector('.nm').textContent = d.title;
-    const q = d.querySelector('.q');
-    for (const [k, l] of [['auto', T('qauto')], ['hd', 'HD'], ['sd', 'SD']]) { const b = d.createElement('button'); b.dataset.q = k; b.textContent = l; b.onclick = () => { this._setQ(k); this._dpUi(); }; q.appendChild(b); }
-    const mb = d.querySelector('[data-m]'); mb.onclick = () => { this._act('mute'); this._dpUi(); };
-    this._dpw = pw; this._dpv = d.querySelector('video'); this._dpSrc = null;
-    pw.addEventListener('pagehide', () => { this._dpw = null; [this.subV, this.hdV].forEach(v => { v.muted = this.muted; }); if (this.pbV) this.pbV.muted = this.muted; if (this._dpv) this._dpv.srcObject = null; this._dpv = null; this._dpSrc = null; this._pipEnd(); });
+    const q = d.querySelector('.q'), bar = d.querySelector('.bar');
+    for (const [k, l] of [['auto', T('qauto')], ['hd', 'HD'], ['sd', 'SD']]) { const b = d.createElement('button'); b.dataset.q = k; b.textContent = l; b.title = T('quality'); b.onclick = () => { this._setQ(k); this._dpUi(); }; q.appendChild(b); }
+    // the card's own buttons: sound, microphone, every control (floodlight, siren, gate…), photo — same actions, icons copied from the card
+    const R = this.shadowRoot, mk = (a, src) => { const b = d.createElement('button'); b.className = 'b'; b.dataset.a = a; b.title = src?.title || ''; b._src = src; bar.appendChild(b); return b; };
+    for (const a of ['mute', 'talk']) mk(a, R.querySelector(`.bar [data-a=${a}]`)).onclick = () => { if (a === 'mute' && this._dpSilent) return this._dpUnlock(); this._act(a); this._dpUi(); };
+    d.addEventListener('pointerdown', e => { if (!e.target.closest?.('[data-a=mute]')) this._dpUnlock(); }, true);
+    for (const x of this._ctls || []) { const b = mk(x.id, x.bb); b.dataset.c = ''; b.style.setProperty('--cc', x.color);
+      if (x.act === 'hold') { const up = () => { if (b._held) { b._held = false; this._ctlSet(x, false); } };
+        b.onpointerdown = () => { b._held = true; this._ctlSet(x, true); }; b.onpointerup = b.onpointercancel = b.onpointerleave = up; }
+      else b.onclick = () => { this._dpCtl(x); this._dpUi(); }; }
+    mk('snap', R.querySelector('.bar [data-a=snap]')).onclick = () => this._act('snap');
+    let ut; d.addEventListener('pointermove', () => { d.body.classList.add('ui'); clearTimeout(ut); ut = setTimeout(() => d.body.classList.remove('ui'), 2500); });
+    this._dpw = pw; this._dpv = d.querySelector('video'); this._dpSrc = null; this._dpArm = null; this._dpSilent = false;
+    pw.addEventListener('pagehide', () => { this._dpw = null; this._dpSilent = false; this._dpUncap(); [this.subV, this.hdV].forEach(v => { v.muted = this.muted; }); if (this.pbV) this.pbV.muted = this.muted; if (this._dpv) this._dpv.srcObject = null; this._dpv = null; this._dpSrc = null; this._pipEnd(); });
     this._dpUi(); this._pipStart();
   }
+  // a control pressed in the PiP window: the card's sliders / confirm dialogs live in the page, so here it is on / off at the last level,
+  // and a control that asks for confirmation needs a second press within 3 s
+  _dpCtl(x) {
+    const s = this._hass?.states?.[x.e];
+    if (!s || s.state === 'unavailable') return this._toast(T('ctlNA').replace('{n}', this._ctlName(x)));
+    const on = x.act === 'press' || x.act === 'on' ? true : !this._ctlOn(x);
+    const cf = x.confirm === true || (x.confirm === 'on' && on) || (x.confirm === 'off' && !on);
+    if (cf && this._dpArm !== x.id) { this._dpArm = x.id; clearTimeout(this._dpArmT); this._dpArmT = setTimeout(() => { this._dpArm = null; this._dpUi(); }, 3000);
+      return this._toast(`${this._ctlName(x)}: ${T('tapAgain')}`, 3000); }
+    this._dpArm = null; clearTimeout(this._dpArmT);
+    let lv = null; if (on && x.act !== 'press') { const L = this._ctlLv(x); if (L && (!L.self || L.A.onData)) lv = this._ctlLvVal(x).v; }
+    this._ctlSet(x, on, lv); }
+  _dpIco(src) { const hi = src?.querySelector('ha-icon'), sv = hi?.shadowRoot?.querySelector('ha-svg-icon');
+    return sv?.path || sv?.shadowRoot?.querySelector('path')?.getAttribute('d') || ''; }
   _dpUi() { const d = this._dpw?.document; if (!d) return;
     d.querySelectorAll('[data-q]').forEach(b => b.classList.toggle('on', b.dataset.q === this._qual));
-    d.querySelector('[data-m]').textContent = this.muted ? '🔇' : '🔊';
-    d.querySelector('.badge').textContent = this._pb ? '' : this._dpSrc === this.hdV ? 'HD' : 'SD';
-    if (this._dpv) this._dpv.muted = this.muted; [this.subV, this.hdV, this.pbV].forEach(v => { v.muted = true; });   /* sound only from the PiP window, never twice */ }
+    d.querySelectorAll('.b').forEach(b => { const src = b._src, a = b.dataset.a;
+      b.hidden = a === 'talk' ? !this._talkCtl : !!src && !src.dataset.c && getComputedStyle(src).display === 'none';
+      if (a === 'mute') b.classList.toggle('on', !this.muted);
+      else if (b.dataset.c !== undefined) b.classList.toggle('on', !!this._ctlOn(this._ctlById(a)));
+      else if (src) ['on', 'wait'].forEach(k => b.classList.toggle(k, src.classList.contains(k)));
+      b.classList.toggle('arm', this._dpArm === a);
+      const p = this._dpIco(src); if (p && b._p !== p) { b._p = p; b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${p}"/></svg>`; }
+      else if (!p && !b._p && !b.textContent) b.textContent = (b.title || a).slice(0, 12); });
+    d.querySelector('.badge').textContent = this._pb ? '▶ REC' : this._dpSrc === this.hdV ? 'HD' : 'SD';
+    if (this._dpv) this._dpv.muted = this.muted || !!this._dpSilent;
+    if (this._dpSilent) this._audio(); else [this.subV, this.hdV, this.pbV].forEach(v => { if (v) v.muted = true; });   /* sound from one place only: the window, or the card until the window may play it */ }
+  _dpUnlock() { const pv = this._dpv; if (!this._dpSilent || !pv) return; pv.muted = false;
+    pv.play().then(() => { this._dpSilent = false; this._dpUi(); }).catch(() => { pv.muted = true; }); }
+  _dpUncap() { (this._dpCaps || []).forEach(m => m.getTracks().forEach(t => t.stop())); this._dpCaps = []; }   // streams we captured from MSE / HLS videos (never the card's own WebRTC streams)
+  _dpMs(v) { if (v.srcObject instanceof MediaStream) return v.srcObject;   // WebRTC: as is
+    let m = null; try { m = v.captureStream ? v.captureStream() : v.mozCaptureStream(); } catch (_) {}   // Firefox: mozCaptureStream
+    if (m) (this._dpCaps = this._dpCaps || []).push(m); return m; }
+  // the window's stream: picture from the video on screen, sound from it — or, when it has none (Frigate HD over WebRTC is often video-only), from the sub-stream
   _dpFeed(v) { const pv = this._dpv; if (!pv || !v.videoWidth) return;
+    const keyOf = x => x ? x.srcObject || x.currentSrc : null;
+    const hasA = x => x.srcObject instanceof MediaStream ? x.srcObject.getAudioTracks().length > 0 : (x.webkitAudioDecodedByteCount ?? (x.mozHasAudio ? 1 : 0)) > 0 || !!x.audioTracks?.length;
+    const au = this._pb || hasA(v) ? v : this.subV !== v && this.subV.videoWidth && hasA(this.subV) ? this.subV : v;
     const live = pv.srcObject?.getVideoTracks?.().some(t => t.readyState === 'live');
-    if (this._dpSrc === v && live && this._dpKey === (v.srcObject || v.currentSrc)) return;
-    let ms = null; try { ms = v.srcObject instanceof MediaStream ? v.srcObject : v.captureStream(); } catch (_) {}
-    if (!ms) return;
-    this._dpSrc = v; this._dpKey = v.srcObject || v.currentSrc; pv.srcObject = ms; pv.muted = this.muted;
-    pv.play().catch(() => { if (this.muted) return; this._act('mute'); pv.muted = true; pv.play().catch(() => {}); });   // sound needs a click in the window: start muted, 🔊 turns it on
+    const key = keyOf(v) + '|' + keyOf(au);
+    if (this._dpSrc === v && live && this._dpKey === key) return;
+    this._dpUncap();
+    const ms = this._dpMs(v); if (!ms) return;
+    const am = au === v ? ms : this._dpMs(au);
+    const out = new MediaStream([...ms.getVideoTracks(), ...(am || ms).getAudioTracks()]);
+    this._dpSrc = v; this._dpKey = key; pv.srcObject = out; pv.muted = this.muted;
+    pv.play().catch(() => { if (this.muted) return; this._dpSilent = true; pv.muted = true; pv.play().catch(() => {}); this._dpUi(); });   // the window may not start with sound: the card keeps playing it until a click in the window
     this._dpUi(); }
   // photo of the current frame, full resolution: recording frame / HD frame / a fresh full-size camera picture (the sub-stream is small)
   async _snap() {
@@ -1581,7 +1662,7 @@ class FastCameraCard extends HTMLElement {
   _pbDrop(n) { if (this._pbNext === n) this._pbNext = null; n?.hls?.destroy(); const q = this.pbQ; q.onplaying = q.onloadedmetadata = null; q.pause(); q.removeAttribute('src'); q.load(); }
   // sound follows what is on screen (like YouTube / UniFi Protect): the recording while one plays, else the live stream — never both;
   // the Document PiP window, when open, is the only one with sound (_dpUi)
-  _audio(gesture) { if (this._dpw) return; const pb = !!this._pb, clip = this.view?.classList.contains('on');
+  _audio(gesture) { if (this._dpw && !this._dpSilent) return; const pb = !!this._pb, clip = this.view?.classList.contains('on');
     [this.subV, this.hdV].forEach(v => { v.muted = this.muted || pb || clip; if (gesture && !v.muted) v.play().catch(() => {}); });
     if (this.pbV) { this.pbV.muted = this.muted || !pb || clip; if (gesture && !this.pbV.muted && this.pbV.src && this.pbV.paused && !this._pbUserPaused) this.pbV.play().catch(() => {}); }
     if (this.vv) this.vv.muted = this.muted || !clip; }

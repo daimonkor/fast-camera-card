@@ -49,7 +49,8 @@ Needs Home Assistant **2024.11** or newer.
 - **Quality** in the ⋮ menu: Auto (live on the tile, HD when opened, SD on a slow link), HD or SD. Remembered per camera on each device.
 - Digital zoom 1× / 2× / 4×, pinch, mouse wheel, drag to pan. A pinch on the tile opens a zoom popup over the page.
 - **Save photo** of the current frame in full resolution, as `Camera_YYYY-MM-DD_HH-MM-SS.jpg`.
-- **Picture in picture**. On an HTTPS dashboard in desktop Chrome / Edge / Firefox it gets its own window with Auto / HD / SD and sound buttons.
+- **Picture in picture**. On an HTTPS dashboard in desktop Chrome / Edge / Firefox it gets its own window with Auto / HD / SD, sound, microphone, the `controls:` buttons (floodlight, siren… — ones that ask for confirmation need a second tap) and photo. Opening it keeps the sound on. Over plain http browsers only give their bare video window. In Chrome on Android the PiP window has pause (stops the stream, no traffic) and microphone. In the Home Assistant app the mini window shows the sound / quality state; the app does not let a page add buttons there.
+- **Phone fullscreen** keeps the buttons clear of the camera cutout (portrait and landscape).
 - Sound on / off.
 
 **Opened views**
