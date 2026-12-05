@@ -96,7 +96,7 @@ working once port 5000 is closed. Prefer mode 2.
 | **Fast Camera Card** (this repo, HACS → Dashboard) | the card itself | **required** | [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=daimonkor&repository=fast-camera-card&category=plugin) |
 | **Frigate integration** (HACS → Integration) | `backend: frigate`: timeline, recordings, events, PTZ, go2rtc streams / `rtsp://` in `sd`/`hd` | required **only for Frigate features** | [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=blakeblackshear&repository=frigate-hass-integration&category=integration) then [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=frigate) |
 | **Frigate NVR add-on** (or Frigate on another host) | the NVR the Frigate integration talks to | required **only for Frigate features**, if Frigate is not running elsewhere | 1. [![Add add-on repository](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fblakeblackshear%2Ffrigate-hass-addons) 2. [![Install add-on](https://my.home-assistant.io/badges/supervisor_addon.svg)](https://my.home-assistant.io/redirect/supervisor_addon/?addon=ccab4aaf_frigate&repository_url=https%3A%2F%2Fgithub.com%2Fblakeblackshear%2Ffrigate-hass-addons) |
-| **Reolink integration** (built into HA) | `backend: reolink`: SD-card / NVR recordings, events, zoom, floodlight | required **only for Reolink features** | [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=reolink) |
+| **Reolink integration** (built into HA) | `backend: reolink`: SD-card / NVR recordings, events, zoom, floodlight, siren | required **only for Reolink features** | [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=reolink) |
 
 Ordinary camera entities (`backend: ha`) need nothing but the card. Recommended for Frigate: streams `<camera>` (HD) and
 `<camera>_sub` (tile) in Frigate's go2rtc config — see [docs/setup.md](docs/setup.md); connect the integration with a
@@ -128,6 +128,9 @@ silently — the only automatic choices are `backend: auto` and empty `sd` / `hd
 | `entity` | — | Camera entity (required unless `sd` is set) |
 | `light` | auto | Floodlight / light to switch from the card (🔦 button, asks first): any `light.*`, `switch.*` or `input_boolean.*`. Empty = the camera's own floodlight when the entity comes from the Reolink integration (`light.*floodlight*` of the same device); a Frigate camera needs it set, e.g. `light: light.driveway_floodlight` |
 | `light_confirm` | `true` | Ask before switching the light (dialog over the whole page) |
+| `siren` | auto | Siren to switch from the card (🚨 button, asks first): any `siren.*`, `switch.*` or `input_boolean.*`. Empty = the camera's own siren when the entity comes from the Reolink integration (`siren.*` of the same device); a Frigate camera needs it set, e.g. `siren: siren.driveway_siren`. `false` hides it |
+| `siren_confirm` | `true` | Ask before switching the siren |
+| `siren_duration` | `0` | Seconds the siren sounds (`siren.*` entities that support a duration, e.g. Reolink); `0` = until turned off from the card. A Reolink siren reports no state, so the card keeps the 🚨 button lit while it knows the siren is on |
 | `backend` | `auto` | Where recordings / events / PTZ come from. `frigate` — the Frigate integration (timeline, events, PTZ, go2rtc streams); `reolink` — the Reolink integration (SD card / NVR recordings, events, zoom); `ha` — live video only (`sd`/`hd` must be camera entities); `auto` — `frigate` for an entity of the Frigate integration, `reolink` for one of the Reolink integration, else `ha` |
 | `title` | entity name | Label shown on the card |
 | **Video** | | |
@@ -145,7 +148,7 @@ silently — the only automatic choices are `backend: auto` and empty `sd` / `hd
 | `nvr.ptz` / `nvr.ptz_zoom` | `auto` | PTZ arrows / optical zoom ±: `auto` (what the engine reports), `true`, `false` |
 | `nvr.instance` | from the entity | Frigate only: integration `instance_id` |
 | **What to show** (all `true`) | | |
-| `show_mute` · `show_photo` · `show_pip` · `show_fullscreen` | `true` | Top-bar buttons |
+| `show_mute` · `show_photo` · `show_pip` · `show_light` · `show_siren` · `show_fullscreen` | `true` | Top-bar buttons |
 | `show_menu` · `show_expand` · `show_zoom` · `show_quality` | `true` | ⋮ menu and its items; ⋮ hides itself when nothing is left in it |
 | `show_name` · `show_status` | `true` | Camera name on the tile, HD / SD badge |
 | **Controls** | | |
