@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.23.0';
+const FCC_VERSION = '1.24.0';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -9,7 +9,7 @@ const CODECS = () => ['avc1.640029','avc1.64002A','avc1.640033','hvc1.1.6.L153.B
 
 const I18N = {
   en: { close: 'Close', mute: 'Sound', media: 'Events', exp: 'Expand (HD)', full: 'Fullscreen (HD)', live: 'Back to live', reload: 'Refresh', toEvents: 'Back to events',
-        events: 'Events', pause: 'Pause', play: 'Play', recLoad: 'Loading recording', noRec: 'No recording here', jump: 'no recording until', live: 'LIVE', now: 'now', back10: 'Back 10 s', fwd10: 'Forward 10 s', win: { 3600: '1 h', 21600: '6 h', 86400: '24 h' }, um: 'min', uh: 'h', ud: 'd', today: 'Today', day: 'Day', noSignal: 'No signal', retry: 'Retry', reconn: 'Reconnecting in {n} s…', conn: 'Connecting…', snap: 'Save photo', pip: 'Picture in picture', pipHint: 'Go to the home screen — the video stays in a mini window', more: 'More', saved: 'Photo saved', snapErr: 'Could not take the photo', dzoom: 'Zoom', quality: 'Quality', qauto: 'Auto', collapse: 'Collapse', zin: 'Optical zoom in', zout: 'Optical zoom out', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) or "sd" (a stream) in the card config', haOnly: 'backend: ha (no Frigate) — sd / hd can only be camera entities; go2rtc stream names and URLs need the Frigate integration', noFrigate: 'The Frigate integration is not installed', light: 'Floodlight', lightOn: 'Turn the floodlight on?', lightOff: 'Turn the floodlight off?', yesOn: 'Turn on', yesOff: 'Turn off', cancel: 'Cancel', lightNA: 'Floodlight unavailable', ed_light: 'Floodlight / light', edh_light: 'empty = the camera\'s own floodlight (Reolink); any light / switch', ed_light_confirm: 'Ask before switching the light', ed_show_light: 'Floodlight button', auto_none: 'none found', noReolink: 'The Reolink integration is not installed', noReolinkCam: 'This camera has no Reolink recordings (is it a Reolink integration camera?)', noFrigateHint: 'Use backend: ha with camera entities (an RTSP URL can be added as a camera with the Generic Camera integration)',
+        events: 'Events', pause: 'Pause', play: 'Play', recLoad: 'Loading recording', noRec: 'No recording here', jump: 'no recording until', live: 'LIVE', now: 'now', back10: 'Back 10 s', fwd10: 'Forward 10 s', win: { 3600: '1 h', 21600: '6 h', 86400: '24 h' }, um: 'min', uh: 'h', ud: 'd', today: 'Today', day: 'Day', noSignal: 'No signal', retry: 'Retry', reconn: 'Reconnecting in {n} s…', conn: 'Connecting…', snap: 'Save photo', pip: 'Picture in picture', pipHint: 'Go to the home screen — the video stays in a mini window', more: 'More', saved: 'Photo saved', snapErr: 'Could not take the photo', dzoom: 'Zoom', quality: 'Quality', qauto: 'Auto', collapse: 'Collapse', zin: 'Optical zoom in', zout: 'Optical zoom out', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) or "sd" (a stream) in the card config', haOnly: 'backend: ha (no Frigate) — sd / hd can only be camera entities; go2rtc stream names and URLs need the Frigate integration', noFrigate: 'The Frigate integration is not installed', light: 'Floodlight', lightOn: 'Turn the floodlight on?', lightOff: 'Turn the floodlight off?', yesOn: 'Turn on', yesOff: 'Turn off', cancel: 'Cancel', lightNA: 'Floodlight unavailable', siren: 'Siren', sirenOn: 'Turn the siren on?', sirenOff: 'Turn the siren off?', sirenNA: 'Siren unavailable', ed_siren: 'Siren', edh_siren: 'empty = the camera\'s own siren (Reolink); any siren / switch', ed_siren_confirm: 'Ask before switching the siren', ed_siren_duration: 'Siren duration, s (0 = until turned off)', ed_show_siren: 'Siren button', ed_light: 'Floodlight / light', edh_light: 'empty = the camera\'s own floodlight (Reolink); any light / switch', ed_light_confirm: 'Ask before switching the light', ed_show_light: 'Floodlight button', auto_none: 'none found', noReolink: 'The Reolink integration is not installed', noReolinkCam: 'This camera has no Reolink recordings (is it a Reolink integration camera?)', noFrigateHint: 'Use backend: ha with camera entities (an RTSP URL can be added as a camera with the Generic Camera integration)',
         ed_backend: 'Recorder (engine)', o_frigate: 'Frigate', o_reolink: 'Reolink (SD card / NVR)', o_ha: 'None — live only', edh_backend_auto: 'auto now: ',
         ed_entity: 'Camera entity', ed_title: 'Title', ed_sd: 'SD source (tile)', ed_hd: 'HD source (opened)', ed_quality: 'Default quality', ed_slow_link: 'Auto: drop to SD on a slow link',
         ed_snapshot: 'Still picture before video', ed_snapshot_height: 'Still picture height, px (0 = full)', ed_sd_mode: 'SD transport (camera entity)', ed_hd_mode: 'HD transport (camera entity)',
@@ -21,7 +21,7 @@ const I18N = {
         edh_sd: 'camera.xxx (any HA camera) — or, with Frigate: a go2rtc stream name / rtsp://… — empty = automatic', edh_hd: 'same choices — empty = automatic', auto_is: 'now: ',
         o_auto: 'Auto', o_on: 'Show', o_off: 'Hide', o_expand: 'Expand', o_fullscreen: 'Fullscreen', o_none: 'Nothing' },
   ru: { close: 'Закрыть', mute: 'Звук', media: 'События', exp: 'Развернуть (HD)', full: 'На весь экран (HD)', live: 'Назад к live', reload: 'Обновить', toEvents: 'К событиям',
-        events: 'События', pause: 'Пауза', play: 'Воспроизвести', recLoad: 'Загрузка записи', noRec: 'Здесь нет записи', jump: 'нет записи до', live: 'LIVE', now: 'сейчас', back10: 'Назад 10 с', fwd10: 'Вперёд 10 с', win: { 3600: '1 ч', 21600: '6 ч', 86400: '24 ч' }, um: 'мин', uh: 'ч', ud: 'д', today: 'Сегодня', day: 'День', noSignal: 'Нет сигнала', retry: 'Повторить', reconn: 'Переподключение через {n} с…', conn: 'Подключение…', snap: 'Сохранить фото', pip: 'Картинка в картинке', pipHint: 'Сверните приложение (Домой) — видео останется в мини-окне', more: 'Ещё', saved: 'Фото сохранено', snapErr: 'Не удалось сделать фото', dzoom: 'Зум', quality: 'Качество', qauto: 'Авто', collapse: 'Свернуть', zin: 'Приблизить (объектив)', zout: 'Отдалить (объектив)', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) или "sd" (поток) в настройках карточки', haOnly: 'backend: ha (без Frigate) — в sd / hd можно указывать только камеры; имена потоков go2rtc и адреса идут через интеграцию Frigate', noFrigate: 'Интеграция Frigate не установлена', light: 'Прожектор', lightOn: 'Включить прожектор?', lightOff: 'Выключить прожектор?', yesOn: 'Включить', yesOff: 'Выключить', cancel: 'Отмена', lightNA: 'Прожектор недоступен', ed_light: 'Прожектор / свет', edh_light: 'пусто = прожектор самой камеры (Reolink); подойдёт любой light / switch', ed_light_confirm: 'Спрашивать перед включением', ed_show_light: 'Кнопка прожектора', auto_none: 'не найден', noReolink: 'Интеграция Reolink не установлена', noReolinkCam: 'У этой камеры нет записей Reolink (это камера интеграции Reolink?)', noFrigateHint: 'Используйте backend: ha и камеры HA (RTSP-адрес можно добавить камерой через интеграцию Generic Camera)',
+        events: 'События', pause: 'Пауза', play: 'Воспроизвести', recLoad: 'Загрузка записи', noRec: 'Здесь нет записи', jump: 'нет записи до', live: 'LIVE', now: 'сейчас', back10: 'Назад 10 с', fwd10: 'Вперёд 10 с', win: { 3600: '1 ч', 21600: '6 ч', 86400: '24 ч' }, um: 'мин', uh: 'ч', ud: 'д', today: 'Сегодня', day: 'День', noSignal: 'Нет сигнала', retry: 'Повторить', reconn: 'Переподключение через {n} с…', conn: 'Подключение…', snap: 'Сохранить фото', pip: 'Картинка в картинке', pipHint: 'Сверните приложение (Домой) — видео останется в мини-окне', more: 'Ещё', saved: 'Фото сохранено', snapErr: 'Не удалось сделать фото', dzoom: 'Зум', quality: 'Качество', qauto: 'Авто', collapse: 'Свернуть', zin: 'Приблизить (объектив)', zout: 'Отдалить (объектив)', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) или "sd" (поток) в настройках карточки', haOnly: 'backend: ha (без Frigate) — в sd / hd можно указывать только камеры; имена потоков go2rtc и адреса идут через интеграцию Frigate', noFrigate: 'Интеграция Frigate не установлена', light: 'Прожектор', lightOn: 'Включить прожектор?', lightOff: 'Выключить прожектор?', yesOn: 'Включить', yesOff: 'Выключить', cancel: 'Отмена', lightNA: 'Прожектор недоступен', siren: 'Сирена', sirenOn: 'Включить сирену?', sirenOff: 'Выключить сирену?', sirenNA: 'Сирена недоступна', ed_siren: 'Сирена', edh_siren: 'пусто = сирена самой камеры (Reolink); подойдёт любой siren / switch', ed_siren_confirm: 'Спрашивать перед включением сирены', ed_siren_duration: 'Длительность сирены, с (0 = пока не выключишь)', ed_show_siren: 'Кнопка сирены', ed_light: 'Прожектор / свет', edh_light: 'пусто = прожектор самой камеры (Reolink); подойдёт любой light / switch', ed_light_confirm: 'Спрашивать перед включением', ed_show_light: 'Кнопка прожектора', auto_none: 'не найден', noReolink: 'Интеграция Reolink не установлена', noReolinkCam: 'У этой камеры нет записей Reolink (это камера интеграции Reolink?)', noFrigateHint: 'Используйте backend: ha и камеры HA (RTSP-адрес можно добавить камерой через интеграцию Generic Camera)',
         ed_backend: 'Запись (движок)', o_frigate: 'Frigate', o_reolink: 'Reolink (SD-карта / NVR)', o_ha: 'Нет — только живое видео', edh_backend_auto: 'авто сейчас: ',
         ed_entity: 'Камера', ed_title: 'Название', ed_sd: 'SD-источник (плитка)', ed_hd: 'HD-источник (развёрнуто)', ed_quality: 'Качество по умолчанию', ed_slow_link: 'Авто: переходить на SD при слабой связи',
         ed_snapshot: 'Снимок до видео', ed_snapshot_height: 'Высота снимка, px (0 = полный)', ed_sd_mode: 'Транспорт SD (для сущности камеры)', ed_hd_mode: 'Транспорт HD (для сущности камеры)',
@@ -245,6 +245,9 @@ const FCC_DEFAULTS = {
   show_pip: true,           // picture-in-picture button
   show_light: true,         // floodlight button (when the camera has one or `light` is set)
   light_confirm: true,      // ask before switching the light
+  show_siren: true,         // siren button (when the camera has one or `siren` is set)
+  siren_confirm: true,      // ask before switching the siren
+  siren_duration: 0,        // seconds the siren sounds (siren.* entities that support it); 0 = until turned off
   show_fullscreen: true,    // fullscreen button
   show_menu: true,          // ⋮ menu (hidden by itself when nothing is left in it)
   show_expand: true,        // ⋮ → expand
@@ -257,7 +260,7 @@ const FCC_DEFAULTS = {
 const FCC_NVR = { timeline: 'show_timeline', timeline_window: 'timeline_window', archive_days: 'archive_days', events: 'show_events',
   media_limit: 'media_limit', ptz: 'ptz', ptz_zoom: 'ptz_zoom', instance: 'instance' };
 // show_* key → what it hides
-const FCC_SHOW = { show_name: '.name', show_status: '.st', show_mute: '[data-a=mute]', show_photo: '[data-a=snap]', show_pip: '[data-a=pip]', show_light: '[data-a=light]',
+const FCC_SHOW = { show_name: '.name', show_status: '.st', show_mute: '[data-a=mute]', show_photo: '[data-a=snap]', show_pip: '[data-a=pip]', show_light: '[data-a=light]', show_siren: '[data-a=siren]',
   show_fullscreen: '[data-a=full]', show_menu: '[data-a=more]', show_expand: '.menu [data-a=exp]', show_events: '.menu [data-a=media]',
   show_zoom: '.menu .mz:not(.mq)', show_quality: '.menu .mq', show_timeline: '.tl' };
 const fccBlock = c => { const o = x => x && typeof x === 'object' ? x : null, a = o(c.frigate), b = o(c.nvr); return a || b ? { ...a, ...b } : null; };
@@ -449,7 +452,7 @@ class FastCameraCard extends HTMLElement {
     if (!this.shadowRoot) this._build();
     if (this.isConnected && this._hass) { this._stopAll(); this._start(); }
   }
-  set hass(h) { const first = !this._hass; this._hass = h; if (first && this.isConnected) this._start(); if (this._lightE) this._lightUi(); }
+  set hass(h) { const first = !this._hass; this._hass = h; if (first && this.isConnected) this._start(); if (this._lightE) this._lightUi(); if (this._sirenE) this._sirenUi(); }
   static getConfigElement() { return document.createElement('fast-camera-card-editor'); }
   static getStubConfig(hass) { return { entity: Object.keys(hass?.states || {}).find(k => k.startsWith('camera.')) || 'camera.example' }; }
 
@@ -470,6 +473,7 @@ class FastCameraCard extends HTMLElement {
     b.classList.toggle('norec', !cap.timeline && !cap.events); b.classList.toggle('notl', !!this.base || !ent || !c.show_timeline || !cap.timeline); b.classList.toggle('noevents', !cap.events);
     for (const k in FCC_SHOW) b.classList.toggle('h-' + k, c[k] === false);
     this._lightE = this._lightEnt(); b.classList.toggle('nolight', !this._lightE); this._lightUi();
+    this._sirenE = this._sirenEnt(); b.classList.toggle('nosiren', !this._sirenE); this._sirenUi();
     this._ptzCaps(); this._menuVis();
     // a source is: camera.xxx → WebRTC through HA (fallback MSE for Frigate cameras, HLS otherwise); anything else (go2rtc stream name or URL) → MSE through the HA Frigate proxy
     const mse = v => new MseStream(v, src => this._wsUrl(src), null);
@@ -516,6 +520,7 @@ class FastCameraCard extends HTMLElement {
       .full img,.full video{object-fit:contain}
       /* tiny window = the HA app's picture-in-picture (fullscreen card shrunk to a mini window): picture only, no chrome, no bars */
       .nolight [data-a=light]{display:none}.bar [data-a=light].on{background:#ffb300cc;filter:none}
+      .nosiren [data-a=siren]{display:none}.bar [data-a=siren].on{background:#e53935cc;filter:none}
       .tiny .ui,.tiny .name,.tiny .st,.tiny .toast,.tiny .pbt,.tiny .ld,.tiny .menu,.tiny .off-ov button{display:none!important}
       .tiny .stage{transform:none!important}
       .tiny img,.tiny video,.tiny canvas.pbf{object-fit:cover!important}
@@ -661,6 +666,7 @@ class FastCameraCard extends HTMLElement {
           <button data-a="mute" title="${T('mute')}"><ha-icon icon="mdi:volume-off"></ha-icon></button>
           <span class="sp"></span>
           <button data-a="light" title="${T('light')}"><ha-icon icon="mdi:flashlight-off"></ha-icon></button>
+          <button data-a="siren" title="${T('siren')}"><ha-icon icon="mdi:alarm-light-off-outline"></ha-icon></button>
           <button data-a="snap" title="${T('snap')}"><ha-icon icon="mdi:camera-outline"></ha-icon></button>
           <button data-a="pip" title="${T('pip')}"><ha-icon icon="mdi:picture-in-picture-bottom-right"></ha-icon></button>
           <button data-a="more" title="${T('more')}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button>
@@ -814,6 +820,7 @@ class FastCameraCard extends HTMLElement {
     else if (a === 'snap') this._snap();
     else if (a === 'pip') this._pip();
     else if (a === 'light') this._lightAsk();
+    else if (a === 'siren') this._sirenAsk();
     else if (a === 'media') this._openMedia();
     else if (a === 'retry') this._retryNow();
     else if (a === 'close') this._setMode('tile');
@@ -842,6 +849,28 @@ class FastCameraCard extends HTMLElement {
     fccConfirm(T(on ? 'lightOn' : 'lightOff'), this.c.title || this._hass.states[e].attributes.friendly_name || '', T(on ? 'yesOn' : 'yesOff'), on ? 'mdi:flashlight' : 'mdi:flashlight-off').then(ok => ok && this._lightSet(on)); }
   async _lightSet(on) { const e = this._lightE, d = e.split('.')[0];
     try { await this._hass.callService(d, on ? 'turn_on' : 'turn_off', { entity_id: e }); }
+    catch (err) { this._toast(T('error') + ': ' + (err.message || err.code || err)); } }
+  // ───── siren: `siren:` entity, else the camera's own (same device, siren.*); same confirm popup as the floodlight.
+  // A Reolink siren reports no state (unknown): the card then remembers that it switched it on, until turned off or siren_duration runs out ─────
+  _sirenEnt() { const h = this._hass, c = this.c, x = c.siren;
+    if (x === false || x === 'none') return null;
+    if (typeof x === 'string' && /^(siren|switch|input_boolean)\./.test(x)) return x;
+    const dev = h?.entities?.[c.entity]?.device_id; if (!dev) return null;
+    return Object.values(h.entities).find(e => e.device_id === dev && !e.disabled_by && /^siren\./.test(e.entity_id))?.entity_id || null; }
+  _sirenOn() { const st = this._hass?.states?.[this._sirenE]?.state;
+    return st === 'on' || (st !== 'off' && (this._sirenUntil || 0) > Date.now()); }
+  _sirenUi() { const b = this.shadowRoot.querySelector('[data-a=siren]'); if (!b) return; const on = this._sirenOn();
+    if (b._on === on) return; b._on = on; b.classList.toggle('on', on); b.querySelector('ha-icon').setAttribute('icon', on ? 'mdi:alarm-light' : 'mdi:alarm-light-off-outline'); }
+  _sirenAsk() { const e = this._sirenE, st = this._hass?.states?.[e]?.state; if (!e) return;
+    if (!st || st === 'unavailable') return this._toast(T('sirenNA'));
+    const on = !this._sirenOn(); if (this.c.siren_confirm === false) return this._sirenSet(on);
+    fccConfirm(T(on ? 'sirenOn' : 'sirenOff'), this.c.title || this._hass.states[e].attributes.friendly_name || '', T(on ? 'yesOn' : 'yesOff'), on ? 'mdi:alarm-light' : 'mdi:alarm-light-off-outline').then(ok => ok && this._sirenSet(on)); }
+  async _sirenSet(on) { const e = this._sirenE, d = e.split('.')[0], dur = +this.c.siren_duration || 0, data = { entity_id: e };
+    if (on && dur > 0 && d === 'siren' && (this._hass.states[e]?.attributes.supported_features & 16)) data.duration = dur;   // SirenEntityFeature.DURATION
+    try { await this._hass.callService(d, on ? 'turn_on' : 'turn_off', data);
+      clearTimeout(this._sirenT); this._sirenUntil = on ? (data.duration ? Date.now() + dur * 1000 : Infinity) : 0;
+      if (on && data.duration) this._sirenT = setTimeout(() => this._sirenUi(), dur * 1000 + 50);
+      this._sirenUi(); }
     catch (err) { this._toast(T('error') + ': ' + (err.message || err.code || err)); } }
   _inPip() { if (this._dpw) return true; const p = this.shadowRoot.pictureInPictureElement;   /* document's one is retargeted to the outer host */ return !!p && [this.subV, this.hdV, this.pbV].includes(p); }
   // the video on screen now: recording, HD, or the sub-stream
@@ -1264,6 +1293,7 @@ class FastCameraCardEditor extends HTMLElement {
       this._f.computeLabel = x => x.title || T('ed_' + x.name);
       this._f.computeHelper = x => { if (x.name === 'backend') { const a = fccAuto(this._hass, { ...this._c, backend: 'auto' }); return this._c.entity ? T('edh_backend_auto') + T('o_' + a.engine) : undefined; }
         if (x.name === 'light') { if (this._c.light) return T('edh_light'); const f = FastCameraCard.prototype._lightEnt.call({ _hass: this._hass, c: { ...this._c, light: undefined } }); return T('edh_light') + ' · ' + T('auto_is') + (f || T('auto_none')); }
+        if (x.name === 'siren') { if (this._c.siren) return T('edh_siren'); const f = FastCameraCard.prototype._sirenEnt.call({ _hass: this._hass, c: { ...this._c, siren: undefined } }); return T('edh_siren') + ' · ' + T('auto_is') + (f || T('auto_none')); }
         if (x.name !== 'sd' && x.name !== 'hd') return undefined;
         const a = fccAuto(this._hass, { ...this._c, entity: this._c.entity || (this._c.camera && `camera.${this._c.camera}`) }), auto = x.name === 'sd' ? a.autoSd : a.autoHd, v = a[x.name];
         return T('edh_' + x.name) + (auto && v ? ` · ${T('auto_is')}${v}` : ''); };
@@ -1294,7 +1324,8 @@ class FastCameraCardEditor extends HTMLElement {
       sec('sec_controls', [
         { name: 'double_tap', selector: sel(['expand', T('o_expand')], ['fullscreen', T('o_fullscreen')], ['none', T('o_none')]) },
         { name: 'pinch_popup', selector: bool }, { name: 'rotate_fullscreen', selector: bool }, { name: 'muted', selector: bool }, { name: 'ui_timeout', selector: num(0, 120) },
-        { name: 'light', selector: { entity: { domain: ['light', 'switch', 'input_boolean'] } } }, { name: 'light_confirm', selector: bool }]),
+        { name: 'light', selector: { entity: { domain: ['light', 'switch', 'input_boolean'] } } }, { name: 'light_confirm', selector: bool },
+        { name: 'siren', selector: { entity: { domain: ['siren', 'switch', 'input_boolean'] } } }, { name: 'siren_confirm', selector: bool }, { name: 'siren_duration', selector: num(0, 600) }]),
       sec('sec_advanced', [{ name: 'hide_grace', selector: num(0, 60, 0.5) }, { name: 'offline_after', selector: num(3, 60) }, { name: 'url', selector: txt }])];
     const t = v => v === true || v === 'true' ? 'on' : v === false || v === 'false' ? 'off' : 'auto', c = this._c;
     this._f.hass = this._hass;
