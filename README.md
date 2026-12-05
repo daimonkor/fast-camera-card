@@ -130,16 +130,7 @@ silently — the only automatic choices are `backend: auto` and empty `sd` / `hd
 | Option | Default | Description |
 |---|---|---|
 | `entity` | — | Camera entity (required unless `sd` is set) |
-| `light` | auto | Floodlight / light to switch from the card (🔦 button, asks first): any `light.*`, `switch.*` or `input_boolean.*`. Empty = the camera's own floodlight when the entity comes from the Reolink integration (`light.*floodlight*` of the same device); a Frigate camera needs it set, e.g. `light: light.driveway_floodlight` |
-| `light_confirm` | `true` | Ask before switching the light (dialog over the whole page) |
-| `light_brightness` | `true` | Brightness slider for a dimmable light: in the turn-on dialog and when you tap the lit 🔦 button |
-| `light_level` | auto | Brightness the light turns on with: a `number.*` / `input_number.*`; empty = `number.*brightness*` of the light's device, else the last value used here |
-| `siren` | auto | Siren to switch from the card (🚨 button, asks first): any `siren.*`, `switch.*` or `input_boolean.*`. Empty = the camera's own siren when the entity comes from the Reolink integration (`siren.*` of the same device); a Frigate camera needs it set, e.g. `siren: siren.driveway_siren`. `false` hides it |
-| `siren_confirm` | `true` | Ask before switching the siren |
-| `siren_volume` | auto | Siren volume slider (in the turn-on dialog and when you tap the sounding 🚨 button): a `number.*` / `input_number.*`; empty = `number.*volume*` of the siren's device (Reolink: the camera's speaker volume), else the siren's own `volume_level`; `false` = no slider |
-| `siren_duration` | `0` | Seconds the siren sounds (`siren.*` entities that support a duration, e.g. Reolink); `0` = until turned off from the card. A Reolink siren reports no state, so the card keeps the 🚨 button lit while it knows the siren is on |
-| `talk` | live stream | Two-way audio (🎤 button): a go2rtc stream (Frigate) or a camera entity with a speaker backchannel; empty = this card's live stream; `false` = no microphone. Needs the dashboard opened over **HTTPS** |
-| `volume` | auto | Speaker volume slider shown while talking: a `number.*`, `input_number.*` or `media_player.*`; empty = `number.*volume*` of the camera's / light's device; `false` = none |
+| `controls` | — | Buttons on the picture: floodlight, siren, two-way audio or **any entity** — see **Buttons** below |
 | `backend` | `auto` | Where recordings / events / PTZ come from. `frigate` — the Frigate integration (timeline, events, PTZ, go2rtc streams); `reolink` — the Reolink integration (SD card / NVR recordings, events, zoom); `ha` — live video only (`sd`/`hd` must be camera entities); `auto` — `frigate` for an entity of the Frigate integration, `reolink` for one of the Reolink integration, else `ha` |
 | `title` | entity name | Label shown on the card |
 | **Video** | | |
@@ -157,7 +148,7 @@ silently — the only automatic choices are `backend: auto` and empty `sd` / `hd
 | `nvr.ptz` / `nvr.ptz_zoom` | `auto` | PTZ arrows / optical zoom ±: `auto` (what the engine reports), `true`, `false` |
 | `nvr.instance` | from the entity | Frigate only: integration `instance_id` |
 | **What to show** (all `true`) | | |
-| `show_mute` · `show_photo` · `show_pip` · `show_light` · `show_siren` · `show_talk` · `show_fullscreen` | `true` | Top-bar buttons |
+| `show_mute` · `show_photo` · `show_pip` · `show_fullscreen` | `true` | Top-bar buttons |
 | `show_menu` · `show_expand` · `show_zoom` · `show_quality` | `true` | ⋮ menu and its items; ⋮ hides itself when nothing is left in it |
 | `show_name` · `show_status` | `true` | Camera name on the tile, HD / SD badge |
 | **Controls** | | |
@@ -217,6 +208,52 @@ Older options still work as aliases: `sub_stream` / `rtsp` → `sd`; `hd_entity`
 fallback stream of a Frigate camera.
 
 More: [docs/configuration.md](docs/configuration.md) · [docs/setup.md](docs/setup.md) · [docs/troubleshooting.md](docs/troubleshooting.md)
+
+
+## Buttons (`controls:`)
+
+A list; its order is the order of the buttons. Anything that does not fit in one row of the top bar goes to the ⋮ menu (from the end of the list).
+Nothing is picked automatically: an item without an entity gives no button. In the visual editor the dropdowns list every entity of the right type —
+the camera's own device first, then its area, then the rest.
+
+```yaml
+controls:
+  - preset: talk                     # 🎤 two-way audio (needs HTTPS and a speaker backchannel in go2rtc)
+    source: card                     # card = this card's live stream; or a go2rtc stream name / camera.xxx
+    level: number.front_volume       # speaker volume slider while talking
+  - preset: light                    # 🔦
+    entity: light.front_floodlight
+    level: self                      # brightness slider (dimmable light)
+    level_from: number.front_floodlight_turn_on_brightness   # optional: brightness shown before turning on
+  - preset: siren                    # 🚨
+    entity: siren.front_siren
+    level: number.front_volume       # volume slider; `self` = the siren's own volume_level
+    duration: 10                     # s; 0 = until turned off
+  - entity: lock.gate                # any entity
+    icon: mdi:gate-open
+    confirm: on                      # ask only before unlocking
+  - entity: script.open_gate
+    name: Gate
+  - entity: cover.garage
+    level: self                      # position slider
+    place: menu                      # straight to ⋮
+```
+
+| Key | Values |
+|---|---|
+| `preset` | `light`, `siren`, `talk` — icon, colour and confirm defaults; a plain string (`- light`) is a preset, a string with a dot is an entity |
+| `entity` | any `light`, `switch`, `input_boolean`, `siren`, `fan`, `cover`, `valve`, `lock`, `button`, `input_button`, `script`, `scene`, `automation`, `number`, `input_number`, `media_player` |
+| `source` | talk only: `card`, a go2rtc stream (Frigate) or `camera.xxx` |
+| `action` | `toggle` (default for on/off types), `on` (only turn on / open), `press` (default for button / script / scene / automation), `hold` (on while held); `number` / `media_player` open their slider |
+| `level` | slider: `self` (the entity's own brightness / volume / speed / position) or another `number` / `input_number` / `media_player` |
+| `confirm` | `true`, `false`, `on` (ask only before turning on); presets light / siren: `true` |
+| `duration` | s; passed to the service when it takes one (siren), otherwise the card switches it off itself |
+| `data` | extra service data (`tone`, `code`, script variables…) |
+| `name` · `icon` · `icon_off` · `color` · `place` (`bar` / `menu`) | look and placement |
+
+Entities that report no state (a Reolink siren, buttons, scripts) are lit by the card while it knows they are on.
+Configs written before 1.27 (`light`, `siren`, `talk`, `volume`, `light_level`, `siren_volume`, … keys) keep working with their old automatic search;
+opening the card in the visual editor converts them to `controls:` once, with what was found written out.
 
 ## Development and releases
 

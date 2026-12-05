@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.26.0';
+const FCC_VERSION = '1.27.0';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -19,7 +19,13 @@ const I18N = {
         ed_instance: 'Frigate instance id (Frigate only)', ed_hide_grace: 'Keep streams after the page is hidden, s', ed_offline_after: '"No signal" after, s', ed_url: 'Direct Frigate URL (unauthenticated, LAN only)',
         sec_video: 'Video (works without Frigate)', sec_frigate: 'Recordings and events — from the recorder', sec_frigate_off: 'Recordings and events — off (no recorder)', sec_controls: 'Controls', sec_advanced: 'Advanced',
         edh_sd: 'camera.xxx (any HA camera) — or, with Frigate: a go2rtc stream name / rtsp://… — empty = automatic', edh_hd: 'same choices — empty = automatic', auto_is: 'now: ',
-        o_auto: 'Auto', o_on: 'Show', o_off: 'Hide', o_expand: 'Expand', o_fullscreen: 'Fullscreen', o_none: 'Nothing' },
+        o_auto: 'Auto', o_on: 'Show', o_off: 'Hide', o_expand: 'Expand', o_fullscreen: 'Fullscreen', o_none: 'Nothing' ,
+        ctlNA: '{n}: unavailable', ctlOn: 'Turn on “{n}”?', ctlOff: 'Turn off “{n}”?', ctlOpen: 'Open “{n}”?', ctlClose: 'Close “{n}”?', ctlPress: 'Run “{n}”?', yesRun: 'Run', yesOpen: 'Open', yesClose: 'Close', level: 'level',
+        sec_buttons: 'Buttons on the picture', edh_buttons: 'Floodlight, siren, talk or any entity (light, switch, lock, cover, button, script, number…). Order = order in the top bar; what does not fit goes to ⋮.',
+        add: 'Add a button…', p_talk: 'Talk (two-way audio)', p_entity: 'Any entity', g_cam: 'this camera', o_none_sel: '— none (no button) —', o_self: 'its own level (brightness / volume)', o_card: 'this card\'s live stream',
+        o_bar: 'Top bar (extra ones go to ⋮)', o_menu: '⋮ menu', o_no: 'No', o_yes: 'Always', o_cf_on: 'Only before turning on', o_act_def: 'Default for this entity type', o_toggle: 'On / off', o_aon: 'Turn on / open only', o_press: 'Press / run', o_hold: 'On while held',
+        ed_c_entity: 'Entity', ed_c_source: 'Speak to (stream or camera)', ed_c_level: 'Slider', ed_c_level_from: 'Brightness before turning on, from', ed_c_confirm: 'Ask first', ed_c_duration: 'Switch off after, s (0 = never)', ed_c_place: 'Where', ed_c_name: 'Name', ed_c_icon: 'Icon', ed_c_action: 'Tap does',
+        edh_c_level: 'brightness / volume / position — its own, or another entity (number, media_player)' },
   ru: { close: 'Закрыть', mute: 'Звук', media: 'События', exp: 'Развернуть (HD)', full: 'На весь экран (HD)', live: 'Назад к live', reload: 'Обновить', toEvents: 'К событиям',
         events: 'События', sec: 'с', evCnt: 'тап скрывает / показывает на таймлайне', pause: 'Пауза', play: 'Воспроизвести', recLoad: 'Загрузка записи', noRec: 'Здесь нет записи', jump: 'нет записи до', live: 'LIVE', now: 'сейчас', back10: 'Назад 10 с', fwd10: 'Вперёд 10 с', win: { 3600: '1 ч', 21600: '6 ч', 86400: '24 ч' }, um: 'мин', uh: 'ч', ud: 'д', today: 'Сегодня', day: 'День', noSignal: 'Нет сигнала', retry: 'Повторить', reconn: 'Переподключение через {n} с…', conn: 'Подключение…', snap: 'Сохранить фото', pip: 'Картинка в картинке', pipHint: 'Сверните приложение (Домой) — видео останется в мини-окне', more: 'Ещё', saved: 'Фото сохранено', snapErr: 'Не удалось сделать фото', dzoom: 'Зум', quality: 'Качество', qauto: 'Авто', collapse: 'Свернуть', zin: 'Приблизить (объектив)', zout: 'Отдалить (объектив)', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) или "sd" (поток) в настройках карточки', haOnly: 'backend: ha (без Frigate) — в sd / hd можно указывать только камеры; имена потоков go2rtc и адреса идут через интеграцию Frigate', noFrigate: 'Интеграция Frigate не установлена', light: 'Прожектор', lightOn: 'Включить прожектор?', lightOff: 'Выключить прожектор?', yesOn: 'Включить', yesOff: 'Выключить', cancel: 'Отмена', lightNA: 'Прожектор недоступен', talk: 'Говорить (микрофон)', talkOn: 'Микрофон включён — камера воспроизводит ваш голос', talkHttps: 'Микрофон работает только по HTTPS — откройте Home Assistant через https://', talkDenied: 'Нет доступа к микрофону — разрешите его в настройках браузера / приложения', talkNA: 'У этой камеры нет двустороннего звука (нет обратного аудиоканала)', talkErr: 'Не удалось включить двусторонний звук', talkHint: 'укажите в `talk:` поток go2rtc / камеру, где он есть', ed_talk: 'Источник двустороннего звука', edh_talk: 'пусто = живой поток этой карточки; имя потока go2rtc (Frigate) или камера с обратным аудиоканалом; false = без кнопки микрофона', talkStop: 'Выключить микрофон', vol: 'Громкость динамика', bright: 'Яркость', ed_light: 'Прожектор / свет', edh_light: 'пусто = прожектор самой камеры (Reolink); подойдёт любой light / switch', ed_light_confirm: 'Спрашивать перед включением', ed_light_brightness: 'Ползунок яркости (диммируемый свет)', ed_light_level: 'Заданная яркость прожектора', edh_light_level: 'показывается в окне включения; пусто = number.*brightness* на устройстве прожектора (Reolink: *_floodlight_turn_on_brightness), иначе последнее выбранное значение', ed_volume: 'Громкость динамика при разговоре', edh_volume: 'пусто = громкость самой камеры (Reolink number.*_volume, то же устройство, что камера или прожектор); подойдёт любой number / input_number / media_player', ed_show_light: 'Кнопка прожектора', k_person: 'Человек', k_vehicle: 'Транспорт', k_animal: 'Животное', k_audio: 'Звук', k_motion: 'Движение', k_other: 'Другое', evGo: 'Событие', opened: 'Открыто', siren: 'Сирена', sirenOn: 'Включить сирену?', sirenOff: 'Выключить сирену?', sirenNA: 'Сирена недоступна', sirVol: 'Громкость сирены', ed_siren: 'Сирена', edh_siren: 'пусто = сирена самой камеры (Reolink); подойдёт любой siren / switch', ed_siren_confirm: 'Спрашивать перед включением сирены', ed_siren_duration: 'Длительность сирены, с (0 = пока не выключишь)', ed_show_siren: 'Кнопка сирены', ed_siren_volume: 'Громкость сирены', edh_siren_volume: 'пусто = громкость динамика камеры (Reolink number.*_volume) или громкость самой сирены; подойдёт любой number / input_number', ed_show_talk: 'Кнопка микрофона (двусторонний звук)', auto_none: 'не найден', noReolink: 'Интеграция Reolink не установлена', noReolinkCam: 'У этой камеры нет записей Reolink (это камера интеграции Reolink?)', noFrigateHint: 'Используйте backend: ha и камеры HA (RTSP-адрес можно добавить камерой через интеграцию Generic Camera)',
         ed_backend: 'Запись (движок)', o_frigate: 'Frigate', o_reolink: 'Reolink (SD-карта / NVR)', o_ha: 'Нет — только живое видео', edh_backend_auto: 'авто сейчас: ',
@@ -31,7 +37,13 @@ const I18N = {
         ed_instance: 'Instance id интеграции Frigate (только Frigate)', ed_hide_grace: 'Держать потоки после ухода со страницы, с', ed_offline_after: '«Нет сигнала» через, с', ed_url: 'Прямой адрес Frigate (без авторизации, только локалка)',
         sec_video: 'Видео (работает и без Frigate)', sec_frigate: 'Записи и события — из выбранного движка', sec_frigate_off: 'Записи и события — выключены (движка нет)', sec_controls: 'Управление', sec_advanced: 'Дополнительно',
         edh_sd: 'camera.xxx (любая камера HA) — или, с Frigate: имя потока go2rtc / rtsp://… — пусто = автоматически', edh_hd: 'те же варианты — пусто = автоматически', auto_is: 'сейчас: ',
-        o_auto: 'Авто', o_on: 'Показывать', o_off: 'Скрыть', o_expand: 'Развернуть', o_fullscreen: 'На весь экран', o_none: 'Ничего' },
+        o_auto: 'Авто', o_on: 'Показывать', o_off: 'Скрыть', o_expand: 'Развернуть', o_fullscreen: 'На весь экран', o_none: 'Ничего' ,
+        ctlNA: '{n}: недоступно', ctlOn: 'Включить «{n}»?', ctlOff: 'Выключить «{n}»?', ctlOpen: 'Открыть «{n}»?', ctlClose: 'Закрыть «{n}»?', ctlPress: 'Выполнить «{n}»?', yesRun: 'Выполнить', yesOpen: 'Открыть', yesClose: 'Закрыть', level: 'уровень',
+        sec_buttons: 'Кнопки на картинке', edh_buttons: 'Прожектор, сирена, разговор или любая сущность (свет, выключатель, замок, ворота, кнопка, скрипт, number…). Порядок = порядок в панели; что не поместилось, уходит в ⋮.',
+        add: 'Добавить кнопку…', p_talk: 'Разговор (двусторонний звук)', p_entity: 'Любая сущность', g_cam: 'эта камера', o_none_sel: '— нет (кнопки нет) —', o_self: 'свой уровень (яркость / громкость)', o_card: 'живой поток этой карточки',
+        o_bar: 'Верхняя панель (лишние уходят в ⋮)', o_menu: 'Меню ⋮', o_no: 'Нет', o_yes: 'Всегда', o_cf_on: 'Только перед включением', o_act_def: 'Как принято для типа сущности', o_toggle: 'Вкл / выкл', o_aon: 'Только включить / открыть', o_press: 'Нажать / выполнить', o_hold: 'Включено, пока держишь',
+        ed_c_entity: 'Сущность', ed_c_source: 'Куда говорить (поток или камера)', ed_c_level: 'Ползунок', ed_c_level_from: 'Яркость до включения брать из', ed_c_confirm: 'Спрашивать', ed_c_duration: 'Выключить через, с (0 = нет)', ed_c_place: 'Где', ed_c_name: 'Название', ed_c_icon: 'Иконка', ed_c_action: 'Тап делает',
+        edh_c_level: 'яркость / громкость / положение — своя или другой сущности (number, media_player)' },
 };
 const T = k => (I18N[(document.documentElement.lang || navigator.language || 'en').slice(0, 2)] || I18N.en)[k] || I18N.en[k];
 // transparent poster: Android WebView otherwise paints a grey ▶ placeholder on an empty <video>
@@ -303,17 +315,8 @@ const FCC_DEFAULTS = {
   show_mute: true,          // sound button
   show_photo: true,         // save-photo button
   show_pip: true,           // picture-in-picture button
-  show_light: true,         // floodlight button (when the camera has one or `light` is set)
-  // talk: back_sub          // two-way audio source: go2rtc stream (Frigate) or camera entity; empty = this card's live stream; false = no microphone
-  show_talk: true,          // microphone button: two-way audio through go2rtc (needs HTTPS and a camera with a speaker backchannel)
-  light_confirm: true,      // ask before switching the light
-  light_brightness: true,   // brightness slider when the light is dimmable (tap the lit floodlight button; also in the turn-on dialog)
-  // light_level: number.xxx // preset brightness shown before turning on; empty = auto (number.*brightness* on the light's device), else the last value used
-  // volume: number.xxx     // speaker volume slider while talking; empty = auto (number.*volume* on the camera's / light's device), false = none
-  show_siren: true,         // siren button (when the camera has one or `siren` is set)
-  siren_confirm: true,      // ask before switching the siren
-  siren_duration: 0,        // seconds the siren sounds (siren.* entities that support it); 0 = until turned off
-  // siren_volume: number.xxx // siren volume slider (turn-on dialog + tap the sounding siren button); empty = auto (number.*volume* on the siren's device, else the siren's own volume), false = none
+  // controls: [light, siren, talk, any entity…] — buttons for the camera's floodlight / siren / microphone / gate…: see FCC_DOMAINS and README
+  //   (no `controls:` = the old flat keys light / siren / talk / volume … with their automatic search, until the editor migrates them)
   show_fullscreen: true,    // fullscreen button
   show_menu: true,          // ⋮ menu (hidden by itself when nothing is left in it)
   show_expand: true,        // ⋮ → expand
@@ -326,7 +329,7 @@ const FCC_DEFAULTS = {
 const FCC_NVR = { timeline: 'show_timeline', timeline_window: 'timeline_window', archive_days: 'archive_days', events: 'show_events',
   media_limit: 'media_limit', ptz: 'ptz', ptz_zoom: 'ptz_zoom', instance: 'instance' };
 // show_* key → what it hides
-const FCC_SHOW = { show_name: '.name', show_status: '.st', show_mute: '[data-a=mute]', show_photo: '[data-a=snap]', show_pip: '[data-a=pip]', show_light: '[data-a=light]', show_siren: '[data-a=siren]', show_talk: '[data-a=talk]',
+const FCC_SHOW = { show_name: '.name', show_status: '.st', show_mute: '[data-a=mute]', show_photo: '[data-a=snap]', show_pip: '[data-a=pip]',
   show_fullscreen: '[data-a=full]', show_menu: '[data-a=more]', show_expand: '.menu [data-a=exp]', show_events: '.menu [data-a=media]',
   show_zoom: '.menu .mz:not(.mq)', show_quality: '.menu .mq', show_timeline: '.tl' };
 const fccBlock = c => { const o = x => x && typeof x === 'object' ? x : null, a = o(c.frigate), b = o(c.nvr); return a || b ? { ...a, ...b } : null; };
@@ -518,6 +521,91 @@ const fccKind = l => { l = String(l || '').toLowerCase();
   if (/speech|bark|scream|yell|shout|crying|glass|siren|alarm|audio|sound|music|knock|doorbell|baby|cry/.test(l)) return 'audio';
   if (/motion|move/.test(l)) return 'motion';
   return 'other'; };
+// ───── camera controls (`controls:`): buttons for any Home Assistant entity, or a talk stream — one contract, no brand-specific code ─────
+// item = { preset?: light | siren | talk, entity | source, action?, confirm?, level?, level_from?, duration?, data?, name?, icon?, icon_off?, color?, place?: bar | menu }
+// FCC_DOMAINS = what the card knows about HA entity types: default tap action, service, what counts as "on", the entity's own level (slider)
+const fccFeat = (s, bit) => !!((s?.attributes?.supported_features || 0) & bit);
+const fccOnOff = on => on ? 'turn_on' : 'turn_off';
+const FCC_DOMAINS = {
+  light: { act: 'toggle', on: s => s === 'on', svc: fccOnOff, icon: 'mdi:lightbulb',
+    lvl: { ok: s => (s?.attributes?.supported_color_modes || []).some(m => m !== 'onoff'), icon: 'mdi:brightness-6', min: 1, live: 'on',
+      get: s => s?.state === 'on' && s.attributes.brightness != null ? Math.max(1, Math.round(s.attributes.brightness / 2.55)) : null,
+      set: v => ['turn_on', { brightness_pct: v }], onData: v => ({ brightness_pct: v }) } },
+  switch: { act: 'toggle', on: s => s === 'on', svc: fccOnOff, icon: 'mdi:toggle-switch-variant' },
+  input_boolean: { act: 'toggle', on: s => s === 'on', svc: fccOnOff, icon: 'mdi:toggle-switch-variant' },
+  siren: { act: 'toggle', on: s => s === 'on', svc: fccOnOff, icon: 'mdi:alarm-light', dur: s => fccFeat(s, 16),   // SirenEntityFeature.DURATION
+    lvl: { ok: s => fccFeat(s, 8), icon: 'mdi:volume-high', min: 0, live: 'on', get: () => null,   // VOLUME_SET; the volume is not reported back
+      set: v => ['turn_on', { volume_level: v / 100 }], onData: v => ({ volume_level: v / 100 }) } },
+  fan: { act: 'toggle', on: s => s === 'on', svc: fccOnOff, icon: 'mdi:fan',
+    lvl: { ok: s => fccFeat(s, 1), icon: 'mdi:fan', min: 0, live: true, get: s => s?.attributes?.percentage ?? null, set: v => ['set_percentage', { percentage: v }] } },
+  cover: { act: 'toggle', on: s => s === 'open' || s === 'opening', svc: on => on ? 'open_cover' : 'close_cover', icon: 'mdi:garage-open', icon_off: 'mdi:garage', open: true,
+    lvl: { ok: s => fccFeat(s, 4), icon: 'mdi:arrow-expand-vertical', min: 0, live: true, get: s => s?.attributes?.current_position ?? null, set: v => ['set_cover_position', { position: v }] } },
+  valve: { act: 'toggle', on: s => s === 'open' || s === 'opening', svc: on => on ? 'open_valve' : 'close_valve', icon: 'mdi:valve-open', icon_off: 'mdi:valve-closed', open: true,
+    lvl: { ok: s => fccFeat(s, 4), icon: 'mdi:arrow-expand-vertical', min: 0, live: true, get: s => s?.attributes?.current_position ?? null, set: v => ['set_valve_position', { position: v }] } },
+  lock: { act: 'toggle', on: s => ['unlocked', 'open', 'opening', 'unlocking'].includes(s), svc: on => on ? 'unlock' : 'lock', icon: 'mdi:lock-open-variant', icon_off: 'mdi:lock', open: true },
+  button: { act: 'press', svc: () => 'press', icon: 'mdi:gesture-tap-button' },
+  input_button: { act: 'press', svc: () => 'press', icon: 'mdi:gesture-tap-button' },
+  script: { act: 'press', on: s => s === 'on', svc: () => 'turn_on', icon: 'mdi:script-text-play' },
+  scene: { act: 'press', svc: () => 'turn_on', icon: 'mdi:palette' },
+  automation: { act: 'press', svc: () => 'trigger', icon: 'mdi:robot' },
+  number: { act: 'level', icon: 'mdi:tune-variant', lvl: { ok: () => true, num: true, icon: 'mdi:tune-variant', live: true, get: s => s && !isNaN(+s.state) ? +s.state : null, set: v => ['set_value', { value: v }] } },
+  input_number: { act: 'level', icon: 'mdi:tune-variant', lvl: { ok: () => true, num: true, icon: 'mdi:tune-variant', live: true, get: s => s && !isNaN(+s.state) ? +s.state : null, set: v => ['set_value', { value: v }] } },
+  media_player: { act: 'level', on: s => s === 'playing', icon: 'mdi:speaker',
+    lvl: { ok: s => fccFeat(s, 4), icon: 'mdi:volume-high', min: 0, live: true, get: s => s?.attributes?.volume_level != null ? Math.round(s.attributes.volume_level * 100) : null, set: v => ['volume_set', { volume_level: v / 100 }] } },
+};
+const FCC_LEVEL_DOMAINS = ['number', 'input_number', 'media_player'];
+// presets = data only: icon, colour, confirm, which domains the editor offers (and puts first when a name matches `prefer`)
+const FCC_PRESETS = {
+  light: { icon: 'mdi:flashlight', icon_off: 'mdi:flashlight-off', color: '#ffb300', confirm: true, domains: ['light', 'switch', 'input_boolean'], prefer: /flood|spot/, lprefer: /bright/, licon: 'mdi:brightness-6' },
+  siren: { icon: 'mdi:alarm-light', icon_off: 'mdi:alarm-light-off-outline', color: '#e53935', confirm: true, domains: ['siren', 'switch', 'input_boolean'], prefer: /siren|alarm/, lprefer: /siren|alarm|volume/, licon: 'mdi:volume-high' },
+  talk: { icon: 'mdi:microphone', icon_off: 'mdi:microphone-off', color: '#e53935', lprefer: /speak|talk|volume/, licon: 'mdi:volume-high' },
+};
+// editor only: every entity of these domains, the camera's device first, then its area, then the rest; `prefer` (name match) first in each group
+function fccCandidates(h, cam, domains, prefer) {
+  if (!h?.states) return [];
+  const reg = h.entities || {}, area = id => { const r = reg[id]; return r?.area_id || h.devices?.[r?.device_id]?.area_id || null; };
+  const cdev = reg[cam]?.device_id, carea = cam ? area(cam) : null;
+  return Object.keys(h.states).filter(id => domains.includes(id.split('.')[0]) && !reg[id]?.hidden && !reg[id]?.disabled_by).map(id => {
+    const g = cdev && reg[id]?.device_id === cdev ? 0 : carea && area(id) === carea ? 1 : 2;
+    return { id, g, p: prefer && prefer.test(id) ? 0 : 1, name: h.states[id].attributes?.friendly_name || id, area: area(id) };
+  }).sort((a, b) => a.g - b.g || a.p - b.p || a.name.localeCompare(b.name));
+}
+// a `controls:` value (list, or the { light: {…}, siren: {…} } shorthand) → normalised items with ids
+function fccCtlItems(v) {
+  const l = Array.isArray(v) ? v : v && typeof v === 'object' ? Object.entries(v).map(([preset, x]) => ({ preset, ...(x && typeof x === 'object' ? x : {}) })) : [];
+  let n = 0;
+  return l.map(x => typeof x === 'string' ? (x.includes('.') ? { entity: x } : { preset: x }) : x && typeof x === 'object' ? { ...x } : null).filter(Boolean)
+    .map(x => ({ ...x, id: x.preset === 'talk' ? 'talk' : 'c' + n++ }));
+}
+// cards without `controls:` (written before v1.27): the old flat keys and their automatic search, as controls items.
+// The editor runs this once and writes the result (migration); a YAML never opened in the editor keeps working through it.
+function fccLegacyControls(h, c) {
+  const reg = h?.entities || {}, no = x => x === false || x === 'none' || x === 'false';
+  const onDev = (devs, re, pref, avoid) => { devs = devs.filter(Boolean); if (!devs.length) return null;
+    const all = Object.values(reg).filter(e => devs.includes(e.device_id) && !e.disabled_by && re.test(e.entity_id) && !(avoid && avoid.test(e.entity_id)));
+    return (pref && all.find(e => pref.test(e.entity_id)) || (pref ? null : all[0]) || null)?.entity_id || null; };
+  const dev = e => reg[e]?.device_id, out = [];
+  if (!no(c.talk) && c.show_talk !== false) {
+    const lightE = typeof c.light === 'string' && c.light.includes('.') ? c.light : onDev([dev(c.entity)], /^light\./, /flood|spot/);
+    const vol = no(c.volume) ? null : typeof c.volume === 'string' ? c.volume : (onDev([dev(c.entity), dev(lightE)], /^number\..*volume/, /speak|talk/) || onDev([dev(c.entity), dev(lightE)], /^number\..*volume/));
+    out.push({ preset: 'talk', source: typeof c.talk === 'string' && c.talk ? c.talk : 'card', ...(vol ? { level: vol } : {}) }); }
+  const light = no(c.light) || c.show_light === false ? null : typeof c.light === 'string' && /^(light|switch|input_boolean)\./.test(c.light) ? c.light : onDev([dev(c.entity)], /^light\./, /flood|spot/);
+  if (light) { const it = { preset: 'light', entity: light };
+    if (c.light_confirm === false) it.confirm = false;
+    if (c.light_brightness !== false && /^light\./.test(light)) { it.level = 'self';
+      const lf = no(c.light_level) ? null : typeof c.light_level === 'string' ? c.light_level : (onDev([dev(light)], /^number\..*bright/, /flood|spot|light|turn_on/, /image|video|screen|display|led/) || onDev([dev(light)], /^number\..*bright/, null, /image|video|screen|display|led/));
+      if (lf) it.level_from = lf; }
+    out.push(it); }
+  const siren = no(c.siren) || c.show_siren === false ? null : typeof c.siren === 'string' && /^(siren|switch|input_boolean)\./.test(c.siren) ? c.siren : onDev([dev(c.entity)], /^siren\./);
+  if (siren) { const it = { preset: 'siren', entity: siren };
+    if (c.siren_confirm === false) it.confirm = false;
+    if (+c.siren_duration > 0) it.duration = +c.siren_duration;
+    if (!no(c.siren_volume)) { const sv = typeof c.siren_volume === 'string' ? c.siren_volume : (onDev([dev(siren)], /^number\..*volume/, /siren|alarm/) || onDev([dev(siren)], /^number\..*volume/, null, /speak|talk|doorbell|chime/) || onDev([dev(siren)], /^number\..*volume/));
+      it.level = sv || 'self'; }
+    out.push(it); }
+  return out;
+}
+const FCC_LEGACY_KEYS = ['light', 'light_confirm', 'light_brightness', 'light_level', 'show_light', 'siren', 'siren_confirm', 'siren_duration', 'siren_volume', 'show_siren', 'talk', 'show_talk', 'volume'];
 class FastCameraCard extends HTMLElement {
   setConfig(c) {
     const entity = c.entity || (c.camera && `camera.${c.camera}`);
@@ -534,7 +622,7 @@ class FastCameraCard extends HTMLElement {
     if (!this.shadowRoot) this._build();
     if (this.isConnected && this._hass) { this._stopAll(); this._start(); }
   }
-  set hass(h) { const first = !this._hass; this._hass = h; if (first && this.isConnected) this._start(); if (this._lightE) this._lightUi(); if (this._sirenE) this._sirenUi(); if (this._popK) this._popSync(); }
+  set hass(h) { const first = !this._hass; this._hass = h; if (first && this.isConnected) this._start(); if (this._ctls) this._ctlUi(); if (this._popK) this._popSync(); }
   static getConfigElement() { return document.createElement('fast-camera-card-editor'); }
   static getStubConfig(hass) { return { entity: Object.keys(hass?.states || {}).find(k => k.startsWith('camera.')) || 'camera.example' }; }
 
@@ -554,9 +642,7 @@ class FastCameraCard extends HTMLElement {
     const cap = this.eng.caps;
     b.classList.toggle('norec', !cap.timeline && !cap.events); b.classList.toggle('notl', !!this.base || !ent || !c.show_timeline || !cap.timeline); b.classList.toggle('noevents', !cap.events);
     for (const k in FCC_SHOW) b.classList.toggle('h-' + k, c[k] === false);
-    if ([false, 'none', 'false'].includes(c.talk)) b.classList.add('h-show_talk');
-    this._lightE = this._lightEnt(); this._volE = this._volEnt(); b.classList.toggle('nolight', !this._lightE); this._lightUi();
-    this._sirenE = this._sirenEnt(); this._sirVolE = this._sirVolEnt(); b.classList.toggle('nosiren', !this._sirenE); this._sirenUi();
+    this._ctlResolve();
     this._ptzCaps(); this._menuVis();
     // a source is: camera.xxx → WebRTC through HA (fallback MSE for Frigate cameras, HLS otherwise); anything else (go2rtc stream name or URL) → MSE through the HA Frigate proxy
     const mse = v => new MseStream(v, src => this._wsUrl(src), null);
@@ -609,10 +695,10 @@ class FastCameraCard extends HTMLElement {
       @keyframes fcc-talk{50%{box-shadow:0 0 0 8px #e5393540}}
       .pop{position:absolute;top:46px;left:50%;transform:translateX(-50%);z-index:6;display:none;align-items:center;gap:8px;width:min(340px,88%);box-sizing:border-box;padding:4px 4px 4px 12px;border-radius:22px;background:#1d1d1fee;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 8px 28px #000b;color:#fff;animation:fcc-in .12s}
       .pop.on{display:flex}.ui.on .pop.on{pointer-events:auto}.pop .pi{--mdc-icon-size:20px;flex:none}
-      .pop input{flex:1;min-width:0;height:28px;margin:0;accent-color:#ffb300;touch-action:none}.pop.vol input,.pop.sir input{accent-color:#e53935}
+      .pop input{flex:1;min-width:0;height:28px;margin:0;accent-color:#ffb300;touch-action:none}
       .pop.busy .pv{opacity:.55}.pop.busy .pi{animation:fcc-talk 1s infinite}.pop .pv{font:600 12px system-ui;min-width:40px;text-align:right;font-variant-numeric:tabular-nums}.pop button{flex:none;background:#ffffff1f}
-      .nolight [data-a=light]{display:none}.bar [data-a=light].on{background:#ffb300cc;filter:none}
-      .nosiren [data-a=siren]{display:none}.bar [data-a=siren].on{background:#e53935cc;filter:none}
+      .ctls,.mctl{display:contents}.ctls [hidden],.mctl [hidden],.pop [hidden],.notalk .bar [data-a=talk]{display:none!important}
+      .bar [data-c].on{background:color-mix(in srgb,var(--cc) 82%,transparent);filter:none}.menu [data-c].on ha-icon{color:var(--cc)}
       .tiny .ui,.tiny .name,.tiny .st,.tiny .toast,.tiny .pbt,.tiny .ld,.tiny .menu,.tiny .off-ov button{display:none!important}
       .tiny .stage{transform:none!important}
       .tiny img,.tiny video,.tiny canvas.pbf{object-fit:cover!important}
@@ -820,15 +906,14 @@ class FastCameraCard extends HTMLElement {
           <button data-a="mute" title="${T('mute')}"><ha-icon icon="mdi:volume-off"></ha-icon></button>
           <button data-a="talk" title="${T('talk')}"><ha-icon icon="mdi:microphone-off"></ha-icon></button>
           <span class="sp"></span>
-          <button data-a="light" title="${T('light')}"><ha-icon icon="mdi:flashlight-off"></ha-icon></button>
-          <button data-a="siren" title="${T('siren')}"><ha-icon icon="mdi:alarm-light-off-outline"></ha-icon></button>
+          <span class="ctls"></span>
           <button data-a="snap" title="${T('snap')}"><ha-icon icon="mdi:camera-outline"></ha-icon></button>
           <button data-a="pip" title="${T('pip')}"><ha-icon icon="mdi:picture-in-picture-bottom-right"></ha-icon></button>
           <button data-a="more" title="${T('more')}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button>
           <button data-a="full" title="${T('full')}"><ha-icon icon="mdi:fullscreen"></ha-icon></button>
           <button data-a="close" class="zclose" title="${T('close')}"><ha-icon icon="mdi:close"></ha-icon></button>
         </div>
-        <div class="menu">
+        <div class="menu"><div class="mctl"></div>
           <button data-a="media" class="mi"><ha-icon icon="mdi:filmstrip-box-multiple"></ha-icon><span>${T('media')}</span></button>
           <button data-a="exp" class="mi"><ha-icon icon="mdi:arrow-expand"></ha-icon><span>${T('exp')}</span></button>
           <div class="mz"><ha-icon icon="mdi:magnify-plus-outline"></ha-icon><span>${T('dzoom')}</span><button data-a="z1" class="on">1×</button><button data-a="z2">2×</button><button data-a="z4">4×</button></div>
@@ -863,14 +948,14 @@ class FastCameraCard extends HTMLElement {
     this.muted = true; this.z = { s: 1, x: 0, y: 0 };   // real start value comes from `muted` in _start
     r.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); this._act(b.dataset.a); this._showUi(this._menuOn || !!this._popK); }));
     if (!(document.pictureInPictureEnabled && HTMLVideoElement.prototype.requestPictureInPicture)) $('.box').dataset.pip = window.externalAppV2 || window.externalApp ? 'app' : 'no';   // HA Android app: no web PiP API, the app itself does PiP from fullscreen
-    $('.box').addEventListener('pointerdown', e => { if (this._popK && !e.composedPath().some(x => x.classList?.contains('pop') || ['light', 'siren', 'talk'].includes(x.dataset?.a))) { e.stopPropagation(); this._pop(null); } }, true);   // a tap outside closes the slider
+    $('.box').addEventListener('pointerdown', e => { if (this._popK && !e.composedPath().some(x => x.classList?.contains('pop') || (x.dataset?.a && x.dataset.a === this._popK))) { e.stopPropagation(); this._pop(null); } }, true);   // a tap outside closes the slider
     { const p = $('.pop'), rg = p.querySelector('input'), unit = () => this._popVal(this._popK).unit;
       ['pointerdown', 'pointerup', 'pointermove', 'dblclick', 'wheel', 'touchstart', 'touchmove'].forEach(t => p.addEventListener(t, e => e.stopPropagation()));
       const send = () => { clearTimeout(rg._t); rg._drag = false; if (+rg.value !== rg._sent) { rg._sent = +rg.value; this._popSet(this._popK, +rg.value); } };
       rg.addEventListener('input', () => { rg._drag = true; p.querySelector('.pv').textContent = fccPv(rg.value, unit()); this._showUi(true); clearTimeout(rg._t); rg._t = setTimeout(send, 600); });   // a pause while dragging also applies
       rg.addEventListener('change', send); ['pointerup', 'touchend', 'pointercancel'].forEach(t => rg.addEventListener(t, () => setTimeout(send, 0)));   // some touch browsers skip `change`
       rg.addEventListener('pointerdown', () => { rg._sent = +rg.value; });
-      p.querySelector('[data-p=x]').addEventListener('click', e => { e.stopPropagation(); const k = this._popK; this._pop(null); k === 'light' ? this._lightAsk() : k === 'siren' ? this._sirenAsk() : this._talk(false); }); }
+      p.querySelector('[data-p=x]').addEventListener('click', e => { e.stopPropagation(); const k = this._popK, x = this._ctlById(k); this._pop(null); if (k === 'talk') this._talk(false); else if (x) this._ctlAsk(x, false); }); }
     $('.box').addEventListener('pointerdown', e => { if (this._menuOn && !e.composedPath().some(x => x.classList?.contains('menu') || x.dataset?.a === 'more')) { e.stopPropagation(); this._menu(false); } }, true);   // a tap outside closes the menu (and does nothing else)
     [this.subV, this.hdV, $('video.pbv'), $('video.pbq')].forEach(v => v.addEventListener('leavepictureinpicture', () => { if (this._pipSwap) return;   // our own swap sub ↔ HD, PiP stays open
       setTimeout(() => { if (this._pipSwap || this._inPip()) return; this._pipEnd(); }, 0); }));
@@ -988,8 +1073,7 @@ class FastCameraCard extends HTMLElement {
     else if (a === 'more') this._menu(!this._menuOn);
     else if (a === 'snap') this._snap();
     else if (a === 'pip') this._pip();
-    else if (a === 'light') { if (this._popK === 'light') this._pop(null); else if (this._dimmable() && this._hass?.states?.[this._lightE]?.state === 'on') this._pop('light'); else this._lightAsk(); }
-    else if (a === 'siren') { if (this._popK === 'siren') this._pop(null); else if (this._sirenOn() && this._sirVolOk()) this._pop('siren'); else this._sirenAsk(); }   // sounding → volume slider (its ✕ turns it off)
+    else if (/^c\d+$/.test(a)) { const x = this._ctlById(a); if (x) this._ctlTap(x); }
     else if (a === 'talk') this._talk(!this._talkOn);
     else if (a === 'media') this._openMedia();
     else if (a === 'retry') this._retryNow();
@@ -998,60 +1082,137 @@ class FastCameraCard extends HTMLElement {
     else if (a[0] === 'z') this._zoomTo(+a.slice(1));
     if (a !== 'more' && this._menuOn) this._menu(false);
   }
-  // ───── sliders: floodlight brightness (tap the lit light button) and speaker volume (opens while talking) ─────
-  // volume: `volume:` entity, else number.*volume* on the camera's or the light's device (Reolink: number.<cam>_volume; *speak* / *talk* preferred)
-  _volEnt() { const h = this._hass, c = this.c, x = c.volume;
-    if (x === false || x === 'none') return null;
-    if (typeof x === 'string' && /^(number|input_number|media_player)\./.test(x)) return x;
-    const devs = [c.entity, this._lightE].map(e => h?.entities?.[e]?.device_id).filter(Boolean); if (!devs.length) return null;
-    const all = Object.values(h.entities).filter(e => devs.includes(e.device_id) && !e.disabled_by && /^number\..*volume/.test(e.entity_id));
-    return (all.find(e => /speak|talk/.test(e.entity_id)) || all[0] || null)?.entity_id || null; }
-  // preset brightness, % — what the light will turn on with: `light_level:` entity / number.*brightness* on the light's device / last value used here / 100
-  _levelEnt() { const h = this._hass, c = this.c, x = c.light_level;
-    if (x === false || x === 'none') return null;
-    if (typeof x === 'string' && /^(number|input_number)\./.test(x)) return x;
-    const dev = h?.entities?.[this._lightE]?.device_id; if (!dev) return null;
-    const all = Object.values(h.entities).filter(e => e.device_id === dev && !e.disabled_by && /^number\..*bright/.test(e.entity_id) && !/image|video|screen|display|led/.test(e.entity_id));
-    return (all.find(e => /flood|spot|light|turn_on/.test(e.entity_id)) || all[0] || null)?.entity_id || null; }
-  _lvKey() { return 'fcc-bright:' + this._lightE; }
-  _level() { const h = this._hass, s = h?.states?.[this._lightE];
-    if (s?.state === 'on' && s.attributes?.brightness != null) return Math.max(1, Math.round(s.attributes.brightness / 2.55));
-    const le = this._levelEnt(), ls = h?.states?.[le];
-    if (ls && !isNaN(+ls.state)) { const a = ls.attributes || {}, mn = a.min ?? 0, mx = a.max ?? 100; return Math.max(1, Math.min(100, Math.round(mx === 100 || a.unit_of_measurement === '%' ? +ls.state : (+ls.state - mn) / ((mx - mn) || 1) * 100))); }   // 0–100 / % scales are already percent
-    try { const v = +localStorage.getItem(this._lvKey()); if (v >= 1 && v <= 100) return v; } catch (_) {}
-    return 100; }
-  _dimmable() { const e = this._lightE; if (this.c.light_brightness === false || !/^light\./.test(e || '')) return false;
-    return (this._hass?.states?.[e]?.attributes?.supported_color_modes || []).some(m => m !== 'onoff'); }
-  _popVal(k) { const h = this._hass;
-    if (k === 'light') return { v: this._level(), min: 1, max: 100, step: 1, unit: '%' };
-    if (k === 'siren') return this._sirVol();   // lit → its brightness; brightness not reported yet (Reolink sends it after `on`) → the preset
-    const e = this._volE, s = h?.states?.[e], a = s?.attributes || {};
-    if (/^media_player\./.test(e || '')) return { v: Math.round((a.volume_level ?? 0) * 100), min: 0, max: 100, step: 1, unit: '%' };
-    return { v: +s?.state || 0, min: a.min ?? 0, max: a.max ?? 100, step: a.step ?? 1, unit: a.unit_of_measurement || '' }; }
-  _pop(k) { const p = this.shadowRoot.querySelector('.pop'); this._popK = k || null; p.classList.toggle('on', !!k); p.classList.toggle('vol', k === 'vol'); p.classList.toggle('sir', k === 'siren');
+  // ───── controls: buttons from `controls:` (or the old flat keys) — see FCC_DOMAINS / FCC_PRESETS ─────
+  _ctlResolve() {
+    const h = this._hass, c = this.c, R = this.shadowRoot;
+    const items = 'controls' in c ? fccCtlItems(c.controls) : fccCtlItems(fccLegacyControls(h, c));
+    this._ctls = []; this._talkCtl = null;
+    for (const it of items) {
+      const P = FCC_PRESETS[it.preset] || null;
+      if (it.preset === 'talk') { if (!this._talkCtl && it.source !== false && it.source !== 'none' && it.source !== '') this._talkCtl = { id: 'talk', cfg: it, P, lv: typeof it.level === 'string' && it.level.includes('.') ? it.level : null }; continue; }
+      const e = typeof it.entity === 'string' && it.entity.includes('.') ? it.entity : null, dom = e && e.split('.')[0], A = dom && FCC_DOMAINS[dom];
+      if (!A) continue;
+      const lv = it.level === 'self' || it.level === true ? (A.lvl ? e : null) : typeof it.level === 'string' && it.level.includes('.') ? it.level : null;
+      this._ctls.push({ id: it.id, cfg: it, P, e, dom, A, lv, act: it.action || A.act, place: it.place === 'menu' ? 'menu' : 'bar',
+        color: it.color || P?.color || 'var(--primary-color,#03a9f4)', confirm: it.confirm ?? P?.confirm ?? false, until: 0 });
+    }
+    this.box.classList.toggle('notalk', !this._talkCtl);
+    // buttons: one in the top bar and one in the ⋮ menu per control; _ctlFit shows the one that fits
+    const bw = R.querySelector('.ctls'), mw = R.querySelector('.mctl'); bw.textContent = ''; mw.textContent = '';
+    for (const x of this._ctls) {
+      const mk = (cls, label) => { const b = document.createElement('button'); b.dataset.a = x.id; b.dataset.c = ''; if (cls) b.className = cls; b.style.setProperty('--cc', x.color);
+        b.innerHTML = '<ha-icon></ha-icon>' + (label ? '<span></span>' : ''); b.title = this._ctlName(x);
+        if (label) b.querySelector('span').textContent = this._ctlName(x);
+        if (x.act === 'hold') { const up = e => { e.stopPropagation(); if (b._held) { b._held = false; this._ctlSet(x, false); } };
+          b.addEventListener('pointerdown', e => { e.stopPropagation(); b._held = true; this._ctlSet(x, true); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => b.addEventListener(t, up));
+          b.addEventListener('click', e => e.stopPropagation()); }
+        else b.addEventListener('click', e => { e.stopPropagation(); this._act(x.id); this._showUi(this._menuOn || !!this._popK); });
+        return b; };
+      x.bb = mk('', false); x.mb = mk('mi', true); bw.appendChild(x.bb); mw.appendChild(x.mb); x._on = undefined;
+    }
+    this._ctlUi(); this._ctlFit();
+    if (!this._ctlRo && window.ResizeObserver) { this._ctlRo = new ResizeObserver(() => this._ctlFit()); this._ctlRo.observe(this.box); }
+  }
+  _ctlName(x) { return x.cfg.name || (x.P ? T(x.cfg.preset) : '') || this._hass?.states?.[x.e]?.attributes?.friendly_name || x.e; }
+  _ctlById(k) { return k === 'talk' ? this._talkCtl : (this._ctls || []).find(x => x.id === k) || null; }
+  // what does not fit in one row of the top bar goes to ⋮ (from the end of the list); `place: menu` goes there at once
+  _ctlFit() { const bar = this.shadowRoot.querySelector('.bar'), xs = this._ctls || []; if (!bar) return;
+    xs.forEach(x => { const m = x.place === 'menu'; x.bb.hidden = m; x.mb.hidden = !m; });
+    const row = bar.querySelector('[data-a=mute]')?.offsetHeight || 40;
+    if (bar.offsetWidth) for (let i = xs.length - 1; i >= 0 && bar.offsetHeight > row * 1.5; i--) if (!xs[i].bb.hidden) { xs[i].bb.hidden = true; xs[i].mb.hidden = false; }
+    this._menuVis(); }
+  _ctlOn(x) { if (!x) return false; if (x.id === 'talk') return !!this._talkOn;
+    const s = this._hass?.states?.[x.e]?.state, loc = (x.until || 0) > Date.now();
+    if (!s || s === 'unavailable') return false;
+    if (!x.A.on || s === 'unknown') return loc;   // button / scene (pressed just now) · siren that reports no state (Reolink): what the card itself switched
+    return x.A.on(s); }
+  _ctlUi() { for (const x of this._ctls || []) { const on = this._ctlOn(x); if (x._on === on) continue; x._on = on;
+      const st = this._hass?.states?.[x.e], ic = on ? (x.cfg.icon || x.P?.icon || st?.attributes?.icon || x.A.icon) : (x.cfg.icon_off || x.P?.icon_off || x.cfg.icon || st?.attributes?.icon || x.A.icon_off || x.A.icon);
+      [x.bb, x.mb].forEach(b => { if (!b) return; b.classList.toggle('on', on); b.querySelector('ha-icon').setAttribute('icon', ic); }); } }
+  // the slider of a control: { e (entity that carries the level), self, A (domain level adapter), s (its state) } or null
+  _ctlLv(x) { if (!x?.lv) return null; const s = this._hass?.states?.[x.lv], A = FCC_DOMAINS[x.lv.split('.')[0]]?.lvl;
+    return A && s && s.state !== 'unavailable' && A.ok(s) ? { e: x.lv, self: x.lv === x.e, A, s } : null; }
+  _ctlKey(e) { return 'fcc-level:' + e; }
+  // current value + range; nothing reported (off, or a siren) → `level_from` entity → last value set here → max
+  _ctlLvVal(x) { const L = this._ctlLv(x); if (!L) return { v: 0, min: 0, max: 100, step: 1, unit: '%' };
+    const a = L.s.attributes || {}, r = L.A.num ? { min: a.min ?? 0, max: a.max ?? 100, step: a.step ?? 1, unit: a.unit_of_measurement || ((a.max ?? 100) === 100 && !(a.min > 0) ? '%' : '') } : { min: L.A.min ?? 0, max: 100, step: 1, unit: '%' };
+    let v = L.A.get(L.s);
+    if (v == null && x.cfg?.level_from) { const fs = this._hass?.states?.[x.cfg.level_from], fa = fs?.attributes || {};
+      if (fs && !isNaN(+fs.state)) { const mn = fa.min ?? 0, mx = fa.max ?? 100; v = Math.round(mx === 100 || fa.unit_of_measurement === '%' ? +fs.state : (+fs.state - mn) / ((mx - mn) || 1) * 100); } }
+    if (v == null) for (const k of [this._ctlKey(L.e), 'fcc-bright:' + L.e, 'fcc-sirvol:' + x.e]) { try { const s = localStorage.getItem(k); if (s != null && !isNaN(+s) && +s >= r.min && +s <= r.max) { v = +s; break; } } catch (_) {} }
+    if (v == null) v = r.max;
+    return { ...r, v: Math.max(r.min, Math.min(r.max, v)) }; }
+  _ctlSave(L, v) { try { localStorage.setItem(this._ctlKey(L.e), v); } catch (_) {} }
+  _ctlTap(x) {
+    if (this._popK === x.id) return this._pop(null);
+    const st = this._hass?.states?.[x.e];
+    if (!st || st.state === 'unavailable') return this._toast(T('ctlNA').replace('{n}', this._ctlName(x)));
+    if (x.act === 'level') return this._ctlLv(x) ? this._pop(x.id) : this._toast(T('ctlNA').replace('{n}', this._ctlName(x)));
+    if (x.act === 'press') return this._ctlAsk(x, true);
+    const on = this._ctlOn(x);
+    if (on && this._ctlLv(x)) return this._pop(x.id);   // lit / sounding → its slider (its ✕ turns it off)
+    this._ctlAsk(x, x.act === 'on' ? true : !on); }
+  _ctlAsk(x, on) {
+    const cf = x.confirm === true || (x.confirm === 'on' && on) || (x.confirm === 'off' && !on);
+    const L = on && x.act !== 'press' ? this._ctlLv(x) : null, lv = L && (!L.self || L.A.onData) ? this._ctlLvVal(x) : null;   // pick the level before turning on
+    if (!cf) return this._ctlSet(x, on, lv ? lv.v : null);
+    const nm = this._ctlName(x), P = x.cfg.preset;
+    const title = P && x.P ? T(P + (on ? 'On' : 'Off')) : T(x.act === 'press' ? 'ctlPress' : on ? (x.A.open ? 'ctlOpen' : 'ctlOn') : (x.A.open ? 'ctlClose' : 'ctlOff')).replace('{n}', nm);
+    const yes = T(x.act === 'press' ? 'yesRun' : x.A.open ? (on ? 'yesOpen' : 'yesClose') : on ? 'yesOn' : 'yesOff');
+    const sl = lv ? { value: lv.v, min: lv.min, max: lv.max, step: lv.step, unit: lv.unit, icon: x.P?.licon || L.A.icon, color: x.color } : null;
+    fccConfirm(title, this.c.title || this._hass.states[this.c.entity]?.attributes?.friendly_name || (P ? this._hass.states[x.e]?.attributes?.friendly_name : '') || '', yes,
+      on ? (x.cfg.icon || x.P?.icon || x.A.icon) : (x.cfg.icon_off || x.P?.icon_off || x.A.icon_off || x.A.icon), sl).then(r => { this._ctlUi(); if (r !== false) this._ctlSet(x, on, typeof r === 'number' ? r : null); }); }
+  async _ctlSet(x, on, v) {
+    const A = x.A, s = this._hass.states[x.e], L = on && v != null ? this._ctlLv(x) : null, data = { entity_id: x.e, ...(on && x.cfg.data && typeof x.cfg.data === 'object' ? x.cfg.data : {}) };
+    const dur = on && x.act !== 'press' ? +x.cfg.duration || 0 : 0, native = dur > 0 && A.dur && A.dur(s);
+    if (native) data.duration = dur;
+    if (!on && this._popK === x.id) this._pop(null);
+    if (L) { this._ctlSave(L, v); if (L.self && L.A.onData) Object.assign(data, L.A.onData(v)); }
+    const slider = on && x.act !== 'press' && this._ctlLv(x);
+    if (slider && L?.self) { this._popPend = { k: x.id, v, until: Date.now() + 15000 }; this._popBusy = true; }   // the light reports its brightness a moment later: show the chosen one meanwhile
+    if (slider && this._popK !== x.id) this._pop(x.id);
+    try {
+      if (L && !L.self) { const [sv, d] = L.A.set(v); await this._hass.callService(L.e.split('.')[0], sv, { entity_id: L.e, ...d }); }   // a separate volume / brightness entity first
+      await this._hass.callService(x.dom, x.act === 'press' ? A.svc(true) : A.svc(on), data);
+      clearTimeout(x._t); clearTimeout(x._dt);
+      x.until = x.act === 'press' ? Date.now() + 1500 : on ? (dur ? Date.now() + dur * 1000 : Infinity) : 0;   // only used while HA reports no state
+      if (x.until && x.until !== Infinity) x._t = setTimeout(() => { this._ctlUi(); this._popSync(); }, x.until - Date.now() + 50);
+      if (dur && !native) x._dt = setTimeout(() => this._hass.callService(x.dom, A.svc(false), { entity_id: x.e }).catch(() => {}), dur * 1000);   // no duration in the service: the card switches it off
+      this._ctlUi(); }
+    catch (err) { this._popPend = null; if (this._popK === x.id) this._pop(null); this._toast(T('error') + ': ' + (err.message || err.code || err)); }
+    finally { if (this._popBusy && this._popPend?.k === x.id) { this._popBusy = false; const n = this._popNext; this._popNext = null; if (n && n.k === this._popK) this._popSet(n.k, n.v); else this._popSync(true); } } }
+  // ───── slider (pop): the level of the control whose button was tapped, or the speaker volume while talking ─────
+  _popVal(k) { return this._ctlLvVal(this._ctlById(k)); }
+  _pop(k) { const p = this.shadowRoot.querySelector('.pop'), x = k ? this._ctlById(k) : null, L = x && this._ctlLv(x);
+    if (k && !L) k = null;
+    this._popK = k || null; p.classList.toggle('on', !!k);
     if (!k) { if (!this._menuOn) this._showUi(); return; }
     if (this._menuOn) this._menu(false);
-    p.querySelector('.pi').setAttribute('icon', k === 'light' ? 'mdi:brightness-6' : 'mdi:volume-high'); p.title = T(k === 'light' ? 'bright' : k === 'siren' ? 'sirVol' : 'vol');
-    const x = p.querySelector('[data-p=x]'); x.title = T(k === 'talk' || k === 'vol' ? 'talkStop' : 'yesOff'); x.querySelector('ha-icon').setAttribute('icon', k === 'light' ? 'mdi:flashlight-off' : k === 'siren' ? 'mdi:alarm-light-off-outline' : 'mdi:microphone-off');
+    p.querySelector('input').style.accentColor = x.color; p.querySelector('.pi').setAttribute('icon', x.P?.licon || L.A.icon); p.title = this._ctlName(x) + ' · ' + T('level');
+    const b = p.querySelector('[data-p=x]'); b.hidden = x.act === 'level'; b.title = T(k === 'talk' ? 'talkStop' : 'yesOff');
+    b.querySelector('ha-icon').setAttribute('icon', k === 'talk' ? 'mdi:microphone-off' : x.cfg.icon_off || x.P?.icon_off || x.A.icon_off || x.A.icon);
     if (this._popPend?.k !== k) this._popPend = null; this._popSync(true); p.querySelector('input')._sent = +p.querySelector('input').value; this._showUi(true); }
-  _popSync(force) { const k = this._popK; if (!k) return;
-    if (k === 'light' && this._hass?.states?.[this._lightE]?.state !== 'on' && !(this._popPend?.k === 'light' && this._popPend.until > Date.now())) return this._pop(null);   // switched off elsewhere
-    if (k === 'siren' && !this._sirenOn()) return this._pop(null);
+  _popSync(force) { const k = this._popK; if (!k) return; const x = this._ctlById(k);
+    if (!x || !this._ctlLv(x)) return this._pop(null);
+    if (k !== 'talk' && x.act !== 'level' && !this._ctlOn(x) && !(this._popPend?.k === k && this._popPend.until > Date.now())) return this._pop(null);   // switched off elsewhere
     const p = this.shadowRoot.querySelector('.pop'), rg = p.querySelector('input'); if (rg._drag && !force) return;
-    const x = this._popVal(k), pd = this._popPend; let v = x.v;
+    const r = this._popVal(k), pd = this._popPend; let v = r.v;
     // the device applies a new value with a delay and HA keeps reporting the old one meanwhile: show what was set until HA catches up (max 15 s)
-    if (pd && pd.k === k && pd.until > Date.now()) { if (Math.abs(x.v - pd.v) <= (x.step || 1) && !this._popBusy) this._popPend = null; else v = pd.v; } else this._popPend = null;
-    rg.min = x.min; rg.max = x.max; rg.step = x.step; rg.value = v; p.querySelector('.pv').textContent = fccPv(v, x.unit);
+    if (pd && pd.k === k && pd.until > Date.now()) { if (Math.abs(r.v - pd.v) <= (r.step || 1) && !this._popBusy) this._popPend = null; else v = pd.v; } else this._popPend = null;
+    rg.min = r.min; rg.max = r.max; rg.step = r.step; rg.value = v; p.querySelector('.pv').textContent = fccPv(v, r.unit);
     p.classList.toggle('busy', !!this._popPend); }
   // one call at a time; values set while a call is running are merged — only the latest is sent next
-  async _popSet(k, v) { const e = k === 'light' ? this._lightE : k === 'siren' ? (this._sirVolE || this._sirenE) : this._volE; if (!e) return;
+  async _popSet(k, v) { const x = this._ctlById(k), L = this._ctlLv(x); if (!L) return;
     this._popPend = { k, v, until: Date.now() + 15000 }; this._popSync(true);
     if (this._popBusy) { this._popNext = { k, v }; return; }
     this._popBusy = true;
-    try { if (k === 'light') { try { localStorage.setItem(this._lvKey(), v); } catch (_) {} await this._hass.callService('light', 'turn_on', { entity_id: e, brightness_pct: v }); }
-      else if (k === 'siren') { this._sirVolSave(v); if (/^siren\./.test(e)) { await this._hass.callService('siren', 'turn_on', this._sirenData(true, v)); this._popPend = null; } else await this._hass.callService(e.split('.')[0], 'set_value', { entity_id: e, value: v }); }   // no volume entity: the siren's own volume, sent with turn_on
-      else if (/^media_player\./.test(e)) await this._hass.callService('media_player', 'volume_set', { entity_id: e, volume_level: v / 100 });
-      else await this._hass.callService(e.split('.')[0], 'set_value', { entity_id: e, value: v }); }
+    try { this._ctlSave(L, v);
+      if (L.self && L.A.live === 'on' && !this._ctlOn(x)) this._popPend = null;   // off: only remembered, used at the next turn-on
+      else { const [sv, d] = L.A.set(v), data = { entity_id: L.e, ...d };
+        if (L.self && sv === 'turn_on' && x.cfg.data) Object.assign(data, x.cfg.data, d);
+        if (L.self && sv === 'turn_on' && +x.cfg.duration > 0 && x.A.dur?.(L.s)) data.duration = +x.cfg.duration;
+        await this._hass.callService(L.e.split('.')[0], sv, data);
+        if (L.A.get(L.s) == null) this._popPend = null; } }   // nothing reported back (siren volume): no waiting
     catch (err) { this._popPend = null; this._toast(T('error') + ': ' + (err.message || err.code || err)); }
     finally { this._popBusy = false; }
     const n = this._popNext; this._popNext = null;
@@ -1077,8 +1238,8 @@ class FastCameraCard extends HTMLElement {
         (g.roundRect ? g.roundRect(i * bw + bw * 0.18, (H - h) / 2, bw * 0.64, h, bw * 0.32) : g.rect(i * bw + bw * 0.18, (H - h) / 2, bw * 0.64, h)); g.fill(); } };
     this._viz = ctx; draw(); }
   _vizStop() { cancelAnimationFrame(this._vizRaf); this._vizRaf = 0; if (this._viz) { try { this._viz.close(); } catch (_) {} this._viz = null; } }
-  _talkRoute() { const t = this.c.talk; if (t === false || t === 'none' || t === 'false') return null;
-    const s = typeof t === 'string' && t ? t : this.subSrc; if (!s || (this._noFrigate && !/^camera\./.test(s))) return null;   // `talk:` = go2rtc stream (Frigate) or camera entity with a speaker backchannel
+  _talkRoute() { const t = this._talkCtl?.cfg.source; if (!this._talkCtl) return null;
+    const s = typeof t === 'string' && t && t !== 'card' && t !== 'auto' ? t : this.subSrc; if (!s || (this._noFrigate && !/^camera\./.test(s))) return null;   // `talk:` = go2rtc stream (Frigate) or camera entity with a speaker backchannel
     if (/^camera\./.test(s)) return { entity: s };   // HA's own go2rtc
     const q = `src=${encodeURIComponent(s)}`;
     return { wsUrl: () => this.base ? Promise.resolve(`${this.base.ws}/live/webrtc/api/ws?${q}`)
@@ -1088,88 +1249,20 @@ class FastCameraCard extends HTMLElement {
       b.querySelector('ha-icon').setAttribute('icon', this._talkOn ? 'mdi:microphone' : 'mdi:microphone-off'); }); }
   async _talk(on) {
     this.talk = this.talk || new TalkStream(() => this._hass); this.talk.onMic = m => this._vizStart(m);
-    if (!on) { this._vizStop(); this.talk.stop(); this._talkUi('off'); if (this._popK === 'vol') this._pop(null); return; }
+    if (!on) { this._vizStop(); this.talk.stop(); this._talkUi('off'); if (this._popK === 'talk') this._pop(null); return; }
     const r = this._talkRoute(); if (!r) { this._toast(T('talkNA'), 3500); return; }
-    this._talkUi('wait'); if (this._volE && this._popK !== 'vol') this._pop('vol');   // volume slider at once, like the brightness one — set it while the microphone connects
+    this._talkUi('wait'); if (this._ctlLv(this._talkCtl) && this._popK !== 'talk') this._pop('talk');   // volume slider at once, like the brightness one — set it while the microphone connects
     try { await this.talk.start(r, (st, why) => { if (st === 'live') { this._talkUi('live'); this._toast(T('talkOn')); }
-        else { this._vizStop(); this._talkUi('off'); if (this._popK === 'vol') this._pop(null);
-          this._toast(why === 'nospeaker' ? T('talkNA') + (this.c.talk ? '' : ' — ' + T('talkHint')) : `${T('talkErr')}: ${String(why).replace(/^error: /, '').slice(0, 90)}`, 6000); } }); }
-    catch (e) { this._vizStop(); this.talk.stop(); this._talkUi('off'); if (this._popK === 'vol') this._pop(null); this._toast(T({ https: 'talkHttps', denied: 'talkDenied' }[e.message] || 'talkErr') + (e.message === 'https' ? ` (${location.origin})` : ''), 6000); }   // show where the page really came from (HA app on home Wi-Fi uses its internal URL)
+        else { this._vizStop(); this._talkUi('off'); if (this._popK === 'talk') this._pop(null);
+          this._toast(why === 'nospeaker' ? T('talkNA') + (this._talkCtl?.cfg.source && this._talkCtl.cfg.source !== 'card' ? '' : ' — ' + T('talkHint')) : `${T('talkErr')}: ${String(why).replace(/^error: /, '').slice(0, 90)}`, 6000); } }); }
+    catch (e) { this._vizStop(); this.talk.stop(); this._talkUi('off'); if (this._popK === 'talk') this._pop(null); this._toast(T({ https: 'talkHttps', denied: 'talkDenied' }[e.message] || 'talkErr') + (e.message === 'https' ? ` (${location.origin})` : ''), 6000); }   // show where the page really came from (HA app on home Wi-Fi uses its internal URL)
   }
   // ⋮ disappears when every item in it is hidden (show_* off, no Frigate camera, one stream only)
   _menuVis() { const c = this.c, b = this.box, any = c.show_expand !== false || c.show_zoom !== false
-      || (c.show_events !== false && !b.classList.contains('noevents')) || (c.show_quality !== false && !b.classList.contains('nohd'));
+      || (c.show_events !== false && !b.classList.contains('noevents')) || (c.show_quality !== false && !b.classList.contains('nohd')) || (this._ctls || []).some(x => x.mb && !x.mb.hidden);
     this.shadowRoot.querySelector('[data-a=more]').classList.toggle('empty', !any); }
   _menu(on) { this._menuOn = on; this.shadowRoot.querySelector('.menu').classList.toggle('on', on); this.shadowRoot.querySelector('[data-a=more]').classList.toggle('act', on); this._showUi(on); }
   _toast(t, ms = 2200) { const e = this.shadowRoot.querySelector('.toast'); e.textContent = t; e.classList.add('on'); clearTimeout(this._tt); this._tt = setTimeout(() => e.classList.remove('on'), ms); }
-  // ───── floodlight: `light:` entity, else the camera's own (same device, light.*flood* / *spot*); confirm popup before switching ─────
-  _lightEnt() { const h = this._hass, c = this.c, x = c.light;
-    if (x === false || x === 'none') return null;
-    if (typeof x === 'string' && /^(light|switch|input_boolean)\./.test(x)) return x;
-    const dev = h?.entities?.[c.entity]?.device_id; if (!dev) return null;
-    const all = Object.values(h.entities).filter(e => e.device_id === dev && !e.disabled_by && /^light\./.test(e.entity_id));
-    return (all.find(e => /flood|spot/.test(e.entity_id)) || null)?.entity_id || null; }
-  _lightUi() { const b = this.shadowRoot.querySelector('[data-a=light]'); if (!b) return; const on = this._hass?.states?.[this._lightE]?.state === 'on';
-    if (b._on === on) return; b._on = on; b.classList.toggle('on', on); b.querySelector('ha-icon').setAttribute('icon', on ? 'mdi:flashlight' : 'mdi:flashlight-off'); }
-  _lightAsk() { const e = this._lightE, st = this._hass?.states?.[e]?.state; if (!e) return;
-    if (!st || st === 'unavailable' || st === 'unknown') return this._toast(T('lightNA'));
-    const on = st !== 'on'; if (this.c.light_confirm === false) return this._lightSet(on);
-    const sl = on && this._dimmable() ? { value: this._level(), min: 1, max: 100, unit: '%' } : null;   // dimmable: pick the brightness before turning on
-    fccConfirm(T(on ? 'lightOn' : 'lightOff'), this.c.title || this._hass.states[e].attributes.friendly_name || '', T(on ? 'yesOn' : 'yesOff'), on ? 'mdi:flashlight' : 'mdi:flashlight-off', sl).then(ok => ok && this._lightSet(on, sl ? ok : null)); }
-  async _lightSet(on, pct) { const e = this._lightE, d = e.split('.')[0];
-    if (on && pct == null && this._dimmable() && this.c.light_confirm === false) pct = this._level();   // no dialog: turn on at the preset brightness
-    if (pct != null) try { localStorage.setItem(this._lvKey(), pct); } catch (_) {}
-    // the slider opens at once (a Reolink call takes ~3 s); HA may still say `off` for a moment — the pending value keeps it open
-    if (on && this._dimmable()) { this._popPend = { k: 'light', v: pct ?? this._level(), until: Date.now() + 15000 }; this._pop('light'); this._popBusy = true; this._popSync(true); }
-    else if (!on && this._popK === 'light') this._pop(null);
-    try { await this._hass.callService(d, on ? 'turn_on' : 'turn_off', pct != null && on ? { entity_id: e, brightness_pct: pct } : { entity_id: e }); }
-    catch (err) { this._popPend = null; if (this._popK === 'light') this._pop(null); this._toast(T('error') + ': ' + (err.message || err.code || err)); }
-    finally { if (on) { this._popBusy = false; const n = this._popNext; this._popNext = null; if (n && n.k === this._popK) this._popSet(n.k, n.v); else this._popSync(true); } } }
-  // ───── siren: `siren:` entity, else the camera's own (same device, siren.*); same confirm popup as the floodlight, with a volume slider.
-  // A Reolink siren reports no state (unknown): the card then remembers that it switched it on, until turned off or siren_duration runs out ─────
-  _sirenEnt() { const h = this._hass, c = this.c, x = c.siren;
-    if (x === false || x === 'none') return null;
-    if (typeof x === 'string' && /^(siren|switch|input_boolean)\./.test(x)) return x;
-    const dev = h?.entities?.[c.entity]?.device_id; if (!dev) return null;
-    return Object.values(h.entities).find(e => e.device_id === dev && !e.disabled_by && /^siren\./.test(e.entity_id))?.entity_id || null; }
-  // volume: `siren_volume:` entity, else number.*volume* on the siren's device (Reolink: number.<cam>_volume — the speaker the siren sounds through; *siren* / *alarm* preferred)
-  _sirVolEnt() { const h = this._hass, c = this.c, x = c.siren_volume;
-    if (x === false || x === 'none') return null;
-    if (typeof x === 'string' && /^(number|input_number)\./.test(x)) return x;
-    const dev = h?.entities?.[this._sirenEnt()]?.device_id; if (!dev) return null;
-    const all = Object.values(h.entities).filter(e => e.device_id === dev && !e.disabled_by && /^number\..*volume/.test(e.entity_id));
-    return (all.find(e => /siren|alarm/.test(e.entity_id)) || all.find(e => !/speak|talk|doorbell|chime/.test(e.entity_id)) || all[0] || null)?.entity_id || null; }
-  _sirVolOwn() { const e = this._sirenE; return /^siren\./.test(e || '') && !!(this._hass?.states?.[e]?.attributes?.supported_features & 8); }   // SirenEntityFeature.VOLUME_SET
-  _sirVolOk() { return this.c.siren_volume !== false && this.c.siren_volume !== 'none' && !!(this._sirVolE || this._sirVolOwn()); }
-  _sirVolKey() { return 'fcc-sirvol:' + this._sirenE; }
-  _sirVolSave(v) { try { localStorage.setItem(this._sirVolKey(), v); } catch (_) {} }
-  _sirVol() { const s = this._hass?.states?.[this._sirVolE], a = s?.attributes || {};
-    if (s && !isNaN(+s.state)) return { v: +s.state, min: a.min ?? 0, max: a.max ?? 100, step: a.step ?? 1, unit: a.unit_of_measurement || '%' };
-    let v = 100; try { const x = +localStorage.getItem(this._sirVolKey()); if (x >= 1 && x <= 100) v = x; } catch (_) {}
-    return { v, min: 1, max: 100, step: 1, unit: '%' }; }
-  // turn_on data; the siren's own volume (0–1) goes along when it takes one and there is no volume entity
-  _sirenData(on, vol) { const e = this._sirenE, d = e.split('.')[0], dur = +this.c.siren_duration || 0, data = { entity_id: e }, f = this._hass.states[e]?.attributes.supported_features || 0;
-    if (on && d === 'siren' && dur > 0 && (f & 16)) data.duration = dur;   // SirenEntityFeature.DURATION
-    if (on && vol != null && !this._sirVolE && this._sirVolOwn()) { const r = this._sirVol(); data.volume_level = Math.max(0, Math.min(1, (vol - r.min) / ((r.max - r.min) || 1))); }
-    return data; }
-  _sirenOn() { const st = this._hass?.states?.[this._sirenE]?.state;
-    return st === 'on' || (st !== 'off' && (this._sirenUntil || 0) > Date.now()); }
-  _sirenUi() { const b = this.shadowRoot.querySelector('[data-a=siren]'); if (!b) return; const on = this._sirenOn();
-    if (b._on === on) return; b._on = on; b.classList.toggle('on', on); b.querySelector('ha-icon').setAttribute('icon', on ? 'mdi:alarm-light' : 'mdi:alarm-light-off-outline'); }
-  _sirenAsk() { const e = this._sirenE, st = this._hass?.states?.[e]?.state; if (!e) return;
-    if (!st || st === 'unavailable') return this._toast(T('sirenNA'));
-    const on = !this._sirenOn(), vk = on && this._sirVolOk();
-    if (this.c.siren_confirm === false) return this._sirenSet(on, vk ? this._sirVol().v : null);
-    const r = vk ? this._sirVol() : null, sl = r ? { value: r.v, min: r.min, max: r.max, step: r.step, unit: r.unit, icon: 'mdi:volume-high', color: '#e53935' } : null;   // pick the volume before it sounds
-    fccConfirm(T(on ? 'sirenOn' : 'sirenOff'), this.c.title || this._hass.states[e].attributes.friendly_name || '', T(on ? 'yesOn' : 'yesOff'), on ? 'mdi:alarm-light' : 'mdi:alarm-light-off-outline', sl).then(ok => ok && this._sirenSet(on, sl ? ok : null)); }
-  async _sirenSet(on, vol) { const e = this._sirenE, d = e.split('.')[0], data = this._sirenData(on, vol);
-    if (!on && this._popK === 'siren') this._pop(null);
-    try { if (on && vol != null) { this._sirVolSave(vol); if (this._sirVolE) await this._hass.callService(this._sirVolE.split('.')[0], 'set_value', { entity_id: this._sirVolE, value: vol }); }   // volume first, then the sound
-      await this._hass.callService(d, on ? 'turn_on' : 'turn_off', data);
-      clearTimeout(this._sirenT); this._sirenUntil = on ? (data.duration ? Date.now() + data.duration * 1000 : Infinity) : 0;
-      if (on && data.duration) this._sirenT = setTimeout(() => { this._sirenUi(); this._popSync(); }, data.duration * 1000 + 50);
-      this._sirenUi(); if (on && this._sirVolOk() && this._popK !== 'siren') this._pop('siren'); }   // sounding: the volume slider stays at hand, like the brightness one
-    catch (err) { this._toast(T('error') + ': ' + (err.message || err.code || err)); } }
   _inPip() { if (this._dpw) return true; const p = this.shadowRoot.pictureInPictureElement;   /* document's one is retargeted to the outer host */ return !!p && [this.subV, this.hdV, this.pbV].includes(p); }
   // the video on screen now: recording, HD, or the sub-stream
   _curVideo() { if (this._pb) return this.pbV; if (this.hd?.live && this.hdV.videoWidth) return this.hdV; return this.subV; }
@@ -1673,17 +1766,10 @@ class FastCameraCardEditor extends HTMLElement {
   set hass(h) { this._hass = h; this._render(); }
   _render() {
     if (!this._hass || !this._c) return;
+    if (this._ctlMigrate()) return this._render();
     if (!this._f) { this._f = document.createElement('ha-form'); this.appendChild(this._f);
       this._f.computeLabel = x => x.title || T('ed_' + x.name);
       this._f.computeHelper = x => { if (x.name === 'backend') { const a = fccAuto(this._hass, { ...this._c, backend: 'auto' }); return this._c.entity ? T('edh_backend_auto') + T('o_' + a.engine) : undefined; }
-        if (x.name === 'siren') { if (this._c.siren) return T('edh_siren'); const f = FastCameraCard.prototype._sirenEnt.call({ _hass: this._hass, c: { ...this._c, siren: undefined } }); return T('edh_siren') + ' · ' + T('auto_is') + (f || T('auto_none')); }
-        if (x.name === 'siren_volume') { if (this._c.siren_volume) return T('edh_siren_volume'); const f = FastCameraCard.prototype._sirVolEnt.call({ _hass: this._hass, c: { ...this._c, siren_volume: undefined }, _sirenEnt: FastCameraCard.prototype._sirenEnt }); return T('edh_siren_volume') + ' · ' + T('auto_is') + (f || T('auto_none')); }
-        if (x.name === 'light') { if (this._c.light) return T('edh_light'); const f = FastCameraCard.prototype._lightEnt.call({ _hass: this._hass, c: { ...this._c, light: undefined } }); return T('edh_light') + ' · ' + T('auto_is') + (f || T('auto_none')); }
-        if (x.name === 'talk') return T('edh_talk');
-        if (x.name === 'light_level') { if (this._c.light_level) return T('edh_light_level'); const P = FastCameraCard.prototype, ctx = { _hass: this._hass, c: { ...this._c, light_level: undefined } };
-          ctx._lightE = P._lightEnt.call(ctx); const f = P._levelEnt.call(ctx); return T('edh_light_level') + ' · ' + T('auto_is') + (f || T('auto_none')); }
-        if (x.name === 'volume') { if (this._c.volume) return T('edh_volume'); const P = FastCameraCard.prototype, ctx = { _hass: this._hass, c: { ...this._c, volume: undefined } };
-          ctx._lightE = P._lightEnt.call(ctx); const f = P._volEnt.call(ctx); return T('edh_volume') + ' · ' + T('auto_is') + (f || T('auto_none')); }
         if (x.name !== 'sd' && x.name !== 'hd') return undefined;
         const a = fccAuto(this._hass, { ...this._c, entity: this._c.entity || (this._c.camera && `camera.${this._c.camera}`) }), auto = x.name === 'sd' ? a.autoSd : a.autoHd, v = a[x.name];
         return T('edh_' + x.name) + (auto && v ? ` · ${T('auto_is')}${v}` : ''); };
@@ -1713,12 +1799,7 @@ class FastCameraCardEditor extends HTMLElement {
       sec('sec_show', Object.keys(FCC_SHOW).filter(k => k !== 'show_timeline' && k !== 'show_events').map(name => ({ name, selector: bool }))),
       sec('sec_controls', [
         { name: 'double_tap', selector: sel(['expand', T('o_expand')], ['fullscreen', T('o_fullscreen')], ['none', T('o_none')]) },
-        { name: 'pinch_popup', selector: bool }, { name: 'rotate_fullscreen', selector: bool }, { name: 'muted', selector: bool }, { name: 'ui_timeout', selector: num(0, 120) },
-        { name: 'light', selector: { entity: { domain: ['light', 'switch', 'input_boolean'] } } }, { name: 'light_confirm', selector: bool }, { name: 'light_brightness', selector: bool },
-        { name: 'light_level', selector: { entity: { domain: ['number', 'input_number'] } } },
-        { name: 'siren', selector: { entity: { domain: ['siren', 'switch', 'input_boolean'] } } }, { name: 'siren_confirm', selector: bool }, { name: 'siren_duration', selector: num(0, 600) },
-        { name: 'siren_volume', selector: { entity: { domain: ['number', 'input_number'] } } },
-        { name: 'volume', selector: { entity: { domain: ['number', 'input_number', 'media_player'] } } }, { name: 'talk', selector: txt }]),
+        { name: 'pinch_popup', selector: bool }, { name: 'rotate_fullscreen', selector: bool }, { name: 'muted', selector: bool }, { name: 'ui_timeout', selector: num(0, 120) }]),
       sec('sec_advanced', [{ name: 'hide_grace', selector: num(0, 60, 0.5) }, { name: 'offline_after', selector: num(3, 60) }, { name: 'url', selector: txt }])];
     const t = v => v === true || v === 'true' ? 'on' : v === false || v === 'false' ? 'off' : 'auto', c = this._c;
     this._f.hass = this._hass;
@@ -1726,7 +1807,85 @@ class FastCameraCardEditor extends HTMLElement {
     const frig = {}; for (const [k, flat] of Object.entries(FCC_NVR)) frig[k] = full[flat];
     Object.assign(frig, { ptz: t(frig.ptz), ptz_zoom: t(frig.ptz_zoom), timeline_window: String(frig.timeline_window ?? FCC_DEFAULTS.timeline_window), instance: frig.instance || '' });
     this._f.data = { ...full, backend: this._backend(), nvr: frig };
+    this._ctlEditor();
   }
+  // ───── buttons (`controls:`): one block per item under the form — preset / entity picked from what was found, slider, confirm, place ─────
+  // the dropdowns list every entity of the right type: the camera's own device first, then its area, then the rest; empty = no button
+  _ctlEditor() {
+    const h = this._hass, c = this._c, cam = c.entity || (c.camera && `camera.${c.camera}`);
+    if (!this._cw) { this._cw = document.createElement('div'); this._cw.className = 'fcc-ctls'; this.appendChild(this._cw);
+      const st = document.createElement('style'); st.textContent = `.fcc-ctls{margin-top:16px}.fcc-ctls h3{margin:0 0 4px;font:500 16px var(--ha-font-family-body,Roboto,sans-serif)}
+        .fcc-ctls .hint{color:var(--secondary-text-color);font-size:13px;margin-bottom:8px}
+        .fcc-ctls .it{border:1px solid var(--divider-color,#8884);border-radius:12px;padding:8px 12px 12px;margin-bottom:10px}
+        .fcc-ctls .hd{display:flex;align-items:center;gap:10px;margin-bottom:4px;font-weight:500}.fcc-ctls .hd .t{flex:1}
+        .fcc-ctls .hd button{border:0;background:transparent;color:var(--secondary-text-color);width:36px;height:36px;border-radius:18px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+        .fcc-ctls .hd button:hover{background:var(--secondary-background-color,#8882)}.fcc-ctls .hd button[disabled]{opacity:.3;cursor:default}`;
+      this._cw.appendChild(st); this._cwh = document.createElement('div'); this._cwh.innerHTML = `<h3>${T('sec_buttons')}</h3><div class="hint">${T('edh_buttons')}</div>`; this._cw.appendChild(this._cwh);
+      this._cwl = document.createElement('div'); this._cw.appendChild(this._cwl);
+      this._cwa = document.createElement('ha-form'); this._cw.appendChild(this._cwa); this._cwa.computeLabel = () => T('add');
+      this._cwa.addEventListener('value-changed', e => { const p = e.detail.value?.add; if (!p) return;
+        const it = p === 'entity' ? { entity: '' } : { preset: p, ...(p === 'talk' ? { source: 'card' } : { entity: (fccCandidates(h, cam, FCC_PRESETS[p].domains, FCC_PRESETS[p].prefer)[0] || {}).id || '' }), ...(p === 'light' ? { level: 'self' } : {}) };
+        this._ctlCommit([...this._ctlList(), it]); }); }
+    this._cwa.hass = h; this._cwa.data = { add: '' };
+    this._cwa.schema = [{ name: 'add', selector: { select: { mode: 'dropdown', options: [['light', T('light')], ['siren', T('siren')], ['talk', T('p_talk')], ['entity', T('p_entity')]].map(([value, label]) => ({ value, label })) } } }];
+    const list = this._ctlList(), forms = this._cwl.children;
+    while (forms.length > list.length) this._cwl.lastChild.remove();
+    while (forms.length < list.length) { const d = document.createElement('div'); d.className = 'it';
+      d.innerHTML = '<div class="hd"><ha-icon></ha-icon><span class="t"></span><button data-m="-1"><ha-icon icon="mdi:arrow-up"></ha-icon></button><button data-m="1"><ha-icon icon="mdi:arrow-down"></ha-icon></button><button data-m="x"><ha-icon icon="mdi:delete-outline"></ha-icon></button></div>';
+      const f = document.createElement('ha-form'); d.appendChild(f); this._cwl.appendChild(d);
+      f.computeLabel = x => T('ed_c_' + x.name); f.computeHelper = x => x.name === 'level' ? T('edh_c_level') : x.name === 'source' ? T('edh_talk') : undefined;
+      d.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => { const i = [...this._cwl.children].indexOf(d), l = this._ctlList(), m = b.dataset.m;
+        if (m === 'x') l.splice(i, 1); else { const j = i + +m; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; } this._ctlCommit(l); }));
+      f.addEventListener('value-changed', e => { const i = [...this._cwl.children].indexOf(d), l = this._ctlList(); l[i] = this._ctlClean({ ...(l[i].preset ? { preset: l[i].preset } : {}), ...e.detail.value }); this._ctlCommit(l); }); }
+    const sel = (opts, custom) => ({ select: { mode: 'dropdown', custom_value: !!custom, options: opts.map(([value, label]) => ({ value, label })) } });
+    const grp = x => x.g === 0 ? ' · ' + T('g_cam') : x.g === 1 && x.area ? ' · ' + (h.areas?.[x.area]?.name || x.area) : '';
+    const cands = (doms, pref) => fccCandidates(h, cam, doms, pref).map(x => [x.id, `${x.name} (${x.id})${grp(x)}`]);
+    const none = ['', T('o_none_sel')];
+    list.forEach((it, i) => { const d = forms[i], f = d.querySelector('ha-form'), P = FCC_PRESETS[it.preset];
+      const ent = it.entity || '', dom = ent.split('.')[0], A = FCC_DOMAINS[dom], st = h.states[ent];
+      d.querySelector('.hd ha-icon').setAttribute('icon', it.icon || P?.icon || st?.attributes?.icon || A?.icon || 'mdi:gesture-tap-button');
+      d.querySelector('.t').textContent = it.preset === 'talk' ? T('p_talk') : P ? T(it.preset) : (it.name || st?.attributes?.friendly_name || T('p_entity'));
+      d.querySelector('[data-m="-1"]').disabled = i === 0; d.querySelector('[data-m="1"]').disabled = i === list.length - 1;
+      const lvOpts = (self, pref) => [none, ...(self ? [['self', T('o_self')]] : []), ...cands(FCC_LEVEL_DOMAINS, pref)];
+      const place = { name: 'place', selector: sel([['bar', T('o_bar')], ['menu', T('o_menu')]]) };
+      const cf = { name: 'confirm', selector: sel([['no', T('o_no')], ['yes', T('o_yes')], ['on', T('o_cf_on')]]) };
+      let schema;
+      if (it.preset === 'talk') {
+        const src = [['card', T('o_card')], ...cands(['camera']).filter(([id]) => id !== cam)];
+        if (it.source && !src.some(([v]) => v === it.source)) src.push([it.source, it.source]);
+        schema = [{ name: 'source', selector: sel(src, true) }, { name: 'level', selector: sel(lvOpts(false, P.lprefer)) }];
+      } else if (P) {
+        const e = [none, ...cands(P.domains, P.prefer)]; if (ent && !e.some(([v]) => v === ent)) e.push([ent, ent]);
+        schema = [{ name: 'entity', selector: sel(e) }, { name: 'level', selector: sel(lvOpts(!!A?.lvl, P.lprefer)) },
+          ...(it.preset === 'light' && it.level === 'self' ? [{ name: 'level_from', selector: sel([none, ...cands(['number', 'input_number'], /bright/)]) }] : []),
+          cf, ...(it.preset === 'siren' ? [{ name: 'duration', selector: { number: { min: 0, max: 600, step: 1, mode: 'box' } } }] : []), place];
+      } else {
+        const e = [none, ...cands(Object.keys(FCC_DOMAINS))]; if (ent && !e.some(([v]) => v === ent)) e.push([ent, ent]);
+        schema = [{ name: 'entity', selector: sel(e) }, { name: 'name', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } },
+          { name: 'action', selector: sel([['', T('o_act_def')], ['toggle', T('o_toggle')], ['on', T('o_aon')], ['press', T('o_press')], ['hold', T('o_hold')]]) },
+          ...(A?.lvl || it.level ? [{ name: 'level', selector: sel(lvOpts(!!A?.lvl)) }] : [{ name: 'level', selector: sel(lvOpts(false)) }]),
+          cf, { name: 'duration', selector: { number: { min: 0, max: 3600, step: 1, mode: 'box' } } }, place];
+      }
+      f.hass = h; f.schema = schema;
+      const cfv = it.confirm ?? P?.confirm ?? false;
+      f.data = { ...it, entity: ent, level: it.level === true ? 'self' : it.level || '', level_from: it.level_from || '', place: it.place || 'bar', action: it.action || '', duration: it.duration || 0,
+        confirm: cfv === true ? 'yes' : cfv === 'on' ? 'on' : 'no', source: it.source || '' }; });
+  }
+  _ctlList() { const v = this._c.controls; return (Array.isArray(v) ? v : fccCtlItems(v).map(({ id, ...x }) => x)).map(x => typeof x === 'string' ? (x.includes('.') ? { entity: x } : { preset: x }) : { ...x }); }
+  // only what differs from the defaults goes to YAML
+  _ctlClean(x) { const P = FCC_PRESETS[x.preset], o = { ...x };
+    o.confirm = o.confirm === 'yes' ? true : o.confirm === 'on' ? 'on' : o.confirm === 'no' ? false : o.confirm;
+    if (o.confirm === (P?.confirm ?? false)) delete o.confirm;
+    if (o.place === 'bar') delete o.place; if (!+o.duration) delete o.duration; else o.duration = +o.duration;
+    for (const k of Object.keys(o)) if (o[k] === '' || o[k] == null) delete o[k];
+    if (x.preset !== 'light' || o.level !== 'self') delete o.level_from;
+    if (x.preset === 'talk') delete o.entity; else delete o.source;
+    return o; }
+  _ctlCommit(l) { this._c = { ...this._c, controls: l.map(x => this._ctlClean(x)) }; this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: this._c }, bubbles: true, composed: true })); this._render(); }
+  // config written before v1.27 (flat light / siren / talk / volume … keys): rewrite it as `controls:` once, with what the card found automatically written out
+  _ctlMigrate() { const c = this._c; if ('controls' in c || !this._hass?.entities) return false;
+    const items = fccLegacyControls(this._hass, c), o = { ...c }; FCC_LEGACY_KEYS.forEach(k => delete o[k]); o.controls = items;
+    this._c = o; this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: o }, bubbles: true, composed: true })); return true; }
   // the engine the card will actually use (backend: auto resolved)
   _engine() { const c = this._c; if (!c.entity) return 'ha'; try { return fccAuto(this._hass, { ...c, backend: this._backend() }).engine; } catch (_) { return 'ha'; } }
   // the source shown and written: an explicit backend, else what the card would pick
