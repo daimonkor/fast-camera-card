@@ -27,6 +27,7 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
   ok('loader shown at start', box.classList.contains('wait'));
   const tImg = c.c.entity ? await until(() => box.classList.contains('hasimg')) : 0;
   ok(c.c.entity ? 'snapshot < 1.5 s' : 'no entity → no snapshot (live only)', tImg >= 0 && tImg < 1500, tImg + ' ms');
+  if (c.c.entity) { await sleep(300); ok('snapshot is the picture on the tile (stage image, shown)', c.img.parentElement === c.stage && +getComputedStyle(c.img).opacity > 0.5, `${c.img.parentElement?.className} · opacity ${getComputedStyle(c.img).opacity}`); }
   const tSub = await until(() => c.sub.live);
   ok('sub live < 4 s', tSub >= 0 && tSub < 4000, tSub + ' ms');
   ok('loader hidden when live', !box.classList.contains('wait'));
@@ -100,13 +101,15 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
       ok('popup stays on screen', r.top >= -1 && r.bottom <= vh + 1, `y ${Math.round(r.top)}–${Math.round(r.bottom)} of ${Math.round(vh)}`);
       const vw = window.visualViewport?.width || innerWidth, full = r.height >= vh * 0.9 - 2 || r.width >= vw * 0.96 - 2;
       ok('popup is centred on screen', (Math.abs(r.left + r.width / 2 - vw / 2) < 3 && Math.abs(r.top + r.height / 2 - vh / 2) < 3), `centre ${Math.round(r.left + r.width / 2)},${Math.round(r.top + r.height / 2)} vs ${Math.round(vw / 2)},${Math.round(vh / 2)}`); }
-    { const hb = box.getBoundingClientRect().height, vh = window.visualViewport?.height || innerHeight, want = Math.min(c._tileH * c.z.s, vh * 0.9);
-      ok('card height follows the pinch (max 90% of screen)', Math.abs(hb - Math.max(c._tileH, want)) < 3 && hb <= vh * 0.9 + 1, `${Math.round(hb)} px, tile ${c._tileH} × ${c.z.s.toFixed(2)}, 90% = ${Math.round(vh * 0.9)}`); }
+    { const hb = box.getBoundingClientRect().height, vh = window.visualViewport?.height || innerHeight, pn = c._pnl?.() || 0, want = Math.min(c._tileH * c.z.s, vh * 0.9 - pn) + pn;
+      ok('card height follows the pinch (max 90% of screen)', Math.abs(hb - Math.max(c._tileH + pn, want)) < 3 && hb <= vh * 0.9 + 1, `${Math.round(hb)} px, tile ${c._tileH} × ${c.z.s.toFixed(2)}, 90% = ${Math.round(vh * 0.9)}`); }
     { const r = box.getBoundingClientRect(), st = c.stage.getBoundingClientRect();
-      ok('zoomed picture stays inside the card frame', getComputedStyle(box).overflow === 'hidden' && st.left <= r.left + 1 && st.right >= r.right - 1 && st.top <= r.top + 1 && st.bottom >= r.bottom - 1, `card ${Math.round(r.height)} px, picture ${Math.round(st.height)} px`); }
+      ok('zoomed picture stays inside the card frame', getComputedStyle(box).overflow === 'hidden' && st.left <= r.left + 1 && st.right >= r.right - 1 && st.top <= r.top + 1 && st.bottom >= r.bottom - (c._pnl?.() || 0) - 1, `card ${Math.round(r.height)} px (controls panel ${c._pnl?.() || 0} px under the picture), picture ${Math.round(st.height)} px`); }
     ok('pinch keeps zooming in the zoom view', c.z.s > 1.2, c.z.s.toFixed(2));
-    { const wb = box.getBoundingClientRect(), vw = window.visualViewport?.width || innerWidth, want = Math.max(c._tileW, Math.min(c._tileW * c.z.s, vw * 0.96));
-      ok('card width follows the pinch (max 96%, on screen)', Math.abs(wb.width - want) < 3 && wb.left >= -1 && wb.right <= vw + 1, `${Math.round(wb.width)} px, want ${Math.round(want)}, x ${Math.round(wb.left)}–${Math.round(wb.right)} of ${Math.round(vw)}`); }
+    { const wb = box.getBoundingClientRect(), vw = window.visualViewport?.width || innerWidth, vh = window.visualViewport?.height || innerHeight, pn = c._pnl?.() || 0;
+      const sMax = Math.max(1, Math.min(vw * 0.96 / c._tileW, (vh * 0.9 - pn) / c._tileH)), want = c._tileW * Math.min(c.z.s, sMax);
+      ok('popup keeps the picture proportions (no cropped frame)', Math.abs((wb.height - pn) / wb.width - c._tileH / c._tileW) < 0.01, `picture area ${Math.round(wb.width)}×${Math.round(wb.height - pn)}, tile ${Math.round(c._tileW)}×${Math.round(c._tileH)}`);
+      ok('card width follows the pinch (max 96% / 90% height, on screen)', Math.abs(wb.width - want) < 3 && wb.left >= -1 && wb.right <= vw + 1, `${Math.round(wb.width)} px, want ${Math.round(want)}, x ${Math.round(wb.left)}–${Math.round(wb.right)} of ${Math.round(vw)}`); }
     const tHdZ = await until(() => c.hd.live, 10000); ok('HD in zoom view < 6 s', tHdZ >= 0 && tHdZ < 6000, tHdZ + ' ms');
     for (let i = 1; i <= 12; i++) { pe('pointermove', 31, -110 + i * 9, 0); pe('pointermove', 32, 110 - i * 9, 0); }
     pe('pointerup', 31, -2, 0); pe('pointerup', 32, 2, 0); await sleep(100);

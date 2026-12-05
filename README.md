@@ -17,7 +17,7 @@ locally, remotely and over HTTPS without exposing anything else. Frigate is **op
 ## Features
 
 - Snapshot → sub-stream → HD, with automatic reconnect on tab return and on stalled streams
-- **Expand** (large overlay) and **fullscreen**
+- **Expand** and **fullscreen**: opened views look like a phone player: the picture on top, the controls and timeline in a panel under it, the page dimmed and blurred behind; on a phone portrait screen the expanded view is a bottom sheet. The system Back gesture / button closes an opened view
 - Tap — show/hide controls; double-tap / double-click — expand; tap outside or `Esc` — close
 - Clean YouTube-style controls: flat icons on soft gradients; sound, **photo**, **picture-in-picture**, fullscreen on top, the rest (events, expand, 1× / 2× / 4×) in the ⋮ menu
 - **Save photo** of the current frame in full resolution (live: a fresh full-size camera picture or the HD frame; history: the recorded frame), file name `Camera_YYYY-MM-DD_HH-MM-SS.jpg`; in the HA companion app it goes to Downloads under that name, in a phone browser it opens the share sheet
@@ -30,7 +30,11 @@ locally, remotely and over HTTPS without exposing anything else. Frigate is **op
   - pinch (or mouse wheel) on the timeline zooms the time scale from 10 min to 4 days; ‹ date › picks any day of the archive (00:00–24:00)
   - pause / play (centre button like YouTube), ⟲10 / ⟳10 seek inside the loaded piece without reloading, the last frame stays while the next piece loads
   - motion-only recordings: a tap in a gap jumps to the next recording and says so
-- **Pinch on the tile** opens a zoom popup over the page; rotating the phone switches expanded / popup views to fullscreen and back
+  - coloured **event marks** (person, vehicle, animal, sound, motion); a tap on a mark plays the event from 2 s before and shows its card: snapshot, time, kind, zone, length, recognised name / plate and the Frigate GenAI description
+  - the legend under the timeline is a filter: a tap hides / shows that kind (remembered on this device)
+  - short motion clips (Reolink SD card) play back to back: the next clip loads in the background once the current one is downloaded
+  - mute works for the recording too: sound follows what is on screen
+- **Pinch on the tile** opens a zoom popup over the page, keeping the picture proportions (the whole frame at the largest size that fits; the next pinch zooms in); rotating the phone switches expanded / popup views to fullscreen and back
 - HD over WebRTC through Home Assistant (~1 s), automatic fallback to MSE / HLS; "no signal" screen with retry
 - **Events gallery**: recent events of the camera with label and time (thumbnails with Frigate); tap to play the clip
 - Sound on/off

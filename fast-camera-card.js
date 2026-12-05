@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.25.0';
+const FCC_VERSION = '1.26.0';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -9,7 +9,7 @@ const CODECS = () => ['avc1.640029','avc1.64002A','avc1.640033','hvc1.1.6.L153.B
 
 const I18N = {
   en: { close: 'Close', mute: 'Sound', media: 'Events', exp: 'Expand (HD)', full: 'Fullscreen (HD)', live: 'Back to live', reload: 'Refresh', toEvents: 'Back to events',
-        events: 'Events', pause: 'Pause', play: 'Play', recLoad: 'Loading recording', noRec: 'No recording here', jump: 'no recording until', live: 'LIVE', now: 'now', back10: 'Back 10 s', fwd10: 'Forward 10 s', win: { 3600: '1 h', 21600: '6 h', 86400: '24 h' }, um: 'min', uh: 'h', ud: 'd', today: 'Today', day: 'Day', noSignal: 'No signal', retry: 'Retry', reconn: 'Reconnecting in {n} s…', conn: 'Connecting…', snap: 'Save photo', pip: 'Picture in picture', pipHint: 'Go to the home screen — the video stays in a mini window', more: 'More', saved: 'Photo saved', snapErr: 'Could not take the photo', dzoom: 'Zoom', quality: 'Quality', qauto: 'Auto', collapse: 'Collapse', zin: 'Optical zoom in', zout: 'Optical zoom out', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) or "sd" (a stream) in the card config', haOnly: 'backend: ha (no Frigate) — sd / hd can only be camera entities; go2rtc stream names and URLs need the Frigate integration', noFrigate: 'The Frigate integration is not installed', light: 'Floodlight', lightOn: 'Turn the floodlight on?', lightOff: 'Turn the floodlight off?', yesOn: 'Turn on', yesOff: 'Turn off', cancel: 'Cancel', lightNA: 'Floodlight unavailable', talk: 'Talk (microphone)', talkOn: 'Microphone on — the camera speaker plays your voice', talkHttps: 'The microphone works only over HTTPS — open Home Assistant via https://', talkDenied: 'No access to the microphone — allow it in the browser / app settings', talkNA: 'This camera has no two-way audio (no speaker backchannel)', talkErr: 'Two-way audio failed', talkHint: 'set `talk:` to a go2rtc stream / camera that has one', ed_talk: 'Two-way audio source', edh_talk: 'empty = this card\'s live stream; a go2rtc stream name (Frigate) or a camera entity with a speaker backchannel; false = no microphone button', talkStop: 'Stop talking', vol: 'Speaker volume', bright: 'Brightness', ed_light: 'Floodlight / light', edh_light: 'empty = the camera\'s own floodlight (Reolink); any light / switch', ed_light_confirm: 'Ask before switching the light', ed_light_brightness: 'Brightness slider (dimmable light)', ed_light_level: 'Floodlight preset brightness', edh_light_level: 'shown in the turn-on dialog; empty = number.*brightness* on the light\'s device (Reolink: *_floodlight_turn_on_brightness), else the last value used', ed_volume: 'Speaker volume while talking', edh_volume: 'empty = the camera\'s own volume (Reolink number.*_volume, same device as the camera or the light); any number / input_number / media_player', ed_show_light: 'Floodlight button', siren: 'Siren', sirenOn: 'Turn the siren on?', sirenOff: 'Turn the siren off?', sirenNA: 'Siren unavailable', sirVol: 'Siren volume', ed_siren: 'Siren', edh_siren: 'empty = the camera\'s own siren (Reolink); any siren / switch', ed_siren_confirm: 'Ask before switching the siren', ed_siren_duration: 'Siren duration, s (0 = until turned off)', ed_show_siren: 'Siren button', ed_siren_volume: 'Siren volume', edh_siren_volume: 'empty = the camera\'s speaker volume (Reolink number.*_volume) or the siren\'s own volume; any number / input_number', ed_show_talk: 'Microphone button (two-way audio)', auto_none: 'none found', noReolink: 'The Reolink integration is not installed', noReolinkCam: 'This camera has no Reolink recordings (is it a Reolink integration camera?)', noFrigateHint: 'Use backend: ha with camera entities (an RTSP URL can be added as a camera with the Generic Camera integration)',
+        events: 'Events', sec: 's', evCnt: 'tap to hide / show on the timeline', pause: 'Pause', play: 'Play', recLoad: 'Loading recording', noRec: 'No recording here', jump: 'no recording until', live: 'LIVE', now: 'now', back10: 'Back 10 s', fwd10: 'Forward 10 s', win: { 3600: '1 h', 21600: '6 h', 86400: '24 h' }, um: 'min', uh: 'h', ud: 'd', today: 'Today', day: 'Day', noSignal: 'No signal', retry: 'Retry', reconn: 'Reconnecting in {n} s…', conn: 'Connecting…', snap: 'Save photo', pip: 'Picture in picture', pipHint: 'Go to the home screen — the video stays in a mini window', more: 'More', saved: 'Photo saved', snapErr: 'Could not take the photo', dzoom: 'Zoom', quality: 'Quality', qauto: 'Auto', collapse: 'Collapse', zin: 'Optical zoom in', zout: 'Optical zoom out', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) or "sd" (a stream) in the card config', haOnly: 'backend: ha (no Frigate) — sd / hd can only be camera entities; go2rtc stream names and URLs need the Frigate integration', noFrigate: 'The Frigate integration is not installed', light: 'Floodlight', lightOn: 'Turn the floodlight on?', lightOff: 'Turn the floodlight off?', yesOn: 'Turn on', yesOff: 'Turn off', cancel: 'Cancel', lightNA: 'Floodlight unavailable', talk: 'Talk (microphone)', talkOn: 'Microphone on — the camera speaker plays your voice', talkHttps: 'The microphone works only over HTTPS — open Home Assistant via https://', talkDenied: 'No access to the microphone — allow it in the browser / app settings', talkNA: 'This camera has no two-way audio (no speaker backchannel)', talkErr: 'Two-way audio failed', talkHint: 'set `talk:` to a go2rtc stream / camera that has one', ed_talk: 'Two-way audio source', edh_talk: 'empty = this card\'s live stream; a go2rtc stream name (Frigate) or a camera entity with a speaker backchannel; false = no microphone button', talkStop: 'Stop talking', vol: 'Speaker volume', bright: 'Brightness', ed_light: 'Floodlight / light', edh_light: 'empty = the camera\'s own floodlight (Reolink); any light / switch', ed_light_confirm: 'Ask before switching the light', ed_light_brightness: 'Brightness slider (dimmable light)', ed_light_level: 'Floodlight preset brightness', edh_light_level: 'shown in the turn-on dialog; empty = number.*brightness* on the light\'s device (Reolink: *_floodlight_turn_on_brightness), else the last value used', ed_volume: 'Speaker volume while talking', edh_volume: 'empty = the camera\'s own volume (Reolink number.*_volume, same device as the camera or the light); any number / input_number / media_player', ed_show_light: 'Floodlight button', k_person: 'Person', k_vehicle: 'Vehicle', k_animal: 'Animal', k_audio: 'Sound', k_motion: 'Motion', k_other: 'Other', evGo: 'Event', opened: 'Opened', siren: 'Siren', sirenOn: 'Turn the siren on?', sirenOff: 'Turn the siren off?', sirenNA: 'Siren unavailable', sirVol: 'Siren volume', ed_siren: 'Siren', edh_siren: 'empty = the camera\'s own siren (Reolink); any siren / switch', ed_siren_confirm: 'Ask before switching the siren', ed_siren_duration: 'Siren duration, s (0 = until turned off)', ed_show_siren: 'Siren button', ed_siren_volume: 'Siren volume', edh_siren_volume: 'empty = the camera\'s speaker volume (Reolink number.*_volume) or the siren\'s own volume; any number / input_number', ed_show_talk: 'Microphone button (two-way audio)', auto_none: 'none found', noReolink: 'The Reolink integration is not installed', noReolinkCam: 'This camera has no Reolink recordings (is it a Reolink integration camera?)', noFrigateHint: 'Use backend: ha with camera entities (an RTSP URL can be added as a camera with the Generic Camera integration)',
         ed_backend: 'Recorder (engine)', o_frigate: 'Frigate', o_reolink: 'Reolink (SD card / NVR)', o_ha: 'None — live only', edh_backend_auto: 'auto now: ',
         ed_entity: 'Camera entity', ed_title: 'Title', ed_sd: 'SD source (tile)', ed_hd: 'HD source (opened)', ed_quality: 'Default quality', ed_slow_link: 'Auto: drop to SD on a slow link',
         ed_snapshot: 'Still picture before video', ed_snapshot_height: 'Still picture height, px (0 = full)', ed_sd_mode: 'SD transport (camera entity)', ed_hd_mode: 'HD transport (camera entity)',
@@ -21,7 +21,7 @@ const I18N = {
         edh_sd: 'camera.xxx (any HA camera) — or, with Frigate: a go2rtc stream name / rtsp://… — empty = automatic', edh_hd: 'same choices — empty = automatic', auto_is: 'now: ',
         o_auto: 'Auto', o_on: 'Show', o_off: 'Hide', o_expand: 'Expand', o_fullscreen: 'Fullscreen', o_none: 'Nothing' },
   ru: { close: 'Закрыть', mute: 'Звук', media: 'События', exp: 'Развернуть (HD)', full: 'На весь экран (HD)', live: 'Назад к live', reload: 'Обновить', toEvents: 'К событиям',
-        events: 'События', pause: 'Пауза', play: 'Воспроизвести', recLoad: 'Загрузка записи', noRec: 'Здесь нет записи', jump: 'нет записи до', live: 'LIVE', now: 'сейчас', back10: 'Назад 10 с', fwd10: 'Вперёд 10 с', win: { 3600: '1 ч', 21600: '6 ч', 86400: '24 ч' }, um: 'мин', uh: 'ч', ud: 'д', today: 'Сегодня', day: 'День', noSignal: 'Нет сигнала', retry: 'Повторить', reconn: 'Переподключение через {n} с…', conn: 'Подключение…', snap: 'Сохранить фото', pip: 'Картинка в картинке', pipHint: 'Сверните приложение (Домой) — видео останется в мини-окне', more: 'Ещё', saved: 'Фото сохранено', snapErr: 'Не удалось сделать фото', dzoom: 'Зум', quality: 'Качество', qauto: 'Авто', collapse: 'Свернуть', zin: 'Приблизить (объектив)', zout: 'Отдалить (объектив)', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) или "sd" (поток) в настройках карточки', haOnly: 'backend: ha (без Frigate) — в sd / hd можно указывать только камеры; имена потоков go2rtc и адреса идут через интеграцию Frigate', noFrigate: 'Интеграция Frigate не установлена', light: 'Прожектор', lightOn: 'Включить прожектор?', lightOff: 'Выключить прожектор?', yesOn: 'Включить', yesOff: 'Выключить', cancel: 'Отмена', lightNA: 'Прожектор недоступен', talk: 'Говорить (микрофон)', talkOn: 'Микрофон включён — камера воспроизводит ваш голос', talkHttps: 'Микрофон работает только по HTTPS — откройте Home Assistant через https://', talkDenied: 'Нет доступа к микрофону — разрешите его в настройках браузера / приложения', talkNA: 'У этой камеры нет двустороннего звука (нет обратного аудиоканала)', talkErr: 'Не удалось включить двусторонний звук', talkHint: 'укажите в `talk:` поток go2rtc / камеру, где он есть', ed_talk: 'Источник двустороннего звука', edh_talk: 'пусто = живой поток этой карточки; имя потока go2rtc (Frigate) или камера с обратным аудиоканалом; false = без кнопки микрофона', talkStop: 'Выключить микрофон', vol: 'Громкость динамика', bright: 'Яркость', ed_light: 'Прожектор / свет', edh_light: 'пусто = прожектор самой камеры (Reolink); подойдёт любой light / switch', ed_light_confirm: 'Спрашивать перед включением', ed_light_brightness: 'Ползунок яркости (диммируемый свет)', ed_light_level: 'Заданная яркость прожектора', edh_light_level: 'показывается в окне включения; пусто = number.*brightness* на устройстве прожектора (Reolink: *_floodlight_turn_on_brightness), иначе последнее выбранное значение', ed_volume: 'Громкость динамика при разговоре', edh_volume: 'пусто = громкость самой камеры (Reolink number.*_volume, то же устройство, что камера или прожектор); подойдёт любой number / input_number / media_player', ed_show_light: 'Кнопка прожектора', siren: 'Сирена', sirenOn: 'Включить сирену?', sirenOff: 'Выключить сирену?', sirenNA: 'Сирена недоступна', sirVol: 'Громкость сирены', ed_siren: 'Сирена', edh_siren: 'пусто = сирена самой камеры (Reolink); подойдёт любой siren / switch', ed_siren_confirm: 'Спрашивать перед включением сирены', ed_siren_duration: 'Длительность сирены, с (0 = пока не выключишь)', ed_show_siren: 'Кнопка сирены', ed_siren_volume: 'Громкость сирены', edh_siren_volume: 'пусто = громкость динамика камеры (Reolink number.*_volume) или громкость самой сирены; подойдёт любой number / input_number', ed_show_talk: 'Кнопка микрофона (двусторонний звук)', auto_none: 'не найден', noReolink: 'Интеграция Reolink не установлена', noReolinkCam: 'У этой камеры нет записей Reolink (это камера интеграции Reolink?)', noFrigateHint: 'Используйте backend: ha и камеры HA (RTSP-адрес можно добавить камерой через интеграцию Generic Camera)',
+        events: 'События', sec: 'с', evCnt: 'тап скрывает / показывает на таймлайне', pause: 'Пауза', play: 'Воспроизвести', recLoad: 'Загрузка записи', noRec: 'Здесь нет записи', jump: 'нет записи до', live: 'LIVE', now: 'сейчас', back10: 'Назад 10 с', fwd10: 'Вперёд 10 с', win: { 3600: '1 ч', 21600: '6 ч', 86400: '24 ч' }, um: 'мин', uh: 'ч', ud: 'д', today: 'Сегодня', day: 'День', noSignal: 'Нет сигнала', retry: 'Повторить', reconn: 'Переподключение через {n} с…', conn: 'Подключение…', snap: 'Сохранить фото', pip: 'Картинка в картинке', pipHint: 'Сверните приложение (Домой) — видео останется в мини-окне', more: 'Ещё', saved: 'Фото сохранено', snapErr: 'Не удалось сделать фото', dzoom: 'Зум', quality: 'Качество', qauto: 'Авто', collapse: 'Свернуть', zin: 'Приблизить (объектив)', zout: 'Отдалить (объектив)', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) или "sd" (поток) в настройках карточки', haOnly: 'backend: ha (без Frigate) — в sd / hd можно указывать только камеры; имена потоков go2rtc и адреса идут через интеграцию Frigate', noFrigate: 'Интеграция Frigate не установлена', light: 'Прожектор', lightOn: 'Включить прожектор?', lightOff: 'Выключить прожектор?', yesOn: 'Включить', yesOff: 'Выключить', cancel: 'Отмена', lightNA: 'Прожектор недоступен', talk: 'Говорить (микрофон)', talkOn: 'Микрофон включён — камера воспроизводит ваш голос', talkHttps: 'Микрофон работает только по HTTPS — откройте Home Assistant через https://', talkDenied: 'Нет доступа к микрофону — разрешите его в настройках браузера / приложения', talkNA: 'У этой камеры нет двустороннего звука (нет обратного аудиоканала)', talkErr: 'Не удалось включить двусторонний звук', talkHint: 'укажите в `talk:` поток go2rtc / камеру, где он есть', ed_talk: 'Источник двустороннего звука', edh_talk: 'пусто = живой поток этой карточки; имя потока go2rtc (Frigate) или камера с обратным аудиоканалом; false = без кнопки микрофона', talkStop: 'Выключить микрофон', vol: 'Громкость динамика', bright: 'Яркость', ed_light: 'Прожектор / свет', edh_light: 'пусто = прожектор самой камеры (Reolink); подойдёт любой light / switch', ed_light_confirm: 'Спрашивать перед включением', ed_light_brightness: 'Ползунок яркости (диммируемый свет)', ed_light_level: 'Заданная яркость прожектора', edh_light_level: 'показывается в окне включения; пусто = number.*brightness* на устройстве прожектора (Reolink: *_floodlight_turn_on_brightness), иначе последнее выбранное значение', ed_volume: 'Громкость динамика при разговоре', edh_volume: 'пусто = громкость самой камеры (Reolink number.*_volume, то же устройство, что камера или прожектор); подойдёт любой number / input_number / media_player', ed_show_light: 'Кнопка прожектора', k_person: 'Человек', k_vehicle: 'Транспорт', k_animal: 'Животное', k_audio: 'Звук', k_motion: 'Движение', k_other: 'Другое', evGo: 'Событие', opened: 'Открыто', siren: 'Сирена', sirenOn: 'Включить сирену?', sirenOff: 'Выключить сирену?', sirenNA: 'Сирена недоступна', sirVol: 'Громкость сирены', ed_siren: 'Сирена', edh_siren: 'пусто = сирена самой камеры (Reolink); подойдёт любой siren / switch', ed_siren_confirm: 'Спрашивать перед включением сирены', ed_siren_duration: 'Длительность сирены, с (0 = пока не выключишь)', ed_show_siren: 'Кнопка сирены', ed_siren_volume: 'Громкость сирены', edh_siren_volume: 'пусто = громкость динамика камеры (Reolink number.*_volume) или громкость самой сирены; подойдёт любой number / input_number', ed_show_talk: 'Кнопка микрофона (двусторонний звук)', auto_none: 'не найден', noReolink: 'Интеграция Reolink не установлена', noReolinkCam: 'У этой камеры нет записей Reolink (это камера интеграции Reolink?)', noFrigateHint: 'Используйте backend: ha и камеры HA (RTSP-адрес можно добавить камерой через интеграцию Generic Camera)',
         ed_backend: 'Запись (движок)', o_frigate: 'Frigate', o_reolink: 'Reolink (SD-карта / NVR)', o_ha: 'Нет — только живое видео', edh_backend_auto: 'авто сейчас: ',
         ed_entity: 'Камера', ed_title: 'Название', ed_sd: 'SD-источник (плитка)', ed_hd: 'HD-источник (развёрнуто)', ed_quality: 'Качество по умолчанию', ed_slow_link: 'Авто: переходить на SD при слабой связи',
         ed_snapshot: 'Снимок до видео', ed_snapshot_height: 'Высота снимка, px (0 = полный)', ed_sd_mode: 'Транспорт SD (для сущности камеры)', ed_hd_mode: 'Транспорт HD (для сущности камеры)',
@@ -393,7 +393,8 @@ class FccEngineFrigate extends FccEngineHA {
   async timeline(from, to) {
     const [ranges, ev] = await Promise.all([this._segs(from, to).catch(() => []),
       this.h.callWS({ type: 'frigate/events/get', instance_id: this.card.inst, cameras: [this.card.cam], after: Math.floor(from), before: Math.ceil(to), limit: 300 }).then(fccJ).catch(() => [])]);
-    return { ranges, events: (ev || []).map(e => ({ id: e.id, start: e.start_time, label: e.label })) }; }
+    return { ranges, events: (ev || []).map(e => ({ id: e.id, start: e.start_time, end: e.end_time, label: e.label, sub: Array.isArray(e.sub_label) ? e.sub_label[0] : e.sub_label || '',
+      zones: e.zones || [], desc: e.data?.description || e.description || '', thumb: true })) }; }   // per event: who / where / how long + the GenAI description, shown when its mark is tapped
   async playback(t, end) {
     const segs = await this._segs(Math.floor(t) - 12, end).then(x => x.filter(g => g[1] > t)).catch(() => []);
     if (!segs.length) return null;
@@ -450,7 +451,7 @@ class FccEngineReolink extends FccEngineHA {
     for (const d of days) out = out.concat(await this._files(d)); return out.filter(x => x.end > from && x.start < to); }
   async archiveFrom() { return (await this._days())[0]?.t ?? null; }
   async timeline(from, to) { const f = await this._range(from, to);
-    return { ranges: f.map(x => [x.start, x.end]), events: f.filter(x => x.tag && x.tag !== 'motion').map(x => ({ id: x.id, start: x.start, label: x.tag })) }; }
+    return { ranges: f.map(x => [x.start, x.end]), events: f.filter(x => x.tag && x.tag !== 'motion' && x.tag !== 'timer').map(x => ({ id: x.id, start: x.start, label: x.tag })) }; }
   async playback(t) {   // the file that holds t, else the next one (files are motion clips)
     const f = await this._range(t - 300, t + 86400); const x = f.find(y => y.end > t); if (!x) return null;
     const r = await this.h.callWS({ type: 'media_source/resolve_media', media_content_id: x.id });   // signed by HA
@@ -508,6 +509,15 @@ function fccConfirm(title, sub, yes, icon = 'mdi:help-circle-outline', sl = null
     addEventListener('keydown', key, true); document.body.appendChild(o); setTimeout(() => no.focus?.(), 50);   // Enter on the focused Cancel never switches anything by accident
   });
 }
+// event label → kind (colour + legend group): Frigate objects / audio labels, Reolink triggers
+const FCC_KINDS = ['person', 'vehicle', 'animal', 'audio', 'motion', 'other'];
+const fccKind = l => { l = String(l || '').toLowerCase();
+  if (/person|people|face|visitor|human/.test(l)) return 'person';
+  if (/car|vehicle|truck|bus|motorcycle|bicycle|bike|boat|license/.test(l)) return 'vehicle';
+  if (/dog|cat|bird|animal|pet|horse|bear|deer|fox|raccoon|squirrel/.test(l)) return 'animal';
+  if (/speech|bark|scream|yell|shout|crying|glass|siren|alarm|audio|sound|music|knock|doorbell|baby|cry/.test(l)) return 'audio';
+  if (/motion|move/.test(l)) return 'motion';
+  return 'other'; };
 class FastCameraCard extends HTMLElement {
   setConfig(c) {
     const entity = c.entity || (c.camera && `camera.${c.camera}`);
@@ -653,7 +663,7 @@ class FastCameraCard extends HTMLElement {
       .ui.on{opacity:1}.ui.on .bar,.ui.on .pad,.ui.on .oz{pointer-events:auto}
       .bar{position:absolute;left:4px;right:4px;top:4px;display:flex;gap:2px;flex-wrap:wrap}
       /* YouTube-style chrome: soft scrims instead of a pill behind every button, flat icons, rarely used actions in the ⋮ menu */
-      .ui::before,.ui::after{content:'';position:absolute;left:0;right:0;pointer-events:none}
+      .ui::before,.ui::after{content:'';position:absolute;left:0;right:0;pointer-events:none;z-index:-1}   /* the shade sits under the controls, not over them */
       .ui::before{top:0;height:76px;background:linear-gradient(#000000c4,#0000)}
       .exp:not(.norec):not(.notl) .ui::after,.full:not(.norec):not(.notl) .ui::after,.zoom:not(.norec):not(.notl) .ui::after{bottom:0;height:calc(var(--tlh,72px) + 44px);background:linear-gradient(#0000,#000000a6)}
       .bar button,.tlb button:not(.lv){background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;filter:drop-shadow(0 1px 2px #000d)}
@@ -670,6 +680,10 @@ class FastCameraCard extends HTMLElement {
       .mz button{height:30px;min-width:40px;padding:0 8px;border-radius:15px;background:#ffffff17}.mz button.on{background:#03a9f4cc}
       .fl{position:absolute;inset:0;z-index:7;background:#fff;opacity:0;pointer-events:none}.fl.go{animation:fcc-flash .4s ease-out}
       @keyframes fcc-flash{0%{opacity:.75}100%{opacity:0}}
+      /* event card: what a tapped timeline mark is (snapshot, kind, zone, length, description) */
+      .evc{position:absolute;left:8px;right:8px;top:54px;z-index:7;display:flex;gap:10px;align-items:center;max-width:460px;margin:0 auto;padding:6px 12px 6px 6px;border-radius:14px;background:#000000c4;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;font:13px/1.3 var(--ha-font-family-body,Roboto),sans-serif;opacity:0;transform:translateY(-6px);transition:opacity .2s,transform .2s;pointer-events:none}
+      .evc.on{opacity:1;transform:none;pointer-events:auto;cursor:pointer}.evc img{position:static;inset:auto;opacity:1;filter:none;transform:none;width:72px;height:54px;flex:none;border-radius:8px;object-fit:cover;background:#fff1}.evc.noimg img{display:none}
+      .evc div{min-width:0;display:flex;flex-direction:column;gap:2px}.evc b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.evc span{opacity:.85;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.evc span:empty{display:none}
       .toast{position:absolute;left:50%;top:54px;z-index:7;transform:translateX(-50%);max-width:90%;padding:7px 14px;border-radius:16px;background:#000c;color:#fff;font:600 13px system-ui;width:max-content;text-align:center;overflow-wrap:anywhere;opacity:0;transition:opacity .25s;pointer-events:none}.toast.on{opacity:1}
       .bar .sp{flex:1}
       button{background:#000a;color:#fff;border:0;border-radius:18px;min-width:36px;height:36px;padding:0 10px;font:600 13px Roboto,sans-serif;display:flex;align-items:center;justify-content:center}
@@ -690,6 +704,7 @@ class FastCameraCard extends HTMLElement {
       .ui.on ~ .name{display:none}
       .st{position:absolute;right:8px;top:8px;z-index:2;color:#fff;font:11px Roboto,sans-serif;background:#0008;padding:1px 6px;border-radius:8px;opacity:.8}
       .hdtag{display:none}.full .hdtag{display:block}
+      :is(.full,.exp,.zoom) .st{top:56px}   /* open views: under the top button row, not over the exit / close button */
       .noevents [data-a=media]{display:none}
       ${Object.entries(FCC_SHOW).map(([k, sel]) => `.h-${k} ${sel}`).join(',')}{display:none!important}
       .noptz .pad,.nozoom .oz{display:none}
@@ -701,6 +716,11 @@ class FastCameraCard extends HTMLElement {
       .notl .tl{display:none!important}
       .exp:not(.norec) .pad,.full:not(.norec) .pad,.zoom:not(.norec) .pad,.exp:not(.norec) .oz,.full:not(.norec) .oz,.zoom:not(.norec) .oz{bottom:calc(var(--tlh,72px) + 14px)}   /* above the timeline, whatever its height */
       .notl .pad,.notl .oz{bottom:8px!important}
+      /* phone fullscreen: keep the controls out of the system gesture strips (home swipe at the bottom, back swipe at the sides) */
+      @media (pointer:coarse){ .box.full{--gb:max(32px,env(safe-area-inset-bottom,0px));--gs:max(20px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))}
+        .full .tl{bottom:var(--gb);left:var(--gs);right:var(--gs)}
+        .full:not(.norec):not(.notl) :is(.pad,.oz,.tkb){bottom:calc(var(--tlh,72px) + 14px + var(--gb))}
+        .full:not(.norec):not(.notl) .ui::after{height:calc(var(--tlh,72px) + 44px + var(--gb))} }
       .tlb{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.tlb .sp{flex:1}
       .tld{display:flex;align-items:center;gap:6px;margin-left:auto}   /* narrow screens: ‹ date › and the window size wrap to a second line on the right */
       .tlb button{height:32px;min-width:32px;padding:0 9px}
@@ -725,7 +745,7 @@ class FastCameraCard extends HTMLElement {
       .trk .hv{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #000a;display:none}
       .trk .hv span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%)}
       .trk.drag .hv{display:block}
-      video.pbv{z-index:2}.pb video.pbv{opacity:1}
+      video.pbv{z-index:2}.pb video.pbv{opacity:1}video.pbq{z-index:0;opacity:0!important;pointer-events:none}   /* pbq = the next recording, loaded in the background */
       @keyframes fcc-blink{50%{opacity:.25}}   /* ptz / ptz_zoom: auto | true | false */
       .gal,.view{position:absolute;inset:0;z-index:5;background:#000;display:none;flex-direction:column}
       .gal.on,.view.on{display:flex}
@@ -737,10 +757,62 @@ class FastCameraCard extends HTMLElement {
       .it .cap{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;padding:1px 4px;background:#000a;color:#fff;font:500 11px Roboto,sans-serif}
       .it.person{border-color:#e53935}.it.car{border-color:#fb8c00}
       .msg{color:#aaa;font:13px Roboto,sans-serif;padding:16px;text-align:center}
+
+      /* ── open views (expand / pinch) follow phone-player practice (Google Photos, UniFi Protect, Material 3 sheets): the picture at its own aspect,
+         controls in a panel UNDER it on the theme surface — never over the video; only the top bar floats on the picture and fades;
+         light 40 % scrim with blur instead of near-black; on a phone the expanded view is a bottom sheet ── */
+      ha-card{position:relative}
+      .ghost{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;filter:blur(3px) brightness(.55) saturate(.85);transform:scale(1.04);transition:opacity .25s;pointer-events:none}
+      ha-card.held .ghost[src]{opacity:1}
+      .held-ic{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:none;align-items:center;gap:6px;padding:6px 12px;border-radius:16px;background:#0000008c;color:#fff;font:500 12px var(--ha-font-family-body,Roboto),sans-serif;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+      ha-card.held .held-ic{display:flex}.held-ic ha-icon{--mdc-icon-size:16px}
+      .back{background:rgba(0,0,0,.4);-webkit-backdrop-filter:blur(12px) saturate(.9);backdrop-filter:blur(12px) saturate(.9)}
+      @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.back{background:rgba(0,0,0,.6)}}
+      .box:is(.exp,.zoom):not(.norec):not(.notl){--pnl:var(--tlh,72px)}
+      .box.exp{--pnl:0px;--ew:min(96vw,1100px,calc((88dvh - var(--pnl)) / var(--arh,.5625)));width:var(--ew);height:calc(var(--ew) * var(--arh,.5625) + var(--pnl));aspect-ratio:auto;
+        border-radius:var(--ha-card-border-radius,16px);background:var(--card-background-color,#1c1c1e);box-shadow:0 24px 64px rgba(0,0,0,.4),0 0 0 1px rgba(255,255,255,.06);animation:fcc-pop .18s ease-out}
+      .box.exp:not(.norec):not(.notl){--pnl:var(--tlh,72px)}
+      /* the picture sits at the top edge: a big corner radius would clip the camera OSD (name / clock in the corners) */
+      .box.exp,.box.zoom{border-top-left-radius:6px!important;border-top-right-radius:6px!important}
+      .box.zoom{background:var(--card-background-color,#1c1c1e);border-radius:var(--ha-card-border-radius,16px);box-shadow:0 24px 64px rgba(0,0,0,.4),0 0 0 1px rgba(255,255,255,.06)}
+      @keyframes fcc-pop{from{opacity:0;transform:translate(-50%,-48%) scale(.97)}}
+      @keyframes fcc-up{from{transform:translateY(40%);opacity:.4}}
+      /* phone: expanded view = bottom sheet, full width, video edge to edge, rounded top, safe-area padding under the controls */
+      @media (max-width:600px) and (orientation:portrait){
+        .box.exp{--ew:100vw;left:0;top:auto;bottom:0;transform:none;width:100vw;height:calc(100vw * var(--arh,.5625) + var(--pnl) + env(safe-area-inset-bottom,0px));border-radius:24px 24px 0 0;animation:fcc-up .22s cubic-bezier(.2,.8,.2,1)}
+        .box.exp .tl{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+        .box.exp::before{content:'';position:absolute;left:50%;top:6px;z-index:5;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:#ffffff8c;box-shadow:0 1px 3px #0006;pointer-events:none} }
+      :is(.exp,.zoom) .ld,:is(.exp,.zoom) .off-ov,:is(.exp,.zoom) .fl{bottom:var(--pnl,0px)}
+      .exp .stage{bottom:var(--pnl,0px);background:#000}
+      :is(.exp,.zoom) .pbt{top:calc((100% - var(--pnl,0px)) / 2)}
+      :is(.exp,.zoom) .cpp{display:none!important}   /* play / pause lives in the panel — no big button over the picture */
+      :is(.exp,.zoom) .ui{opacity:1}:is(.exp,.zoom) .ui > *{transition:opacity .2s}:is(.exp,.zoom) .ui:not(.on) > :not(.tl){opacity:0}
+      :is(.exp,.zoom) .ui::before{height:72px;background:linear-gradient(rgba(0,0,0,.55),transparent);transition:opacity .2s}:is(.exp,.zoom) .ui:not(.on)::before{opacity:0}
+      :is(.exp,.zoom) .ui::after{display:none}
+      :is(.exp,.zoom) .tl{left:0;right:0;bottom:0;gap:6px;padding:8px 12px 12px;border-radius:0;background:var(--card-background-color,#1c1c1e);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;border-top:1px solid var(--divider-color,rgba(255,255,255,.08));pointer-events:auto}
+      :is(.exp,.zoom) .tlb{gap:2px}:is(.exp,.zoom) .tlb button{height:40px;min-width:40px}
+      :is(.exp,.zoom) .tlb button:not(.lv){color:var(--primary-text-color,#fff);filter:none}
+      :is(.exp,.zoom) .tlb button:not(.lv):hover{background:rgba(127,127,127,.16)}:is(.exp,.zoom) .tlb button:not(.lv):active{background:rgba(127,127,127,.26)}
+      :is(.exp,.zoom) .tlb .lv{height:32px;padding:0 12px;margin-right:4px;font-size:12px}.pb:is(.exp,.zoom) .tlb .lv{background:var(--secondary-background-color,#2c2c2e);color:var(--primary-text-color,#fff)}
+      :is(.exp,.zoom) .tlt{color:var(--primary-text-color,#fff);text-shadow:none}
+      :is(.exp,.zoom) .trk{height:44px;border-radius:10px;background:color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent);box-shadow:none}
+      :is(.exp,.zoom) .trk .rec>i{bottom:16px;background:color-mix(in srgb,var(--primary-color,#03a9f4) 38%,transparent);box-shadow:inset 0 -2px 0 var(--primary-color,#03a9f4)}
+      :is(.exp,.zoom) .trk .tks>i{color:var(--secondary-text-color,#9e9e9e);text-shadow:none;font-weight:500}
+      :is(.exp,.zoom) .trk .tks>b{background:var(--divider-color,rgba(255,255,255,.1))}
+      :is(.exp,.zoom) .trk .evs>i{top:5px;height:18px;width:5px;margin-left:-2.5px;border-radius:3px;box-shadow:none}
+      /* event colours (marks + legend) */
+      .trk .evs>i.k-person,.lgd .k-person i{background:#ff9800}.trk .evs>i.k-vehicle,.lgd .k-vehicle i{background:#43a047}.trk .evs>i.k-animal,.lgd .k-animal i{background:#ab47bc}
+      .trk .evs>i.k-audio,.lgd .k-audio i{background:#29b6f6}.trk .evs>i.k-motion,.lgd .k-motion i{background:#90a4ae}.trk .evs>i.k-other,.lgd .k-other i{background:#ec407a}
+      .lgd{display:none;flex-wrap:wrap;gap:4px 6px;align-items:center}.lgd.on{display:flex}
+      .lgd button{height:28px;min-width:0;padding:0 10px 0 8px;gap:6px;border-radius:14px;background:#ffffff1a;transition:opacity .15s;font:500 12px var(--ha-font-family-body,Roboto),sans-serif;filter:none}
+      .lgd button.off{opacity:.45;background:transparent;text-decoration:line-through}.lgd button.off i{background:transparent!important;box-shadow:inset 0 0 0 2px currentColor}
+      .lgd button i{width:10px;height:10px;border-radius:50%;flex:none}.lgd button b{font-weight:600;opacity:.7;font-variant-numeric:tabular-nums}
+      :is(.exp,.zoom) .lgd button{background:color-mix(in srgb,var(--primary-text-color,#fff) 8%,transparent);color:var(--primary-text-color,#fff)}:is(.exp,.zoom) .lgd button.off{background:transparent}
+      .full .lgd button{background:#000000c2;box-shadow:0 0 0 1px #ffffff2e;font-size:13px;height:30px}.full .lgd button b{opacity:.85}.full .lgd button.off{background:#00000080}   /* fullscreen: chips sit over the picture */
       .view video,.view img{position:relative;flex:1;width:100%;min-height:0;object-fit:contain;pointer-events:auto;background:#000;opacity:1}
     </style>
-    <div class="back"></div><ha-card><div class="box">
-      <div class="stage"><img><video class="sub" muted playsinline poster="${NOPOSTER}"></video><video class="hd" muted playsinline poster="${NOPOSTER}"></video><canvas class="pbf"></canvas><video class="pbv" muted playsinline poster="${NOPOSTER}"></video></div>
+    <div class="back"></div><ha-card><img class="ghost" alt=""><div class="held-ic"><ha-icon icon="mdi:arrow-expand"></ha-icon><span>${T('opened')}</span></div><div class="box">
+      <div class="stage"><img><video class="sub" muted playsinline poster="${NOPOSTER}"></video><video class="hd" muted playsinline poster="${NOPOSTER}"></video><canvas class="pbf"></canvas><video class="pbv" muted playsinline poster="${NOPOSTER}"></video><video class="pbq" muted playsinline poster="${NOPOSTER}"></video></div>
       <div class="ld"><div class="sp"></div><div class="pg"></div></div><div class="pbt"></div>
       <div class="off-ov"><div class="ic"><ha-icon icon="mdi:video-off-outline"></ha-icon></div><div class="t1">${T('noSignal')}</div><div class="t2"></div><button data-a="retry"><ha-icon icon="mdi:refresh"></ha-icon>&nbsp;${T('retry')}</button></div>
       <div class="ui"><div class="tmr"></div><button class="cpp" data-t="pp"><ha-icon icon="mdi:pause"></ha-icon></button>
@@ -771,8 +843,8 @@ class FastCameraCard extends HTMLElement {
           <span></span><button data-ptz="move:down"><ha-icon icon="mdi:chevron-down"></ha-icon></button><span></span>
         </div>
         <div class="tl">
-          <div class="tlb"><button data-t="live" class="lv">${T('live')}</button><button data-t="pp" title="${T('pause')}"><ha-icon icon="mdi:pause"></ha-icon></button><button data-t="back" title="${T('back10')}"><ha-icon icon="mdi:rewind-10"></ha-icon></button><button data-t="fwd" title="${T('fwd10')}"><ha-icon icon="mdi:fast-forward-10"></ha-icon></button><button data-t="rate">1×</button><span class="tlt"></span><span class="sp"></span><span class="tld"><button data-t="dprev" class="dn" title="−1 ${T('ud')}"><ha-icon icon="mdi:chevron-left"></ha-icon></button><button data-t="day" title="${T('day')}">${T('today')}</button><button data-t="dnext" class="dn" title="+1 ${T('ud')}" disabled><ha-icon icon="mdi:chevron-right"></ha-icon></button><input class="dayp" type="date" tabindex="-1"><button data-t="win">${T('win')[3600]}</button></span></div>
-          <div class="trk"><div class="rec"></div><div class="evs"></div><div class="ph"></div><div class="hv"><span></span></div><div class="tks"></div></div>
+          <div class="tlb"><button data-t="live" class="lv">${T('live')}</button><button data-t="pp" title="${T('pause')}"><ha-icon icon="mdi:pause"></ha-icon></button><button data-t="back" title="${T('back10')}"><ha-icon icon="mdi:rewind-10"></ha-icon></button><button data-t="fwd" title="${T('fwd10')}"><ha-icon icon="mdi:fast-forward-10"></ha-icon></button><button data-t="mute" title="${T('mute')}"><ha-icon icon="mdi:volume-off"></ha-icon></button><button data-t="rate">1×</button><span class="tlt"></span><span class="sp"></span><span class="tld"><button data-t="dprev" class="dn" title="−1 ${T('ud')}"><ha-icon icon="mdi:chevron-left"></ha-icon></button><button data-t="day" title="${T('day')}">${T('today')}</button><button data-t="dnext" class="dn" title="+1 ${T('ud')}" disabled><ha-icon icon="mdi:chevron-right"></ha-icon></button><input class="dayp" type="date" tabindex="-1"><button data-t="win">${T('win')[3600]}</button></span></div>
+          <div class="trk"><div class="rec"></div><div class="evs"></div><div class="ph"></div><div class="hv"><span></span></div><div class="tks"></div></div><div class="lgd"></div>
         </div>
         <div class="oz">
           <button data-ptz="zoom:in" title="${T('zin')}"><ha-icon icon="mdi:plus"></ha-icon></button>
@@ -781,12 +853,13 @@ class FastCameraCard extends HTMLElement {
       </div>
       <div class="gal"><div class="ghead"><button data-g="close" title="${T('live')}"><ha-icon icon="mdi:cctv"></ha-icon></button><span class="t">${T('events')}</span><button data-g="reload" title="${T('reload')}"><ha-icon icon="mdi:refresh"></ha-icon></button></div><div class="grid"></div></div>
       <div class="view"><div class="ghead"><button data-g="back" title="${T('toEvents')}"><ha-icon icon="mdi:arrow-left"></ha-icon></button><span class="t"></span><button data-g="close" title="Live"><ha-icon icon="mdi:cctv"></ha-icon></button></div><video controls playsinline poster="${NOPOSTER}"></video><img></div>
-      <div class="name"></div><button class="tkb" data-a="talk" title="${T('talkStop')}"><ha-icon icon="mdi:microphone"></ha-icon><canvas width="120" height="28"></canvas></button><div class="st"></div><div class="fl"></div><div class="toast"></div>
+      <div class="name"></div><button class="tkb" data-a="talk" title="${T('talkStop')}"><ha-icon icon="mdi:microphone"></ha-icon><canvas width="120" height="28"></canvas></button><div class="st"></div><div class="fl"></div><div class="toast"></div><div class="evc"><img alt=""><div><b></b><span></span></div></div>
     </div></ha-card>`;
     const $ = s => r.querySelector(s);
     this.card = $('ha-card'); this.box = $('.box'); this.backEl = $('.back'); this.backEl.addEventListener('click', () => { if (this.mode !== 'zoom' && Date.now() - (this._openedAt || 0) > 500) this._setMode('tile'); });  /* Android fires a ghost click right after a double-tap — ignore it */
-    this.stage = $('.stage'); this.img = $('img'); this.ui = $('.ui'); this.st = $('.st');
+    this.stage = $('.stage'); this.img = $('.stage img'); this.ui = $('.ui'); this.st = $('.st');
     this.subV = $('video.sub'); this.hdV = $('video.hd');
+    [this.subV, this.hdV].forEach(v => ['resize', 'loadedmetadata'].forEach(n => v.addEventListener(n, () => { if (this.mode === 'exp') this._arUpd(); })));
     this.muted = true; this.z = { s: 1, x: 0, y: 0 };   // real start value comes from `muted` in _start
     r.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); this._act(b.dataset.a); this._showUi(this._menuOn || !!this._popK); }));
     if (!(document.pictureInPictureEnabled && HTMLVideoElement.prototype.requestPictureInPicture)) $('.box').dataset.pip = window.externalAppV2 || window.externalApp ? 'app' : 'no';   // HA Android app: no web PiP API, the app itself does PiP from fullscreen
@@ -799,7 +872,7 @@ class FastCameraCard extends HTMLElement {
       rg.addEventListener('pointerdown', () => { rg._sent = +rg.value; });
       p.querySelector('[data-p=x]').addEventListener('click', e => { e.stopPropagation(); const k = this._popK; this._pop(null); k === 'light' ? this._lightAsk() : k === 'siren' ? this._sirenAsk() : this._talk(false); }); }
     $('.box').addEventListener('pointerdown', e => { if (this._menuOn && !e.composedPath().some(x => x.classList?.contains('menu') || x.dataset?.a === 'more')) { e.stopPropagation(); this._menu(false); } }, true);   // a tap outside closes the menu (and does nothing else)
-    [this.subV, this.hdV, $('video.pbv')].forEach(v => v.addEventListener('leavepictureinpicture', () => { if (this._pipSwap) return;   // our own swap sub ↔ HD, PiP stays open
+    [this.subV, this.hdV, $('video.pbv'), $('video.pbq')].forEach(v => v.addEventListener('leavepictureinpicture', () => { if (this._pipSwap) return;   // our own swap sub ↔ HD, PiP stays open
       setTimeout(() => { if (this._pipSwap || this._inPip()) return; this._pipEnd(); }, 0); }));
     r.querySelectorAll('[data-ptz]').forEach(b => {
       const [action, argument] = b.dataset.ptz.split(':');
@@ -812,7 +885,11 @@ class FastCameraCard extends HTMLElement {
       if (g === 'close') this._closeMedia(); else if (g === 'back') this._closeView(); else if (g === 'reload') this._loadEvents(); }));
     [this.gal, this.view].forEach(el => ['pointerdown','pointerup','pointermove','dblclick','wheel'].forEach(t => el.addEventListener(t, e => e.stopPropagation())));
     this._gestures();
-    this.pbV = $('video.pbv'); this.trk = $('.trk');
+    this.pbV = $('video.pbv'); this.pbQ = $('video.pbq'); this.trk = $('.trk');
+    { const ec = $('.evc'); ['pointerdown', 'pointerup', 'dblclick'].forEach(n => ec.addEventListener(n, e => e.stopPropagation())); }
+    { const lg = $('.lgd'); ['pointerdown', 'pointerup', 'dblclick'].forEach(n => lg.addEventListener(n, e => e.stopPropagation()));
+      lg.addEventListener('click', e => { e.stopPropagation(); const b = e.composedPath().find(x => x.dataset?.k); if (!b) return; const off = this._evOff();
+        off.has(b.dataset.k) ? off.delete(b.dataset.k) : off.add(b.dataset.k); try { localStorage.setItem('fcc-evoff', JSON.stringify([...off])); } catch (_) {} this._tlDraw(); }); }
     if (window.ResizeObserver) new ResizeObserver(() => { const h = $('.tl').offsetHeight; if (h) this.box.style.setProperty('--tlh', h + 'px'); }).observe($('.tl'));
     { const d = $('input.dayp'); ['pointerdown', 'pointerup', 'click'].forEach(n => d.addEventListener(n, e => e.stopPropagation()));
       d.addEventListener('change', () => { if (!d.value) return; const [y, m, dd] = d.value.split('-').map(Number); this._pickDay(new Date(y, m - 1, dd, 12).getTime() / 1000); this._showUi(); }); }
@@ -849,7 +926,7 @@ class FastCameraCard extends HTMLElement {
       this._setMode(back); }
     else if (!landscape) this._autoFull = null;
   }
-  disconnectedCallback() { document.removeEventListener('visibilitychange', this._vis); this._mq?.removeEventListener?.('change', this._orient); removeEventListener('resize', this._refit); window.visualViewport?.removeEventListener('resize', this._refit); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._vvKey = null; this._vvHls?.destroy(); this._vvHls = null; this._stopAll(); }
+  disconnectedCallback() { if (this._hist) { this._hist = null; removeEventListener('popstate', this._onPop); } document.removeEventListener('visibilitychange', this._vis); this._mq?.removeEventListener?.('change', this._orient); removeEventListener('resize', this._refit); window.visualViewport?.removeEventListener('resize', this._refit); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._vvKey = null; this._vvHls?.destroy(); this._vvHls = null; this._stopAll(); }
 
   _start() { if (!this.c || !this._hass || document.visibilityState !== 'visible') return; if (!this._kind) { this._resolve(); if (this.c.muted === false && this.muted) this._act('mute'); }
     this._snapshot(false); this._startSub(); if (this._wantHd()) this._startHd(); }
@@ -903,9 +980,9 @@ class FastCameraCard extends HTMLElement {
   }
 
   _act(a) {
-    if (a === 'mute') { this.muted = !this.muted; [this.subV, this.hdV].forEach(v => { v.muted = this.muted; if (!this.muted) v.play().catch(() => {}); });
-      const b = this.shadowRoot.querySelector('[data-a=mute]'); b.classList.toggle('on', !this.muted);
-      b.querySelector('ha-icon').setAttribute('icon', this.muted ? 'mdi:volume-off' : 'mdi:volume-high'); this._dpUi(); }
+    if (a === 'mute') { this.muted = !this.muted; this._audio(true);
+      this.shadowRoot.querySelectorAll('[data-a=mute],[data-t=mute]').forEach(b => { b.classList.toggle('on', !this.muted); b.querySelector('ha-icon').setAttribute('icon', this.muted ? 'mdi:volume-off' : 'mdi:volume-high'); });
+      this._dpUi(); }
     else if (a === 'full') this._setMode(this.mode === 'full' ? 'tile' : 'full');
     else if (a === 'exp') this._setMode(this.mode === 'exp' ? 'tile' : 'exp');
     else if (a === 'more') this._menu(!this._menuOn);
@@ -1196,6 +1273,31 @@ class FastCameraCard extends HTMLElement {
       clearInterval(this._hdChk); this._st(this.isFull ? 'SD' : ''); this._ld(); }
     this._pipSync(); }
   get isFull() { return this.mode === 'full' || this.mode === 'exp' || this.mode === 'zoom'; }
+  // the tile keeps its place while the picture is open elsewhere: the card's height is held and a dimmed still of the last frame stays in it
+  _hold(on) { const g = this.card.querySelector('.ghost'); this.card.classList.toggle('held', on);
+    if (!on) { if (this.mode !== 'zoom') this.card.style.minHeight = ''; return; }
+    if (!this.card.style.minHeight) this.card.style.minHeight = this.card.getBoundingClientRect().height + 'px';
+    try { const v = [this.hdV, this.subV].find(x => x.videoWidth && x.classList.contains('live'));
+      if (v) { const k = document.createElement('canvas'), w = 480; k.width = w; k.height = Math.round(w * v.videoHeight / v.videoWidth); k.getContext('2d').drawImage(v, 0, 0, k.width, k.height); g.src = k.toDataURL('image/jpeg', .7); return; } } catch (_) {}
+    if (this.img.src) g.src = this.img.src; }
+  // picture aspect of the open view (--arh = height / width): the sheet is exactly as tall as the picture plus the controls panel
+  _pnl() { return this.box.classList.contains('norec') || this.box.classList.contains('notl') ? 0 : (parseFloat(this.box.style.getPropertyValue('--tlh')) || this.shadowRoot.querySelector('.tl').offsetHeight || 72); }
+  _arUpd() { const v = [this.hdV, this.subV].find(x => x.videoWidth), w = v ? v.videoWidth : this.img.naturalWidth, h = v ? v.videoHeight : this.img.naturalHeight;
+    if (w && h) this.box.style.setProperty('--arh', (h / w).toFixed(4)); }
+  // system Back (Android button / gesture, iOS edge swipe, browser back) closes the open view, like Home Assistant's own dialogs:
+  // opening pushes a history entry with the same URL (the HA router does not navigate), Back pops it → popstate → tile;
+  // closing with ✕ / scrim / Esc pops our entry so it does not stay in the history
+  _histOpen() { if (this._hist) return; this._hist = Math.random().toString(36).slice(2);
+    this._onPop = this._onPop || (() => {
+      if (this._popIgnore) { this._popIgnore = false;   // our own history.back() from a close has landed
+        if (this._hist && this._histPend) { this._histPend = false; this._histPush(); } else if (!this._hist) removeEventListener('popstate', this._onPop); return; }
+      if (!this._hist || history.state?.fcc === this._hist) return;
+      this._hist = null; removeEventListener('popstate', this._onPop); if (this.mode && this.mode !== 'tile') this._setMode('tile'); });
+    addEventListener('popstate', this._onPop);
+    if (this._popIgnore) this._histPend = true; else this._histPush(); }   // closed and reopened before Back landed: push once it has
+  _histPush() { const st = { ...(history.state || {}), fcc: this._hist }; delete st.dialog; history.pushState(st, ''); }
+  _histClose() { if (!this._hist) return; const mine = !this._histPend && history.state?.fcc === this._hist; this._hist = null; this._histPend = false;
+    if (mine) { this._popIgnore = true; history.back(); } else if (!this._popIgnore) removeEventListener('popstate', this._onPop); }
   _setMode(m) {
     const prev = this.mode || 'tile'; if (m === prev) return; this.mode = m; this._openedAt = Date.now();
     if (m === 'zoom') { const r = this.box.getBoundingClientRect();      // picture keeps the tile geometry, the popup grows around it from the tile's place
@@ -1206,6 +1308,9 @@ class FastCameraCard extends HTMLElement {
       Object.assign(this.stage.style, { width: this._tileW + 'px', height: this._tileH + 'px', right: 'auto', bottom: 'auto' }); }
     if (prev === 'zoom') { Object.assign(this.box.style, { left: '', top: '', height: '', width: '' }); Object.assign(this.stage.style, { height: '', width: '', right: '', bottom: '' });
       this.card.style.minHeight = ''; }
+    this._hold(m === 'exp' || m === 'zoom');
+    if (m === 'tile') this._histClose(); else if (prev === 'tile') this._histOpen();
+    if (m === 'exp') this._arUpd();
     this.box.classList.toggle('full', m === 'full'); this.box.classList.toggle('exp', m === 'exp'); this.box.classList.toggle('zoom', m === 'zoom'); this.backEl.classList.toggle('on', m === 'exp' || m === 'zoom');
     const r = this.shadowRoot;
     r.querySelector('[data-a=full] ha-icon').setAttribute('icon', m === 'full' ? 'mdi:fullscreen-exit' : 'mdi:fullscreen');
@@ -1259,7 +1364,11 @@ class FastCameraCard extends HTMLElement {
     const tl = this._tl; if (!tl) return; const R = this.shadowRoot, pct = v => v.toFixed(3) + '%';
     R.querySelector('.rec').innerHTML = tl.ranges.map(([a, b]) => `<i style="left:${pct(this._tlX(a))};width:${pct(this._tlX(b) - this._tlX(a))}"></i>`).join('');
     const safe = x => String(x || '').replace(/[^\w-]/g, '');   // labels come from the recorder — never as HTML
-    R.querySelector('.evs').innerHTML = tl.ev.map(e => `<i class="${safe(e.label)}" style="left:${pct(this._tlX(+e.start || 0))}" title="${safe(e.label)}"></i>`).join('');
+    const off = this._evOff(); R.querySelector('.evs').innerHTML = tl.ev.filter(e => !off.has(fccKind(e.label))).map(e => `<i class="${safe(e.label)} k-${fccKind(e.label)}" style="left:${pct(this._tlX(+e.start || 0))}" title="${safe(e.label)}"></i>`).join('');
+    // legend = filter: one chip per kind seen in the window, with a count; tap hides / shows that kind on the timeline (remembered)
+    const cnt = {}; for (const e of tl.ev) if (+e.start >= tl.from) { const k = fccKind(e.label); cnt[k] = (cnt[k] || 0) + 1; }
+    const lg = R.querySelector('.lgd'), ks = FCC_KINDS.filter(k => cnt[k]); lg.classList.toggle('on', ks.length > 0);
+    lg.innerHTML = ks.map(k => `<button data-k="${k}" class="k-${k}${off.has(k) ? ' off' : ''}" aria-pressed="${!off.has(k)}" title="${T('evCnt')}"><i></i>${T('k_' + k)}</button>`).join('');
     const span = tl.now - tl.from, step = [60, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400].find(x => span / x <= 6) || 86400;
     const fmt = t => { const d = new Date(t * 1000); return step >= 43200 && d.getHours() === 0 ? d.toLocaleDateString([], { day: '2-digit', month: '2-digit', year: '2-digit' }) : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
     let tks = ''; const tz = new Date().getTimezoneOffset() * 60; for (let t = Math.ceil((tl.from - tz) / step) * step + tz; t < tl.now - step / 3; t += step) { const x = this._tlX(t); if (x > 4 && x < 96) tks += `<b style="left:${pct(x)}"></b><i style="left:${pct(x)}">${fmt(t)}</i>`; }
@@ -1290,13 +1399,30 @@ class FastCameraCard extends HTMLElement {
     trk.addEventListener('pointerup', lift, true); trk.addEventListener('pointercancel', lift, true);
     trk.addEventListener('wheel', e => { e.preventDefault(); this._showUi(); this._tlZoom(this._win * Math.pow(1.0015, e.deltaY), this._tlT(e.clientX)); }, { passive: false });
     ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'dblclick', 'click'].forEach(n => trk.addEventListener(n, e => e.stopPropagation()));
-    trk.addEventListener('pointerdown', e => { if (!this._tl || pts.size > 1) return; down = true; try { trk.setPointerCapture?.(e.pointerId); } catch (_) {} trk.classList.add('drag'); show(e.clientX); this._showUi(true); });
+    trk.addEventListener('pointerdown', e => { if (!this._tl || pts.size > 1) return; down = true; this._tapX = e.clientX; try { trk.setPointerCapture?.(e.pointerId); } catch (_) {} trk.classList.add('drag'); show(e.clientX); this._showUi(true); });
     trk.addEventListener('pointermove', e => { if (!down || pz) return; const t = show(e.clientX); clearTimeout(this._scrubT);
       this._scrubT = setTimeout(() => { if (down && Date.now() / 1000 - t > 5) this._seek(t); }, 400); });   // preview the moment while still dragging
     const end = e => { if (!down) return; down = false; clearTimeout(this._scrubT); trk.classList.remove('drag'); const t = this._tlT(e.clientX); this._showUi();
-      if (e.type === 'pointerup') this._seek(t); else this._tlHead(); };
+      if (e.type !== 'pointerup') return this._tlHead();
+      const ev = Math.abs(e.clientX - (this._tapX ?? -99)) < 8 ? this._evNear(e.clientX) : null;   // a tap (not a drag) on an event mark → that event
+      if (ev) this._evJump(ev); else this._seek(t); };
     trk.addEventListener('pointerup', end); trk.addEventListener('pointercancel', end);
   }
+  // events of one kind, newest first; each tap on its legend chip steps one event back in time
+  _evJump(e) { const t = +e.start; this._evCard(e); this._showUi(); this._seek(t - 2); }   // 2 s before the event
+  _evCard(e) { const c = this.shadowRoot.querySelector('.evc'), img = c.querySelector('img'), t = +e.start;
+    const k = T('k_' + fccKind(e.label)), lbl = e.label && T('k_' + fccKind(e.label)).toLowerCase() !== e.label.toLowerCase() && fccKind(e.label) === 'other' ? e.label : '';
+    const dur = e.end > t ? Math.max(1, Math.round(e.end - t)) + ' ' + T('sec') : '';
+    c.querySelector('b').textContent = [new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }), e.sub || k, lbl, (e.zones || []).join(', '), dur].filter(Boolean).join(' · ');
+    c.querySelector('span').textContent = e.desc || '';
+    c.classList.add('noimg'); img.onload = () => c.classList.remove('noimg'); img.onerror = () => c.classList.add('noimg'); img.removeAttribute('src');
+    if (e.thumb && this.eng.media) this.eng.media(e, 'thumb').then(m => { if (m && c._ev === e) img.src = m.url; }).catch(() => {});
+    c._ev = e; c.classList.add('on'); c.onclick = ev => { ev.stopPropagation(); c.classList.remove('on'); };
+    clearTimeout(this._evcT); this._evcT = setTimeout(() => c.classList.remove('on'), e.desc ? 9000 : 5000); }
+  // the event mark nearest to a tap, within 14 px (22 px for a finger)
+  _evOff() { if (!this._evOffS) { let a = []; try { a = JSON.parse(localStorage.getItem('fcc-evoff') || '[]'); } catch (_) {} this._evOffS = new Set(a); } return this._evOffS; }   // kinds hidden on the timeline
+  _evNear(clientX) { const tl = this._tl; if (!tl || !tl.ev.length) return null; const off = this._evOff(); const r = this.trk.getBoundingClientRect(); let best = null, bd = this._ptype === 'mouse' ? 15 : 23;
+    for (const e of tl.ev) { if (off.has(fccKind(e.label))) continue; const x = r.left + this._tlX(+e.start) / 100 * r.width, d = Math.abs(x - clientX); if (d < bd) { bd = d; best = e; } } return best; }
   _tlDragging() { return !!this.trk?.classList.contains('drag'); }
   _dayStart(t) { const d = new Date(t * 1000); d.setHours(0, 0, 0, 0); return d.getTime() / 1000; }
   // calendar: show one whole day (00:00–24:00, today up to now) on the timeline
@@ -1311,7 +1437,8 @@ class FastCameraCard extends HTMLElement {
   _tlAct(a) {
     const now = Date.now() / 1000, cur = this._pbNow() ?? now;
     if (a === 'live') { this._tlFix = null; this._tlWin = Math.min(this._win, 86400); this._tlZoom(this._win); this._goLive(); }
-    else if (a === 'pp') { const v = this.pbV; if (!this._pb) return; v.paused ? v.play().catch(() => {}) : v.pause(); this._ppIcon(); }
+    else if (a === 'pp') { const v = this.pbV; if (!this._pb) return; this._pbUserPaused = !v.paused; v.paused ? v.play().catch(() => {}) : v.pause(); this._ppIcon(); }
+    else if (a === 'mute') this._act('mute');
     else if (a === 'back') { let t = cur - 10; const m0 = this._pb?.map?.[0];   // before the loaded piece in a gap → end of the previous recording
       if (m0 && t < m0[0]) { const prev = (this._tl?.ranges || []).filter(r => r[1] <= m0[0] + 0.5).pop(); if (prev && t > prev[1]) t = Math.max(prev[0], prev[1] - 10); }
       this._seek(t); }
@@ -1325,7 +1452,7 @@ class FastCameraCard extends HTMLElement {
     else if (a === 'dprev' || a === 'dnext') this._pickDay(this._dayStart(this._tlSpan()[0] + 1) + (a === 'dprev' ? -86400 : 86400) + 3600);
   }
   // play recordings from time t (Frigate VOD = HLS through the HA Frigate proxy); within 5 s of now → live
-  async _seek(t) {
+  async _seek(t) { this._pbUserPaused = false;
     const now = Date.now() / 1000; if (t >= now - 5) return this._goLive();
     t = Math.max(t, now - 86400 * 30);
     { const m = this._mediaAt(t); if (m != null) { this.pbV.currentTime = m; this._tlHead(); this._showUi(this._tlDragging()); return; } }   // already loaded: just seek, no reload
@@ -1338,36 +1465,67 @@ class FastCameraCard extends HTMLElement {
       else { const ok = [this.hdV, this.subV, this.img].some(el => (el.tagName !== 'VIDEO' || el.readyState >= 2) && draw(el));
         this.box.classList.toggle('pbfz', ok); this.box.classList.toggle('pbdim', ok); } }
     if (!this._pb) { this._stopAll(); this.box.classList.add('pb'); this._setOff(false); }
-    this._pb = { t0: Math.floor(t) }; this._tlHead(); this.box.classList.add('wait'); this._showUi(this._tlDragging());   // pinned only while a finger is on the timeline
+    this._pb = { t0: Math.floor(t) }; this._audio(); this._tlHead(); this.box.classList.add('wait'); this._showUi(this._tlDragging());   // pinned only while a finger is on the timeline
     const fmt = x => new Date(x * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + (new Date(x * 1000).toDateString() !== new Date().toDateString() ? ' · ' + fullDate(x) : '');
     const pbt = this.shadowRoot.querySelector('.pbt'); pbt.classList.remove('msg'); pbt.textContent = `${T('recLoad')} · ${fmt(t)}`;
     const end = Math.min(Math.floor(now), Math.floor(t) + 3600);
-    let pb = null, bad = null; try { bad = await this.eng.check(); if (!bad) pb = await this.eng.playback(t, end); } catch (e) { console.warn('fast-camera-card playback', e); bad = `${T('error')}: ${e.message || e.code || e}`; }
+    const nx = this._pbNext; this._pbNext = null; const pre = nx && t >= nx.req - 30 && t <= nx.pb.t + 0.5 ? nx : null;   // nothing recorded between the asked time and the preloaded piece if (nx && !pre) this._pbDrop(nx);
+    let pb = null, bad = null; try { bad = await this.eng.check(); if (!bad) pb = pre ? pre.pb : await this.eng.playback(t, end); } catch (e) { console.warn('fast-camera-card playback', e); bad = `${T('error')}: ${e.message || e.code || e}`; }
     if (this._pbKey !== k) return;
     if (!pb) { this.box.classList.remove('pbfz', 'pbdim'); this._pbHls?.destroy(); this._pbHls = null; { const v = this.pbV; v.onended = v.ontimeupdate = v.onplaying = v.onloadedmetadata = null; v.removeAttribute('src'); v.load(); } pbt.classList.add('msg'); pbt.textContent = bad || `${T('noRec')} · ${fmt(t)}`; this.box.classList.remove('wait');
       return; }   // stay on the chosen time (history browsing); LIVE / another point on the timeline moves on
     if (pb.t > t + 1) { const t2 = pb.t; pbt.textContent = `${fmt(t)} — ${T('jump')} ${fmt(t2)}`; pbt.classList.add('msg'); setTimeout(() => { if (this._pbKey === k) pbt.classList.remove('msg'); }, 3500);   // keep the hint readable after playback starts
       this._pb.t0 = Math.floor(pb.t); }
     t = pb.t; this._pb.map = pb.map; const lastM = pb.map?.[pb.map.length - 1], endW = lastM ? lastM[0] + lastM[2] : null; const url = pb.url, off = Math.max(0, pb.offset || 0);   // a whole file (Reolink): start inside it
+    if (pre && pre === nx && this._pbKey === k) {   // the next piece is already loaded in the background element: swap, no wait
+      const old = this.pbV; old.onended = old.ontimeupdate = old.onplaying = old.onloadedmetadata = old.onpause = null; old.pause(); this._pbHls?.destroy(); this._pbHls = pre.hls;
+      old.removeAttribute('src'); old.load(); old.classList.replace('pbv', 'pbq'); this.pbQ.classList.replace('pbq', 'pbv'); this.pbV = this.pbQ; this.pbQ = old;
+      const v = this.pbV; v.onplaying = null; return this._pbRun(k, v, endW, end); }
+    if (pre) this._pbDrop(pre);
     const v = this.pbV; this._pbHls?.destroy(); this._pbHls = null;
     const Hls = pb.kind !== 'hls' || v.canPlayType('application/vnd.apple.mpegurl') ? null : await loadHls().catch(() => null);
     if (this._pbKey !== k) return;
-    if (Hls && Hls.isSupported()) { const hls = this._pbHls = new Hls({ maxBufferLength: 20 }); hls.loadSource(url); hls.attachMedia(v); } else v.src = url;
+    if (Hls && Hls.isSupported()) { const hls = this._pbHls = new Hls({ maxBufferLength: 60 }); hls.loadSource(url); hls.attachMedia(v); } else v.src = url;
     v.onloadedmetadata = () => { if (this._pbKey !== k) return;
       if (pb.map?.length === 1 && isFinite(v.duration) && v.duration > 0) pb.map[0][2] = v.duration;   // one file: its real length (names can lie)
       if (off > 0.5) v.currentTime = Math.min(off, Math.max(0, (v.duration || off) - 0.5)); };
-    v.muted = this.muted; v.playbackRate = this._rate || 1;
+    this._pbRun(k, v, endW, end); }
+  // play the loaded piece in v; once it plays, load the next piece in the background (motion clips are short: no wait between them)
+  _pbRun(k, v, endW, end) {
+    this._audio(); v.playbackRate = this._rate || 1;
     v.onplaying = () => { if (this._pbKey !== k) return; v.playbackRate = this._rate || 1; this._ppIcon();
       const shown = () => { if (this._pbKey === k) this.box.classList.remove('wait', 'pbfz', 'pbdim'); };
       if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => requestAnimationFrame(shown)); else { const t0 = v.currentTime, f = () => { if (v.currentTime > t0 + 0.05) { v.removeEventListener('timeupdate', f); shown(); } }; v.addEventListener('timeupdate', f); } };
     v.onpause = () => this._ppIcon();
-    v.ontimeupdate = () => { if (this._pbKey === k) this._tlHead(); };
+    // the next piece is loaded only once this one is fully downloaded: a Reolink camera serves one recording at a time
+    v.ontimeupdate = () => { if (this._pbKey !== k) return; this._tlHead(); const b = v.buffered; if (!this._pbNext && v.duration > 0 && b.length && b.end(b.length - 1) >= v.duration - 0.3) this._pbPre(k, endW); };
     v.onended = () => { if (this._pbKey === k) this._seek(Math.max(this._pbNow() ?? this._pb.t0, endW ?? 0) + 1); };   // next piece / file, or live once we reach now
     v.play().catch(() => {});
   }
+  async _pbPre(k, endW) {
+    if (endW == null || this._pbNext || this._pbPreK === k) return; this._pbPreK = k;
+    const req = Math.floor(Math.max(this._pbNow() ?? 0, endW)) + 1, now = Date.now() / 1000;
+    if (req >= now - 5 || endW - (this._pb?.t0 ?? endW) > 900) return;   // long piece (Frigate hour) or reaching live: nothing to preload
+    let pb = null; try { pb = await this.eng.playback(req, Math.min(Math.floor(now), req + 3600)); } catch (_) {}
+    if (!pb || this._pbKey !== k || this._pbNext) return;
+    const q = this.pbQ, off = Math.max(0, pb.offset || 0); q.muted = true; q.onpause = q.onended = q.ontimeupdate = null;
+    const Hls = pb.kind !== 'hls' || q.canPlayType('application/vnd.apple.mpegurl') ? null : await loadHls().catch(() => null);
+    if (this._pbKey !== k || this._pbNext) return;
+    let hls = null; if (Hls && Hls.isSupported()) { hls = new Hls({ maxBufferLength: 60 }); hls.loadSource(pb.url); hls.attachMedia(q); } else q.src = pb.url;
+    q.onloadedmetadata = () => { if (pb.map?.length === 1 && isFinite(q.duration) && q.duration > 0) pb.map[0][2] = q.duration; if (off > 0.5) q.currentTime = Math.min(off, Math.max(0, (q.duration || off) - 0.5)); };
+    q.onplaying = () => q.pause(); q.play().catch(() => {});   // decode the first frames, then wait
+    this._pbNext = { k, req, pb, hls }; }
+  _pbDrop(n) { if (this._pbNext === n) this._pbNext = null; n?.hls?.destroy(); const q = this.pbQ; q.onplaying = q.onloadedmetadata = null; q.pause(); q.removeAttribute('src'); q.load(); }
+  // sound follows what is on screen (like YouTube / UniFi Protect): the recording while one plays, else the live stream — never both;
+  // the Document PiP window, when open, is the only one with sound (_dpUi)
+  _audio(gesture) { if (this._dpw) return; const pb = !!this._pb, clip = this.view?.classList.contains('on');
+    [this.subV, this.hdV].forEach(v => { v.muted = this.muted || pb || clip; if (gesture && !v.muted) v.play().catch(() => {}); });
+    if (this.pbV) { this.pbV.muted = this.muted || !pb || clip; if (gesture && !this.pbV.muted && this.pbV.src && this.pbV.paused && !this._pbUserPaused) this.pbV.play().catch(() => {}); }
+    if (this.vv) this.vv.muted = this.muted || !clip; }
   _goLive(quiet) {
-    this._pbKey = null; this._pbHls?.destroy(); this._pbHls = null; const v = this.pbV; v.onended = v.ontimeupdate = v.onplaying = v.onloadedmetadata = null; v.removeAttribute('src'); v.load();
-    const was = !!this._pb; this._pb = null; this.box.classList.remove('pb', 'pbfz', 'pbdim'); this._tlHead();
+    this.shadowRoot.querySelector('.evc')?.classList.remove('on');
+    this._pbKey = null; if (this._pbNext) this._pbDrop(this._pbNext); this._pbHls?.destroy(); this._pbHls = null; const v = this.pbV; v.onended = v.ontimeupdate = v.onplaying = v.onloadedmetadata = null; v.removeAttribute('src'); v.load();
+    const was = !!this._pb; this._pb = null; this.box.classList.remove('pb', 'pbfz', 'pbdim'); this._tlHead(); this._audio();
     this._rate = 1; v.playbackRate = 1; { const rb = this.shadowRoot.querySelector('[data-t=rate]'); if (rb) rb.textContent = '1×'; }   // back to live → playback speed resets to 1×
     if (was && !quiet) { this._start(); this._showUi(); } else if (was) { this._snapshot(false); this._startSub(); this.ui.classList.remove('on'); clearTimeout(this._uit); }   // quiet = closing: don't leave controls pinned
   }
@@ -1429,7 +1587,7 @@ class FastCameraCard extends HTMLElement {
   _apply() { const z = this.z; this.stage.style.transform = `translate(${z.x}px,${z.y}px) scale(${z.s})`;
     (this._zb ||= [...this.shadowRoot.querySelectorAll('.mz:not(.mq) [data-a]')]).forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.a.slice(1) - z.s) < 0.05)); }
   // contain modes (full / zoom) letterbox the picture: clamp to the picture itself, centre it while it is smaller than the box
-  _clamp() { const w = this.box.clientWidth, h = this.box.clientHeight, z = this.z;
+  _clamp() { const w = this.box.clientWidth, h = this.mode === 'exp' || this.mode === 'zoom' ? this.box.clientHeight - this._pnl() : this.box.clientHeight, z = this.z;
     if (this.mode === 'zoom') { z.x = Math.min(0, Math.max(w - this._tileW * z.s, z.x)); z.y = Math.min(0, Math.max(h - this._tileH * z.s, z.y)); return; }
     if (this.mode !== 'full') { z.x = Math.min(0, Math.max(w - w * z.s, z.x)); z.y = Math.min(0, Math.max(h - h * z.s, z.y)); return; }
     const v = this.hd?.live ? this.hdV : this.sub?.live ? this.subV : null;
@@ -1437,13 +1595,16 @@ class FastCameraCard extends HTMLElement {
     const cw = Math.min(w, h * ar), ch = cw / ar, ox = (w - cw) / 2, oy = (h - ch) / 2;
     const fit = (pos, o, c, size) => c * z.s <= size ? (size - c * z.s) / 2 - o * z.s : Math.min(-o * z.s, Math.max(size - (o + c) * z.s, pos));
     z.x = fit(z.x, ox, cw, w); z.y = fit(z.y, oy, ch, h); }
-  _zoomTo(s, cx, cy) { const w = this.box.clientWidth, h = this.box.clientHeight, z = this.z;
+  _zoomTo(s, cx, cy) { const w = this.box.clientWidth, h = this.mode === 'exp' || this.mode === 'zoom' ? this.box.clientHeight - this._pnl() : this.box.clientHeight, z = this.z;
     cx ??= w / 2; cy ??= h / 2; const k = s / z.s; z.x = cx - (cx - z.x) * k; z.y = cy - (cy - z.y) * k; z.s = s;
     // pinch popup: size follows the pinch (tile × zoom), max 96% of the screen width and 90% of its height;
     // always centred on the screen (from 1× on); the picture stays under the fingers while it grows
     if (this.mode === 'zoom') { const vv = window.visualViewport, vh = vv?.height || innerHeight, vw = vv?.width || innerWidth, b = this.box;
       const x0 = parseFloat(b.style.left) || 0, y0 = parseFloat(b.style.top) || 0;
-      const W = Math.round(Math.min(vw * 0.96, Math.max(this._tileW, this._tileW * s))), H = Math.round(Math.min(vh * 0.9, Math.max(this._tileH, this._tileH * s)));   // never wider / taller than the screen (e.g. right after a rotation)
+      // the popup keeps the picture proportions (no tall / wide box cropping the frame): it grows with the pinch up to the screen
+      // limit (sMax); pinching on past that zooms inside the popup
+      const pn = this._pnl(), sMax = this._sMax = Math.max(1, Math.min(vw * 0.96 / this._tileW, (vh * 0.9 - pn) / this._tileH)), p = Math.min(s, sMax);
+      const W = Math.round(this._tileW * p), H = Math.round(this._tileH * p) + pn;   // + the controls panel under the picture   // never wider / taller than the screen (e.g. right after a rotation)
       const fit = (c, size, view) => size >= view ? (view - size) / 2 : Math.max(Math.min(8, (view - size) / 2), Math.min(view - size - Math.min(8, (view - size) / 2), c - size / 2));
       const cx = vw / 2, cy = vh / 2;
       const x = Math.round(fit(cx, W, vw)), y = Math.round(fit(cy, H, vh));
@@ -1472,7 +1633,7 @@ class FastCameraCard extends HTMLElement {
       if (b.length >= 2 && a.length >= 2) { moved = true;
         const d0 = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), d1 = Math.hypot(b[0].x - b[1].x, b[0].y - b[1].y);
         // pinch-out on a tile: open the zoom view (all available height, HD starts loading) and keep zooming from there
-        if ((this.mode || 'tile') === 'tile' && d1 / d0 > 1.1) { if (!this.c.pinch_popup) return; this._setMode('zoom'); rebase(); return; }
+        if ((this.mode || 'tile') === 'tile' && d1 / d0 > 1.1) { if (!this.c.pinch_popup) return; this._setMode('zoom'); this._zOpen = true; rebase(); return; }
         const s = Math.min(8, Math.max(1, start.z.s * d1 / d0)); const c = L({ x: (b[0].x + b[1].x) / 2, y: (b[0].y + b[1].y) / 2 });
         this.z = { ...start.z }; this._zoomTo(s, c.x, c.y);
       } else if (b.length === 1 && Math.abs(b[0].x - a[0].x) + Math.abs(b[0].y - a[0].y) > 10) moved = true;   // a drag is not a tap
@@ -1480,7 +1641,9 @@ class FastCameraCard extends HTMLElement {
         if (Math.abs(dx) + Math.abs(dy) > 4) moved = true; this.z.x = start.z.x + dx; this.z.y = start.z.y + dy; this._clamp(); this._apply(); } });
     const up = e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); rebase();
       // zoom view pinched back to 1× and released → back to the tile (stops HD)
-      if (pts.size === 0 && moved && this.mode === 'zoom' && this.z.s <= 1.02) { this._zoomTo(1); return; }   // pinched back to 1×: the popup stays (close button only)
+      if (pts.size === 0 && moved && this.mode === 'zoom' && this.z.s <= 1.02) { this._zOpen = false; this._zoomTo(1); return; }
+      // the pinch that opened the popup only opens it: the whole frame at the largest size that fits; the next pinch zooms in
+      if (pts.size === 0 && this._zOpen) { this._zOpen = false; if (this.mode === 'zoom' && this.z.s > (this._sMax || 1) + 0.01) { this.z.x = this.z.y = 0; this._zoomTo(this._sMax || 1); } }   // pinched back to 1×: the popup stays (close button only)
       if (pts.size === 0 && !moved && e.pointerType === 'mouse') { this._toggleUi(); return; }
       if (pts.size === 0 && !moved) { const now = Date.now();
         if (now - lastTap < 350) { this._dbl(); lastTap = 0; } else { lastTap = now; this._toggleUi(); } } };
