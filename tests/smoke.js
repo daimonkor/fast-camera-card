@@ -212,6 +212,26 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
   const el2 = document.createElement(tag); el2.setConfig({ camera: 'x', url: 'https://nvr:5000/' });
   ok('https url → wss', el2.base.ws === 'wss://nvr:5000', el2.base.ws);
 
+
+  // 11. floodlight / siren: confirm dialog (with brightness / volume slider) and Cancel — service calls mocked, nothing is switched
+  const calls = [], hass0 = c._hass; c._hass = new Proxy(hass0, { get: (t, k) => k === 'callService' ? (...a) => { calls.push(a.slice(0, 2).join('.')); return Promise.resolve(); } : t[k] });
+  const dlg = () => document.querySelector('.fcc-confirm');
+  for (const [k, ent] of [['light', c._lightE], ['siren', c._sirenE]]) {
+    const btn = R.querySelector(`[data-a=${k}]`); if (!btn) { ok(`${k}: button exists`, false); continue; }
+    if (!ent) { ok(`${k}: no entity → button hidden`, getComputedStyle(btn).display === 'none'); continue; }
+    ok(`${k}: button shown`, getComputedStyle(btn).display !== 'none', ent);
+    const st = hass0.states[ent]?.state, lit = k === 'light' ? st === 'on' : c._sirenOn();
+    if (lit || !st || st === 'unavailable' || (k === 'light' && st === 'unknown') || c.c[k + '_confirm'] === false) { ok(`${k}: dialog check skipped (${st})`, true); continue; }
+    const n0 = calls.length; c._act(k); const tD = await until(dlg, 2000);
+    ok(`${k}: confirm dialog opens`, tD >= 0, tD + ' ms');
+    const rg = dlg()?.querySelector('.sl input'), want = k === 'light' ? c._dimmable?.() : c._sirVolOk?.();
+    ok(`${k}: slider in the dialog ${want ? 'shown' : 'absent'}`, !!rg === !!want, rg ? rg.value + ' of ' + rg.max : '-');
+    dlg()?.querySelector('[data-c=no]')?.click(); await until(() => !dlg(), 2000);
+    ok(`${k}: Cancel closes, nothing switched`, !dlg() && calls.length === n0, calls.join(','));
+  }
+  if (c._sirenE && c._sirVolOk?.()) { const d = c._sirenData(true, 40); ok('siren: turn_on data (volume via entity or volume_level)', d.entity_id === c._sirenE && (c._sirVolE ? d.volume_level == null : d.volume_level > 0), JSON.stringify(d)); }
+  if (c._hass !== hass0 && c._hass.callService !== hass0.callService) c._hass = hass0;
+
   const fail = results.filter(r => !r.ok).length;
   return { version: ([...performance.getEntriesByType('resource')].map(e => e.name).find(n => n.includes(tag.endsWith('-dev') ? 'fast-camera-card-dev.js' : '/fast-camera-card.js')) || '').split('?')[1], total_s: Math.round((performance.now() - T0) / 1000), pass: results.length - fail, fail, results };
 };

@@ -128,9 +128,14 @@ silently — the only automatic choices are `backend: auto` and empty `sd` / `hd
 | `entity` | — | Camera entity (required unless `sd` is set) |
 | `light` | auto | Floodlight / light to switch from the card (🔦 button, asks first): any `light.*`, `switch.*` or `input_boolean.*`. Empty = the camera's own floodlight when the entity comes from the Reolink integration (`light.*floodlight*` of the same device); a Frigate camera needs it set, e.g. `light: light.driveway_floodlight` |
 | `light_confirm` | `true` | Ask before switching the light (dialog over the whole page) |
+| `light_brightness` | `true` | Brightness slider for a dimmable light: in the turn-on dialog and when you tap the lit 🔦 button |
+| `light_level` | auto | Brightness the light turns on with: a `number.*` / `input_number.*`; empty = `number.*brightness*` of the light's device, else the last value used here |
 | `siren` | auto | Siren to switch from the card (🚨 button, asks first): any `siren.*`, `switch.*` or `input_boolean.*`. Empty = the camera's own siren when the entity comes from the Reolink integration (`siren.*` of the same device); a Frigate camera needs it set, e.g. `siren: siren.driveway_siren`. `false` hides it |
 | `siren_confirm` | `true` | Ask before switching the siren |
+| `siren_volume` | auto | Siren volume slider (in the turn-on dialog and when you tap the sounding 🚨 button): a `number.*` / `input_number.*`; empty = `number.*volume*` of the siren's device (Reolink: the camera's speaker volume), else the siren's own `volume_level`; `false` = no slider |
 | `siren_duration` | `0` | Seconds the siren sounds (`siren.*` entities that support a duration, e.g. Reolink); `0` = until turned off from the card. A Reolink siren reports no state, so the card keeps the 🚨 button lit while it knows the siren is on |
+| `talk` | live stream | Two-way audio (🎤 button): a go2rtc stream (Frigate) or a camera entity with a speaker backchannel; empty = this card's live stream; `false` = no microphone. Needs the dashboard opened over **HTTPS** |
+| `volume` | auto | Speaker volume slider shown while talking: a `number.*`, `input_number.*` or `media_player.*`; empty = `number.*volume*` of the camera's / light's device; `false` = none |
 | `backend` | `auto` | Where recordings / events / PTZ come from. `frigate` — the Frigate integration (timeline, events, PTZ, go2rtc streams); `reolink` — the Reolink integration (SD card / NVR recordings, events, zoom); `ha` — live video only (`sd`/`hd` must be camera entities); `auto` — `frigate` for an entity of the Frigate integration, `reolink` for one of the Reolink integration, else `ha` |
 | `title` | entity name | Label shown on the card |
 | **Video** | | |
@@ -148,7 +153,7 @@ silently — the only automatic choices are `backend: auto` and empty `sd` / `hd
 | `nvr.ptz` / `nvr.ptz_zoom` | `auto` | PTZ arrows / optical zoom ±: `auto` (what the engine reports), `true`, `false` |
 | `nvr.instance` | from the entity | Frigate only: integration `instance_id` |
 | **What to show** (all `true`) | | |
-| `show_mute` · `show_photo` · `show_pip` · `show_light` · `show_siren` · `show_fullscreen` | `true` | Top-bar buttons |
+| `show_mute` · `show_photo` · `show_pip` · `show_light` · `show_siren` · `show_talk` · `show_fullscreen` | `true` | Top-bar buttons |
 | `show_menu` · `show_expand` · `show_zoom` · `show_quality` | `true` | ⋮ menu and its items; ⋮ hides itself when nothing is left in it |
 | `show_name` · `show_status` | `true` | Camera name on the tile, HD / SD badge |
 | **Controls** | | |
