@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.29.0';
+const FCC_VERSION = '1.29.1';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -58,7 +58,8 @@ class MseStream {
   constructor(video, urlFor, onStall) { this.v = video; this.urlFor = urlFor; this.onStall = onStall; }
   start(src, onFirst) {
     this.stop(); const v = this.v; this.src = src; this.live = false; const tok = this.tok = {}; this.arr = [];
-    const ms = new MediaSource(); v.src = URL.createObjectURL(ms);
+    const MS = window.MediaSource || window.ManagedMediaSource; if (!window.MediaSource) v.disableRemotePlayback = true;   // iOS: ManagedMediaSource only (needs remote playback off)
+    const ms = new MS(); v.src = URL.createObjectURL(ms);
     ms.addEventListener('sourceopen', async () => {
       let url; try { url = await this.urlFor(src); } catch (e) { console.warn('fast-camera-card: stream url', e); }
       if (this.tok !== tok) return;
@@ -152,7 +153,8 @@ class WebRtcStream {
       if (this.tok !== tok) unsub(); else this.unsub = unsub;
     } catch (e) { console.warn('fast-camera-card webrtc', e); if (this.tok === tok) setTimeout(() => this.tok === tok && this._stalled(), 2000); return; }
     const first = () => { if (this.tok !== tok) return; this.live = true; v.classList.add('live'); onFirst && onFirst(); this.onChange && this.onChange(); };
-    v.requestVideoFrameCallback ? v.requestVideoFrameCallback(first) : v.addEventListener('playing', first, { once: true });
+    { let d = false; const f1 = () => { if (!d) { d = true; first(); } }; if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(f1); else v.addEventListener('playing', f1, { once: true });
+      const tu = () => { if (d) return v.removeEventListener('timeupdate', tu); if (v.currentTime > 0) { v.removeEventListener('timeupdate', tu); f1(); } }; v.addEventListener('timeupdate', tu); }   // WebKit (HA macOS app) may never call requestVideoFrameCallback: first time update counts too
     v.play().catch(() => {});
     clearInterval(this.wd); let last = -1, stall = 0;
     this.wd = setInterval(() => { if (!this.live) return; if (v.currentTime === last) { if (++stall >= 5) this._stalled(); } else stall = 0; last = v.currentTime; }, 1000);
@@ -245,7 +247,8 @@ class HlsStream {
       hls.loadSource(url); hls.attachMedia(v);
     } else v.src = url;
     const first = () => { if (this.tok !== tok) return; this.live = true; v.classList.add('live'); onFirst && onFirst(); this.onChange && this.onChange(); };
-    v.requestVideoFrameCallback ? v.requestVideoFrameCallback(first) : v.addEventListener('playing', first, { once: true });
+    { let d = false; const f1 = () => { if (!d) { d = true; first(); } }; if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(f1); else v.addEventListener('playing', f1, { once: true });
+      const tu = () => { if (d) return v.removeEventListener('timeupdate', tu); if (v.currentTime > 0) { v.removeEventListener('timeupdate', tu); f1(); } }; v.addEventListener('timeupdate', tu); }   // WebKit (HA macOS app) may never call requestVideoFrameCallback: first time update counts too
     v.play().catch(() => {});
     clearInterval(this.wd); let last = -1, stall = 0;
     this.wd = setInterval(() => { if (!this.live) return; if (v.currentTime === last) { if (++stall >= 8) this._stalled(); } else stall = 0; last = v.currentTime; }, 1000);
@@ -617,6 +620,9 @@ class FastCameraCard extends HTMLElement {
     // a source is: camera.xxx → WebRTC through HA (fallback MSE for Frigate cameras, HLS otherwise); anything else (go2rtc stream name or URL) → MSE through the HA Frigate proxy
     const mse = v => new MseStream(v, src => this._wsUrl(src), null);
     const mk = (video, spec, mode, onStall) => {
+      // no MSE in this browser (HA macOS / iOS app WebView): camera entity over WebRTC, or HLS (played natively) when WebRTC is missing too
+      if (!window.MediaSource && !window.ManagedMediaSource) { const e = /^camera\./.test(spec) ? spec : ent;
+        if (e) { const s1 = window.RTCPeerConnection ? new WebRtcStream(video, g, null) : new HlsStream(video, g, null); s1.onStall = onStall; return { s: s1, src: e }; } }
       if (!/^camera\./.test(spec)) { const s1 = mse(video); s1.onStall = onStall; return { s: s1, src: spec }; }
       const fr = spec === ent ? live : isFrig(spec);
       const fbSrc = fr ? (spec === ent ? c.stream || this.cam : h.states[spec]?.attributes?.camera_name || spec.split('.')[1]) : spec;
