@@ -1776,17 +1776,31 @@ class FastCameraCard extends HTMLElement {
   _lvFor() { if (this._tcLv && this.eng?.abr) return 'abr'; const l = fccLvPick(this._qMode(), this._tcLv);
     return l === 'hd' && this._qMode() === 'auto' && this.eng instanceof FccEngineReolink && this._tcLv?.length ? this._tcLv[this._tcLv.length - 1] : l; }   // Reolink Auto: light from the tapped moment (the camera's SD card is the bottleneck, not the link); HD only when chosen
   // the multi-quality player follows the button: Auto = its own choice by the link, HD = the original only, SD = light levels only
+  // the multi-quality player: HA encodes only the level being watched, so the player never steps onto a level HA has not started —
+  // up: only with a healthy buffer, after the next level's first 2 segments (where the buffer ends) are ready (_abrUp); down on its own
+  _abrMax(L, m) { if (m !== 'sd') return L.length - 1; let i = 0; L.forEach((x, j) => { if (x !== 'hd' && (FCC_LV[x] ?? 1e9) <= FCC_LV['540']) i = j; }); return i; }   // SD = the light picture: up to 540p
+  _abrWarm(lv, n, done) { this._abrW?.ac.abort(); const p = this._pbCur, h = this._pbHls, k = this._pbKey, base = p.url.replace(/master\.m3u8.*$/, lv + '/');
+    const w = this._abrW = { ac: new AbortController() }, o = { signal: w.ac.signal };   // aborted by a seek (it would restart HA's encoder at the old place)
+    const seg = j => fetch(`${base}seg${String(j).padStart(5, '0')}.m4s`, o).then(r => r.ok && r.arrayBuffer());
+    fetch(base + 'init.mp4', o).then(() => seg(n)).then(() => seg(n + 1)).catch(() => {})
+      .then(() => { if (this._abrW === w) this._abrW = null; if (this._pbKey === k && this._pbHls === h && this._abrW === null) done(); }); }
   _abrApply(first) { const h = this._pbHls, p = this._pbCur; if (!h || !p?.abr || !h.levels?.length) return; const m = this._qMode(), L = p.levels, hd = L.indexOf('hd');
-    const top = m === 'sd' && hd > 0 ? hd - 1 : -1; h.autoLevelCapping = top;
-    if (m === 'hd' && hd >= 0) { if (first) h.startLevel = hd; h.nextLevel = hd; }   // pinned: switches at the next segment, same buffer
-    else if (top >= 0) { if (first || !(h.currentLevel > top || h.manualLevel > top)) return void (h.loadLevel = -1);   // SD: automatic below the cap
-      // from HD: HA encodes only what is watched, so the light level is started first (from the playhead) while HD keeps playing;
-      // once its first 2 segments are ready the player switches at once (the buffered HD dropped) — no stutter while it spins up
-      const lv = fccLvPick('sd', L.filter(x => x !== 'hd')), i = L.indexOf(lv), v = this.pbV, n = Math.floor(v.currentTime / 2), base = p.url.replace(/master\.m3u8.*$/, lv + '/'), k = this._pbKey;
-      const seg = j => fetch(`${base}seg${String(j).padStart(5, '0')}.m4s`).then(r => r.ok && r.arrayBuffer());
-      this._sdK = k; fetch(base + 'init.mp4').then(() => seg(n)).then(() => seg(n + 1)).catch(() => {}).then(() => { if (this._pbKey !== k || this._sdK !== k || this._pbHls !== h || this._qMode() !== 'sd') return;
-        h.currentLevel = i >= 0 && i <= top ? i : top; h.loadLevel = -1; }); }
-    else if (h.manualLevel !== -1 && !first) h.nextLevel = -1; }   // back to automatic
+    this._abrW?.ac.abort(); this._abrW = null;
+    if (m === 'hd' && hd >= 0) { h.autoLevelCapping = -1; if (first) h.startLevel = hd; h.nextLevel = hd; return; }   // pinned: switches at the next segment, same buffer (Frigate's own, nothing to encode)
+    const mx = this._abrMax(L, m);
+    if (first) { h.autoLevelCapping = Math.min(mx, Math.max(0, h.config.startLevel)); return; }
+    const cur = h.currentLevel;
+    if (cur > mx) {   // from HD to SD: HD keeps playing while HA starts the light level at the playhead; then at once (the buffered HD dropped)
+      const lv = fccLvPick('sd', L.slice(0, mx + 1).filter(x => x !== 'hd')), i = Math.max(0, L.indexOf(lv));
+      return this._abrWarm(L[i], Math.floor(this.pbV.currentTime / 2), () => { if (this._qMode() === m) { h.autoLevelCapping = i; h.currentLevel = i; h.loadLevel = -1; } }); }
+    h.autoLevelCapping = Math.max(0, Math.min(cur, mx)); if (h.manualLevel !== -1) h.loadLevel = -1; }   // automatic again, up step by step (_abrUp)
+  _abrUp() { const h = this._pbHls, p = this._pbCur, v = this.pbV; if (!h || !p?.abr || this._abrW || this._qMode() === 'hd') return;
+    const L = p.levels, cap = h.autoLevelCapping, nx = cap + 1; if (cap < 0 || nx > this._abrMax(L, this._qMode())) return;
+    const bw = fccBw(), b = v.buffered, ct = v.currentTime; let end = ct; for (let i = 0; i < b.length; i++) if (ct >= b.start(i) - 0.1 && ct <= b.end(i)) end = b.end(i);
+    if (bw == null || FCC_LV[L[nx]] * 1400 > bw || end - ct < 6) return;   // the link carries the next level, and 6 s of buffer cover its start
+    const go = () => { if (h.autoLevelCapping === cap) { h.autoLevelCapping = nx; h.nextLoadLevel = nx; } };
+    if (L[nx] === 'hd') return go();   // Frigate's original: nothing to encode
+    this._abrWarm(L[nx], Math.floor(end / 2), go); }
   _qMode() { let m = null; try { m = localStorage.getItem('fcc_q'); } catch (_) {} m ||= this.c.rec_quality; return ['hd', 'sd'].includes(m) ? m : 'auto'; }
   // the recording quality button: Auto 540p / HD / SD 360p — only with the server part (the light stream)
   _pqUi(lv) { const b = this.shadowRoot?.querySelector('[data-t=pq]'); if (!b) return; b.hidden = !this._tcLv; if (!this._tcLv) return;
@@ -1796,7 +1810,9 @@ class FastCameraCard extends HTMLElement {
     const now = Date.now() / 1000; if (t >= now - 5) return this._goLive();
     t = Math.max(t, now - 86400 * 30);
     const pend = !!this._pb && !!this._pbSt && !this._pbSt.frame && this._pbSt.k === this._pbKey;   // a load still on its way
-    if (!force && !pend) { const m = this._mediaAt(t); if (m != null) { this.pbV.currentTime = m; this._tlHead(); this._showUi(this._tlDragging()); return; } }   // already loaded: just seek, no reload
+    if (!force && !pend) { const m = this._mediaAt(t); if (m != null) { this._abrW?.ac.abort(); this._abrW = null; const h = this._pbHls;
+      if (this._pbCur?.abr && h && this._qMode() !== 'hd' && h.currentLevel >= 0) h.autoLevelCapping = h.currentLevel;   // after a jump: stay on the level HA encodes (no step onto one it has not started); up again via _abrUp
+      this.pbV.currentTime = m; this._tlHead(); this._showUi(this._tlDragging()); return; } }   // already loaded: just seek, no reload
     const k = this._pbKey = {}, st = this._pbSt = { k, t: Math.round(t), at: performance.now() };   // timings of this tap (fccTlPerf / localStorage fcc_debug)
     const nx = this._pbNext; this._pbNext = null; const pre = nx && t >= nx.req - 30 && t <= nx.pb.t + 1.5 ? nx : null;   // nothing recorded between the asked time and the preloaded piece
     if (nx && !pre) this._pbDrop(nx);   // a preload for another moment: stop it (it would keep downloading next to this one)
@@ -1862,11 +1878,12 @@ class FastCameraCard extends HTMLElement {
     const other = why => { if (this._pbKey !== k || st.frame || st.swapped) return; const nat = !Hls; if (nat ? !window.MediaSource && !window.ManagedMediaSource : !v.canPlayType('application/vnd.apple.mpegurl')) return;
       st.swapped = why; console.warn(`fast-camera-card: recording — ${why}, switching to ${nat ? 'hls.js' : 'the built-in player'}`); FCC_PLAYER = nat ? 'hlsjs' : 'native'; v.onerror = null; this._seek(st.t); };
     setTimeout(() => other('no picture in 12 s'), 12000); v.onerror = () => { st.err ||= 'media ' + (v.error?.code || ''); other(st.err); };
-    const abrCfg = () => { const L = pb.levels, m = this._qMode(), lo = L.filter(x => x !== 'hd'), pk = fccLvPick(m === 'sd' ? 'sd' : 'auto', lo), i = Math.max(0, L.indexOf(m === 'hd' ? 'hd' : pk === 'hd' ? lo[lo.length - 1] : pk));   // Auto starts at 720p at most (the first 2 s come fast), HD follows a segment later
+    const abrCfg = () => { const L = pb.levels, m = this._qMode(), lo = L.slice(0, this._abrMax(L, m) + 1).filter(x => x !== 'hd'), pk = fccLvPick(m === 'sd' ? 'sd' : 'auto', lo), i = Math.max(0, L.indexOf(m === 'hd' ? 'hd' : pk === 'hd' ? lo[lo.length - 1] : pk));   // Auto starts at 720p at most (the first 2 s come fast), HD follows a segment later
       return { ...FCC_HLS, startLevel: i, startPosition: off, testBandwidth: false, abrEwmaDefaultEstimate: fccBw() || 1.2e6, abrBandWidthFactor: 0.8, abrBandWidthUpFactor: 0.6, abrEwmaFastVoD: 2, abrEwmaSlowVoD: 5, maxBufferLength: 20 }; };   // start light, up as the buffer allows
     if (Hls && Hls.isSupported()) { const hls = this._pbHls = new Hls(pb.abr ? abrCfg() : pb.live ? { ...FCC_HLS, startPosition: 0 } : FCC_HLS);   // a growing (EVENT) playlist: from its start, not its end
       if (pb.abr) { hls.on(Hls.Events.MANIFEST_PARSED, () => this._abrApply(true));
-        hls.on(Hls.Events.LEVEL_SWITCHED, (_, d) => { this._abrName = pb.levels[d.level]; this._pqUi(); }); }
+        hls.on(Hls.Events.LEVEL_SWITCHED, (_, d) => { this._abrName = pb.levels[d.level]; this._pqUi(); if (this._qMode() !== 'hd' && hls.autoLevelCapping > d.level) hls.autoLevelCapping = d.level; });   // stepped down: back up only through _abrUp
+        hls.on(Hls.Events.FRAG_BUFFERED, () => this._abrUp()); }
       if (pb.live) hls.on(Hls.Events.LEVEL_LOADED, (_, d) => { if (d.details && !d.details.live) pb.fin = true; });
       hls.on(Hls.Events.ERROR, (_, d) => { st.err ||= d.details; if (d.fatal) other('hls.js ' + d.details); });
       hls.on(Hls.Events.MANIFEST_LOADED, () => { st.manifest ??= performance.now(); }); hls.on(Hls.Events.FRAG_LOADING, (_, d) => { if (!st.frame) st.fl = d.frag; });

@@ -96,6 +96,7 @@ class Level:
     name: str
     dir: str
     enc: Enc
+    hit: float = 0.0         # when the player last asked this level for a segment
     init: bytes | None = None   # the first complete init segment (every restart rewrites init.mp4 in place)
 
     @property
@@ -243,18 +244,22 @@ class Vod:
     @staticmethod
     def _pair(s: VodSession, name: str) -> list[str]:
         """Only the level being watched (the user's choice: CPU of the HA host over instant switches); another level starts
-        encoding when the player switches to it."""
+        encoding when the player switches to it. While the card prepares a switch (asks the next level ahead of time), the level
+        still being watched keeps encoding beside it — then it ends with this run."""
         light = [l for l in s.levels if l != "hd"]
-        return [name if name in light else light[-1]]
+        name = name if name in light else light[-1]
+        now = time.monotonic()
+        keep = [l for l in s.enc.levels if l != name and s.enc.running and now - s.lv[l].hit < 6]
+        return [name] + keep[:1]
 
     async def _run(self, s: VodSession, n: int, name: str) -> None:
+        if not any(l != "hd" for l in s.levels):
+            return
+        names = self._pair(s, name)   # before the running one is stopped (it may stay in the set)
         await self._stop(s.enc)
         running = sorted((x for x in self.sessions.values() if x.enc.running), key=lambda x: x.hit)
         for old in running[: max(0, len(running) - self.max_running + 1)]:
             await self._stop(old.enc)
-        if not any(l != "hd" for l in s.levels):
-            return
-        names = self._pair(s, name)
         t0, cum, i = n * SEG_TIME, 0.0, 0   # the recording's segment that holds n·2 s
         while i < len(s.hd) - 1 and cum + s.hd[i][0] <= t0:
             cum += s.hd[i][0]
@@ -293,6 +298,7 @@ class Vod:
 
     async def _segment(self, s: VodSession, lv: Level, n: int) -> str:
         path = os.path.join(lv.dir, f"seg{n:05d}.m4s")
+        lv.hit = time.monotonic()
         s.asked, s.pos = n, n * SEG_TIME
         if lv.done(n):
             return path
