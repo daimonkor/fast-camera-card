@@ -1980,7 +1980,7 @@ class FastCameraCard extends HTMLElement {
       return; }   // stay on the chosen time (history browsing); LIVE / another point on the timeline moves on
     if (pb.t > t + 1) { const t2 = pb.t; pbt.textContent = `${fmt(t)} — ${T('jump')} ${fmt(t2)}`; pbt.classList.add('msg'); setTimeout(() => { if (this._pbKey === k) pbt.classList.remove('msg'); }, 3500);   // keep the hint readable after playback starts
       this._pb.t0 = this.eng?.starter ? pb.t : Math.floor(pb.t); }
-    console.info(`[fcc] recording ${fmt(t)}: mode ${this._qMode()}, asked ${lv || 'hd'}, playing ${pb.abr ? 'multi-quality' : pb.lv || 'hd'} (${pb.kind})`);
+    console.info(`[fcc] recording ${fmt(t)}: mode ${this._qMode()}, asked ${st.orig ? 'hd (its light copy first)' : lv || 'hd'}, playing ${pb.abr ? 'multi-quality' : pb.lv || 'hd'} (${pb.kind})`);
     stage(pb.abr || (pb.lv && pb.lv !== 'hd' && pb.lv !== 'sub') ? 'enc' : 'send'); st.short = !pre && lv === 'hd' && !!st0 && st0 < end - 5; if (pb.abr) this._abrName = null; if (!pre) this._pbAt = { k, at: st.at };
     t = pb.t; this._pb.map = pb.map; const lastM = pb.map?.[pb.map.length - 1], endW = lastM ? lastM[0] + lastM[2] : null; const url = pb.url, off = Math.max(0, pb.offset || 0);   // a whole file (Reolink): start inside it
     if (pre && pre === nx && this._pbKey === k) {   // the next piece is already loaded in the background element: swap, no wait
