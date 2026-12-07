@@ -1771,7 +1771,7 @@ class FastCameraCard extends HTMLElement {
       const lv = this._lvFor(); this._pqUi(lv); if (this._pb && lv !== (this._pbCur?.lv || 'hd')) this._qSwap(lv); }   // the other quality loads beside, the current one plays on
     else if (a === 'rate') { const r = [1, 2, 4, 8], n = r[(r.indexOf(this._rate || 1) + 1) % r.length]; this._rate = n; this.pbV.playbackRate = n;
       this.shadowRoot.querySelector('[data-t=rate]').textContent = n + '×'; }
-    else if (a === 'win') { const w = [3600, 21600, 86400, this._archSpan()].filter((x, i, l) => i < 3 || x > l[2]); this._tlFix = null; this._tlZoom(w.find(x => x > this._win + 1) || w[0]); }
+    else if (a === 'win') { const w = [3600, 21600, 86400, this._archSpan()].filter((x, i, l) => i < 3 || x > l[2]); this._tlFix = null; this._tlZoom(w.find(x => x > this._win * 1.01 + 60) || w[0]); }   // (the archive span grows with the clock: a tolerance, or it would match itself again)
     else if (a === 'day') { const d = this.shadowRoot.querySelector('input.dayp'); const day = x => new Date(x * 1000 - new Date(x * 1000).getTimezoneOffset() * 60000).toISOString().slice(0, 10);
       const now = Date.now() / 1000; d.max = day(now); d.min = day(now - this._archSpan()); d.value = day(this._tlSpan()[0] + 1);
       try { d.showPicker(); } catch (_) { d.click(); } }
