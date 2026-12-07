@@ -1779,8 +1779,8 @@ class FastCameraCard extends HTMLElement {
   _abrApply(first) { const h = this._pbHls, p = this._pbCur; if (!h || !p?.abr || !h.levels?.length) return; const m = this._qMode(), L = p.levels, hd = L.indexOf('hd');
     const top = m === 'sd' && hd > 0 ? hd - 1 : -1; h.autoLevelCapping = top;
     if (m === 'hd' && hd >= 0) { if (first) h.startLevel = hd; h.nextLevel = hd; }   // pinned: switches at the next segment, same buffer
-    else if (h.manualLevel !== -1 && !first) h.nextLevel = -1;   // back to automatic
-    else if (top >= 0 && h.currentLevel > top) { if (first) h.nextLevel = top; else h.currentLevel = top; } }   // SD chosen: at once (the light levels are encoded alongside, ready), not after the buffered HD plays out
+    else if (top >= 0) { if (!first && (h.currentLevel > top || h.manualLevel > top)) h.currentLevel = top; h.loadLevel = -1; }   // SD: at once (the buffered HD is dropped), then automatic below the cap
+    else if (h.manualLevel !== -1 && !first) h.nextLevel = -1; }   // back to automatic
   _qMode() { let m = null; try { m = localStorage.getItem('fcc_q'); } catch (_) {} m ||= this.c.rec_quality; return ['hd', 'sd'].includes(m) ? m : 'auto'; }
   // the recording quality button: Auto 540p / HD / SD 360p — only with the server part (the light stream)
   _pqUi(lv) { const b = this.shadowRoot?.querySelector('[data-t=pq]'); if (!b) return; b.hidden = !this._tcLv; if (!this._tcLv) return;

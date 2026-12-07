@@ -5,9 +5,8 @@ quality by the measured link and switches inside the same buffer (no second play
 
   master.m3u8           360 / 540 / 720 (re-encoded by HA) + hd (Frigate's original, passed through)
   <level>/index.m3u8    a complete VOD playlist: the span cut into 2 s segments (key frame at each)
-  <level>/seg00042.m4s  encoded on demand by ONE ffmpeg for all light levels (decode once, encode each height): a request
-                        starts it at that segment (if it isn't coming soon anyway); it is stopped once 40 s ahead of the
-                        player. While the player is on HD it keeps following, so a step down never waits for an encoder
+  <level>/seg00042.m4s  encoded on demand, only the level being watched: a request starts ffmpeg at that segment (if it
+                        isn't coming soon anyway); it is stopped once 30 s ahead of the player. On HD nothing is encoded
   hd/index.m3u8, hd/…   Frigate's own playlist / segments through this session (the player needs no other auth)
 """
 
@@ -33,7 +32,7 @@ from .const import FPS, LEVELS, SEG_TIME
 
 _LOGGER = logging.getLogger(__name__)
 
-AHEAD_STOP = 20          # segments (40 s) encoded ahead of the player's last request → stop ffmpeg
+AHEAD_STOP = 15          # segments (30 s) encoded ahead of the player's last request → stop ffmpeg
 SOON = 6                 # a segment this close after what ffmpeg has made is waited for instead of restarting there
 WAIT_SEG = 30.0
 # typical bitrate (with sound) announced to the player's ABR, bit/s; hd = Frigate's main stream
@@ -85,6 +84,7 @@ class Enc:
     proc: asyncio.subprocess.Process | None = None
     start: int = -1          # first segment of the running ffmpeg
     err: str = ""
+    levels: tuple[str, ...] = ()   # what it encodes: the level being watched and the one below (a step down never waits)
 
     @property
     def running(self) -> bool:
@@ -100,7 +100,7 @@ class Level:
 
     @property
     def running(self) -> bool:
-        return self.enc.running
+        return self.enc.running and self.name in self.enc.levels
 
     @property
     def start(self) -> int:
@@ -152,7 +152,7 @@ class VodSession:
     dir: str
     lv: dict[str, Level] = field(default_factory=dict)
     enc: Enc = field(default_factory=Enc)
-    asked: int = 0           # last segment the player asked for, on any level (HD too: the light levels follow it, ready for a step down)
+    asked: int = 0           # last segment the player asked for, on any level
     hit: float = field(default_factory=time.monotonic)
     pos: float = 0           # media time (s) the player last asked for, on any level: a new level starts encoding there
 
@@ -240,14 +240,21 @@ class Vod:
         return "\n".join(out) + "\n"
 
     # ── encoding ──
-    async def _run(self, s: VodSession, n: int) -> None:
+    @staticmethod
+    def _pair(s: VodSession, name: str) -> list[str]:
+        """Only the level being watched (the user's choice: CPU of the HA host over instant switches); another level starts
+        encoding when the player switches to it."""
+        light = [l for l in s.levels if l != "hd"]
+        return [name if name in light else light[-1]]
+
+    async def _run(self, s: VodSession, n: int, name: str) -> None:
         await self._stop(s.enc)
         running = sorted((x for x in self.sessions.values() if x.enc.running), key=lambda x: x.hit)
         for old in running[: max(0, len(running) - self.max_running + 1)]:
             await self._stop(old.enc)
-        names = [l for l in s.levels if l != "hd"]
-        if not names:
+        if not any(l != "hd" for l in s.levels):
             return
+        names = self._pair(s, name)
         t0, cum, i = n * SEG_TIME, 0.0, 0   # the recording's segment that holds n·2 s
         while i < len(s.hd) - 1 and cum + s.hd[i][0] <= t0:
             cum += s.hd[i][0]
@@ -259,13 +266,13 @@ class Vod:
         for d, u in s.hd[i:]:
             lines += [f"#EXTINF:{d:.3f},", u]
         await asyncio.get_running_loop().run_in_executor(None, _write, src, "\n".join(lines + ["#EXT-X-ENDLIST"]) + "\n")
-        for lv in s.lv.values():
-            await asyncio.get_running_loop().run_in_executor(None, lv.reset, n)
+        for x in names:
+            await asyncio.get_running_loop().run_in_executor(None, s.lv[x].reset, n)
         enc = s.enc
-        enc.start, enc.err, s.asked = n, "", max(s.asked, n)
+        enc.start, enc.err, enc.levels, s.asked = n, "", tuple(names), max(s.asked, n)
         enc.proc = await asyncio.create_subprocess_exec(*ladder_args(self.binary, src, names, s.dir, n, t0 - cum),
                                                         stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL,
-                                                        stderr=asyncio.subprocess.PIPE)
+                                                        stderr=asyncio.subprocess.PIPE, preexec_fn=_low)
         proc = enc.proc
 
         async def wait() -> None:
@@ -290,7 +297,7 @@ class Vod:
         if lv.done(n):
             return path
         if not (lv.running and lv.start <= n <= lv.made() + SOON):
-            await self._run(s, n)
+            await self._run(s, n, lv.name)
         t0 = time.monotonic()
         while not lv.done(n):   # a half-written segment is never served (that was the grey frames)
             if not lv.running:   # ffmpeg ended: at the end of the span, or failed
@@ -308,7 +315,7 @@ class Vod:
             return lv.init
         path = os.path.join(lv.dir, "init.mp4")
         if not os.path.exists(path) and not lv.running:
-            await self._run(s, min(int(s.pos // SEG_TIME), len(s.segs) - 1))
+            await self._run(s, min(int(s.pos // SEG_TIME), len(s.segs) - 1), lv.name)
         t0 = time.monotonic()
         first = lambda: os.path.exists(os.path.join(lv.dir, "run.m3u8"))  # noqa: E731
         while not (os.path.exists(path) and first()):   # written in place too: complete once the first segment is listed
@@ -323,12 +330,10 @@ class Vod:
         return data
 
     async def _follow(self, s: VodSession) -> None:
-        """The player is on HD: the light levels keep encoding just ahead of it, so a step down (link got worse / SD) is instant."""
+        """The player is on HD: nothing light is encoded (only what is watched); its position is kept for a step down."""
         n = min(int(s.pos // SEG_TIME), len(s.segs) - 1)
         s.asked = n
-        lv = next(iter(s.lv.values()), None)
-        if lv and not (lv.running and lv.start <= n <= lv.made() + SOON) and not lv.done(n):
-            await self._run(s, n)
+        await self._stop(s.enc)
 
     # ── HTTP ──
     async def serve(self, request: web.Request, sid: str, path: str) -> web.StreamResponse:
@@ -407,9 +412,15 @@ class Vod:
                 if now - s.hit > 120:
                     await self.stop(s.sid)
                     continue
-                lv = next(iter(s.lv.values()), None)   # far enough ahead of the player (or the player is gone)
+                lv = s.lv.get(s.enc.levels[0]) if s.enc.levels else None   # far enough ahead of the player (or the player is gone)
                 if lv and lv.running and (lv.made() - s.asked > AHEAD_STOP or now - s.hit > 30):
                     await self._stop(s.enc)
+
+
+def _low() -> None:
+    """ffmpeg below Home Assistant itself: encoding ahead never makes HA (or another viewer's request) wait for the CPU."""
+    with contextlib.suppress(OSError):
+        os.nice(10)
 
 
 def _read(path: str) -> bytes:

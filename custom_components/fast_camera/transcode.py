@@ -119,7 +119,7 @@ class Transcoder:
         st = Stream(sid=sid, src=src, level=level, live=live, dir=tempfile.mkdtemp(prefix="fcc-tc-"))
         self.streams[sid] = st
         args = ffmpeg_args(self.binary, src, level, st.dir, seek, live)
-        st.proc = await asyncio.create_subprocess_exec(*args, stdin=asyncio.subprocess.DEVNULL,
+        st.proc = await asyncio.create_subprocess_exec(*args, preexec_fn=_low, stdin=asyncio.subprocess.DEVNULL,
                                                        stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
         asyncio.get_running_loop().create_task(self._wait(st))
         if self._gc is None or self._gc.done():
@@ -195,3 +195,9 @@ class Transcoder:
 def _read(path: str) -> bytes:
     with open(path, "rb") as f:
         return f.read()
+
+
+def _low() -> None:
+    """ffmpeg below Home Assistant itself (encoding never makes HA wait for the CPU)."""
+    with contextlib.suppress(OSError):
+        os.nice(10)
