@@ -845,7 +845,7 @@ class FastCameraCard extends HTMLElement {
       .back{display:none;position:fixed;inset:0;z-index:9998;background:#000c}.back.on{display:block}
       .stage{position:absolute;inset:0;transform-origin:0 0;pointer-events:none}
       img,video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
-      .full img,.full video{object-fit:contain}
+      .full img,.full video,.exp img,.exp video{object-fit:contain}   /* the open view never crops the camera's OSD */
       /* tiny window = the HA app's picture-in-picture (fullscreen card shrunk to a mini window): picture only, no chrome, no bars */
       .bar [data-a=talk].on{background:#e53935e6;filter:none}.bar [data-a=talk].wait{background:#e5393580;filter:none;animation:fcc-talk 1s infinite}
       .tkb{display:none;position:absolute;left:50%;bottom:10px;z-index:6;transform:translateX(-50%);align-items:center;gap:8px;height:44px;padding:0 14px 0 12px;border:0;border-radius:22px;background:#e53935e6;color:#fff;box-shadow:0 2px 8px #0008;cursor:pointer}
@@ -1038,7 +1038,7 @@ class FastCameraCard extends HTMLElement {
       @keyframes fcc-up{from{transform:translateY(40%);opacity:.4}}
       /* phone: expanded view = bottom sheet, full width, video edge to edge, rounded top, safe-area padding under the controls */
       @media (max-width:600px) and (orientation:portrait){
-        .box.exp{--ew:100vw;left:0;top:auto;bottom:0;transform:none;width:100vw;height:calc(100vw * var(--arh,.5625) + var(--pnl) + env(safe-area-inset-bottom,0px));border-radius:24px 24px 0 0;animation:fcc-up .22s cubic-bezier(.2,.8,.2,1)}
+        .box.exp{--ew:100vw;left:0;top:auto;bottom:0;transform:none;width:100vw;height:calc(100vw * var(--arh,.5625) + var(--pnl));border-radius:24px 24px 0 0;animation:fcc-up .22s cubic-bezier(.2,.8,.2,1)}
         .box.exp .tl{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
         .box.exp::before{content:'';position:absolute;left:50%;top:6px;z-index:5;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:#ffffff8c;box-shadow:0 1px 3px #0006;pointer-events:none} }
       :is(.exp,.zoom) .ld,:is(.exp,.zoom) .off-ov,:is(.exp,.zoom) .fl{bottom:var(--pnl,0px)}
