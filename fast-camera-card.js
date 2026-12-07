@@ -53,6 +53,11 @@ const NOPOSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAA
 const fullDate = t => new Date(t * 1000).toLocaleDateString([], { day: '2-digit', month: '2-digit', year: 'numeric' });
 const baseUrl = u => { u = String(u).trim().replace(/\/+$/, ''); if (!/^https?:\/\//.test(u)) u = 'http://' + u; return { http: u, ws: u.replace(/^http/, 'ws') }; };
 
+// live watchdog: seconds in a row the picture stood still — the clock stopped, or no new video frame was decoded while the
+// audio kept the clock running (a remote link that drops the video only: the clock in the picture froze, nothing restarted)
+const fccStill = v => { let t = -1, f = -1, n = 0; return () => { const q = v.getVideoPlaybackQuality?.(), fr = q ? q.totalVideoFrames : -1;
+  n = v.currentTime === t || (fr > 0 && fr === f) ? n + 1 : 0; t = v.currentTime; f = fr; return n; }; };
+
 // MSE over a go2rtc WebSocket. urlFor(src) → Promise<ws url> (direct host or a signed Home Assistant proxy path)
 class MseStream {
   constructor(video, urlFor, onStall) { this.v = video; this.urlFor = urlFor; this.onStall = onStall; }
@@ -106,12 +111,8 @@ class MseStream {
       this.live = true; v.classList.add('live'); onFirst && onFirst(); this.onChange && this.onChange(); };
     wait();
     v.play().catch(() => {});
-    clearInterval(this.wd); let last = -1, stall = 0;
-    this.wd = setInterval(() => {
-      if (!this.live) return;
-      if (v.currentTime === last) { if (++stall >= 4) this._stalled(); } else stall = 0;
-      last = v.currentTime;
-    }, 1000);
+    clearInterval(this.wd); const still = fccStill(v);
+    this.wd = setInterval(() => { if (this.live && still() >= 4) this._stalled(); }, 1000);
   }
   _stalled() { const s = this.src; this.stop(); this.onStall && this.onStall(s); }
   // how fast media arrives vs real time over the last ≥4 s (1.0 = network keeps up); null = not enough data yet
@@ -141,7 +142,9 @@ class WebRtcStream {
       candidate: { candidate: c.candidate, sdp_m_line_index: c.sdpMLineIndex ?? 0 } }).catch(() => {});
     pc.onicecandidate = e => { if (e.candidate && e.candidate.candidate) sid ? send(e.candidate) : pending.push(e.candidate); };   // Firefox: empty end-of-candidates entry
     pc.oniceconnectionstatechange = () => console.debug('[fcc] webrtc', entity, 'ice', pc.iceConnectionState);
-    pc.onconnectionstatechange = () => { console.debug('[fcc] webrtc', entity, pc.connectionState); if (this.pc === pc && ['failed', 'closed'].includes(pc.connectionState)) this._stalled(); };
+    pc.onconnectionstatechange = () => { console.debug('[fcc] webrtc', entity, pc.connectionState); if (this.pc !== pc) return; clearTimeout(this.dct);
+      if (['failed', 'closed'].includes(pc.connectionState)) this._stalled();
+      else if (pc.connectionState === 'disconnected') this.dct = setTimeout(() => this.pc === pc && pc.connectionState === 'disconnected' && this._stalled(), 4000); };   // a mobile link often stays 'disconnected' and never reaches 'failed'
     const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
     if (this.tok !== tok) return;
     try {
@@ -159,12 +162,12 @@ class WebRtcStream {
     { let d = false; const f1 = () => { if (!d) { d = true; first(); } }; if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(f1); else v.addEventListener('playing', f1, { once: true });
       const tu = () => { if (d) return v.removeEventListener('timeupdate', tu); if (v.currentTime > 0) { v.removeEventListener('timeupdate', tu); f1(); } }; v.addEventListener('timeupdate', tu); }   // WebKit (HA macOS app) may never call requestVideoFrameCallback: first time update counts too
     v.play().catch(() => {});
-    clearInterval(this.wd); let last = -1, stall = 0;
-    this.wd = setInterval(() => { if (!this.live) return; if (v.currentTime === last) { if (++stall >= 5) this._stalled(); } else stall = 0; last = v.currentTime; }, 1000);
+    clearInterval(this.wd); const still = fccStill(v);
+    this.wd = setInterval(() => { if (this.live && still() >= 5) this._stalled(); }, 1000);
   }
   _stalled() { const s = this.src; this.stop(); this.onStall && this.onStall(s); }
   stop() {
-    clearInterval(this.wd); this.tok = null; const was = this.live; this.live = false; if (was && this.onChange) this.onChange();
+    clearInterval(this.wd); clearTimeout(this.dct); this.tok = null; const was = this.live; this.live = false; if (was && this.onChange) this.onChange();
     if (this.unsub) { try { this.unsub(); } catch (_) {} this.unsub = null; }
     if (this.pc) { try { this.pc.close(); } catch (_) {} this.pc = null; }
     this.v.classList.remove('live'); this.v.srcObject = null; this.v.removeAttribute('src'); this.v.load();
@@ -294,8 +297,8 @@ class HlsStream {
     { let d = false; const f1 = () => { if (!d) { d = true; first(); } }; if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(f1); else v.addEventListener('playing', f1, { once: true });
       const tu = () => { if (d) return v.removeEventListener('timeupdate', tu); if (v.currentTime > 0) { v.removeEventListener('timeupdate', tu); f1(); } }; v.addEventListener('timeupdate', tu); }   // WebKit (HA macOS app) may never call requestVideoFrameCallback: first time update counts too
     v.play().catch(() => {});
-    clearInterval(this.wd); let last = -1, stall = 0;
-    this.wd = setInterval(() => { if (!this.live) return; if (v.currentTime === last) { if (++stall >= 8) this._stalled(); } else stall = 0; last = v.currentTime; }, 1000);
+    clearInterval(this.wd); const still = fccStill(v);
+    this.wd = setInterval(() => { if (this.live && still() >= 8) this._stalled(); }, 1000);
   }
   _stalled() { const s = this.src; this.stop(); this.onStall && this.onStall(s); }
   stop() {
@@ -321,7 +324,7 @@ class LightStream extends HlsStream {
   rate() { return this.cur === this.fb ? this.fb.rate?.() ?? null : null; }
   async start(entity, onFirst) {
     this.stop(); const tok = this.ltok = {}, h = this.getHass(); const i = h && await fccTcInfo(h); if (this.ltok !== tok) return;
-    let r = null; if (i?.live) try { r = await h.callWS({ type: 'fast_camera/transcode', entity_id: entity, level: '540' }); } catch (e) { console.warn('fast-camera-card: light live stream', entity, e.message || e); }
+    let r = null; if (i?.live && !(LightStream.badUntil > Date.now())) try { r = await h.callWS({ type: 'fast_camera/transcode', entity_id: entity, level: '540' }); } catch (e) { console.warn('fast-camera-card: light live stream', entity, e.message || e); }
     if (this.ltok !== tok) { if (r) h.callWS({ type: 'fast_camera/transcode/stop', sid: r.sid }).catch(() => {}); return; }
     if (!r) { this.cur = this.fb; return this.fb.start(this.fbSrc, onFirst); }
     this.cur = this; this._preUrl = h.hassUrl(r.url); const p = super.start(entity, onFirst); this.sid = r.sid; return p; }
@@ -332,7 +335,7 @@ class AutoStream {
   constructor(prim, primSrc, fb, fbSrc, onStall) {
     Object.assign(this, { prim, primSrc, fb, fbSrc, onStall });
     prim.onStall = () => { if (this.cur !== prim) return; if (this.got) this.onStall(); else this._fallback('failed'); };
-    fb.onStall = () => { if (this.cur === fb) this.onStall(); };
+    fb.onStall = () => { if (this.cur !== fb) return; if (!this.got) AutoStream.badUntil = 0; this.onStall(); };   // the fallback gave no picture either: WebRTC gets another go on the next try
     prim.onChange = fb.onChange = () => this.onChange && this.onChange();
   }
   get live() { return !!this.cur?.live; }
@@ -341,7 +344,7 @@ class AutoStream {
   rate() { return this.cur?.rate?.() ?? null; }
   start(_, onFirst) {
     this.stop(); const tok = this.tok = {}; this.onFirst = onFirst; this.got = false;
-    if (AutoStream.badUntil > Date.now()) { this.cur = this.fb; this.fb.start(this.fbSrc, onFirst); return; }
+    if (AutoStream.badUntil > Date.now()) { this.cur = this.fb; this.fb.start(this.fbSrc, () => { this.got = true; onFirst && onFirst(); }); return; }
     this.cur = this.prim;
     this.prim.start(this.primSrc, () => { clearTimeout(this.to); this.got = true; AutoStream.badUntil = 0; onFirst && onFirst(); });
     this.to = setTimeout(() => { if (this.tok === tok && !this.got) this._fallback('no picture in ' + FIRST_MS / 1000 + ' s'); }, FIRST_MS);
@@ -350,7 +353,7 @@ class AutoStream {
     clearTimeout(this.to); if (this.cur !== this.prim) return;
     console.warn(`fast-camera-card: WebRTC ${this.primSrc} — ${why}, switching to ${this.fb.constructor.name} (${this.fbSrc})`);
     AutoStream.badUntil = Date.now() + 600000;
-    this.prim.stop(); this.cur = this.fb; this.fb.start(this.fbSrc, this.onFirst);
+    this.prim.stop(); this.cur = this.fb; this.fb.start(this.fbSrc, () => { this.got = true; this.onFirst && this.onFirst(); });
   }
   stop() { clearTimeout(this.to); this.tok = null; this.prim.stop(); this.fb.stop(); this.cur = null; }
 }
@@ -1166,7 +1169,7 @@ class FastCameraCard extends HTMLElement {
           for (let i = 0; i < d.length; i += 4) t += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
           lum = t / (36 * 255) * ((x1 - x0) * (y1 - y0)) / (o.width * o.height); } } catch (_) { lum = 0.5; }   // unreadable frame: keep the dark pill
       el.classList.toggle('lt', lum < 0.22); } }
-  disconnectedCallback() { if (FCC_BUSY === this) fccBusy(this, false); window.removeEventListener('fcc-busy', this._busy); clearInterval(this._ozIv); if (this._hist) { this._hist = null; removeEventListener('popstate', this._onPop); } document.removeEventListener('visibilitychange', this._vis); this._mq?.removeEventListener?.('change', this._orient); removeEventListener('resize', this._refit); window.visualViewport?.removeEventListener('resize', this._refit); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._vvKey = null; this._vvHls?.destroy(); this._vvHls = null; this._stopAll(); }
+  disconnectedCallback() { if (FCC_BUSY === this) fccBusy(this, false); window.removeEventListener('fcc-busy', this._busy); clearInterval(this._ozIv); if (this._hist) { this._hist = null; this._histUnwait(); removeEventListener('popstate', this._onPop); } document.removeEventListener('visibilitychange', this._vis); this._mq?.removeEventListener?.('change', this._orient); removeEventListener('resize', this._refit); window.visualViewport?.removeEventListener('resize', this._refit); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._vvKey = null; this._vvHls?.destroy(); this._vvHls = null; this._stopAll(); }
 
   _start() { if (!this.c || !this._hass || document.visibilityState !== 'visible') return; if (!this._kind) { this._resolve(); if (this.c.muted === false && this.muted) this._act('mute'); }
     this._snapshot(false); this._startSub(); if (this._wantHd()) this._startHd(); }
@@ -1192,7 +1195,11 @@ class FastCameraCard extends HTMLElement {
   _startSub() { if (this._pb || fccOther(this)) return; if (this._noFrigate) { this._setOff(true, T('noFrigateHint')); this.shadowRoot.querySelector('.off-ov .t1').textContent = T('noFrigate'); return; }
     this._st(''); this.box.classList.add('wait'); clearTimeout(this._offT);
     this._offT = setTimeout(() => { if (!this.sub?.live) this._setOff(true, T('conn')); }, (this.c.offline_after ?? 9) * 1000);     // no picture after 9 s → "no signal" screen
-    this.sub.start(this.subSrc, () => { this._st(''); this._fails = 0; this._setOff(false); }); }
+    clearTimeout(this._ffT); const sub = this.sub;   // still no picture after 20 s (a transport that never starts on this link): restart, next try may take another transport
+    this._ffT = setTimeout(() => { if (this.sub !== sub || sub.live || this._pb) return; console.warn('fast-camera-card: no picture in 20 s —', this.subSrc, sub.kind || '');
+      if (sub instanceof LightStream && sub.cur === sub) LightStream.badUntil = Date.now() + 600000;   // the light copy never started here: the camera's own stream for 10 min
+      sub.stop(); this._subFailed(); }, 20000);
+    this.sub.start(this.subSrc, () => { clearTimeout(this._ffT); this._st(''); this._fails = 0; this._setOff(false); }); }
   // sub-stream dropped / failed: retry with back-off (0.5, 1, 2, 4, 8, 15 s…); from the 3rd failure in a row show the "no signal" screen
   _subFailed() { if ((document.visibilityState !== 'visible' && !this._inPip()) || !this.isConnected) return;
     const n = this._fails = (this._fails || 0) + 1, ms = Math.min(15000, 500 * 2 ** (n - 1));
@@ -1204,8 +1211,8 @@ class FastCameraCard extends HTMLElement {
     if (ms) { const end = Date.now() + ms, tick = () => { const n = Math.ceil((end - Date.now()) / 1000); t2.textContent = n > 0 ? T('reconn').replace('{n}', n) : T('conn'); };
       tick(); this._cd = setInterval(tick, 500); } else t2.textContent = text || '';
     this._snapshot(false); this._offSnap = setInterval(() => this._snapshot(false), 15000); }   // keep the still picture fresh while the stream is down
-  _retryNow() { clearTimeout(this._rt); this._fails = 0; this._setOff(true, T('conn')); this.sub.stop(); this._startSub(); }
-  _stopAll() { if (this._talkOn) this._talk(false); clearTimeout(this._rt); clearTimeout(this._offT); clearInterval(this._cd); clearInterval(this._offSnap); this.sub && this.sub.stop(); this.hd && this.hd.stop(); }
+  _retryNow() { clearTimeout(this._rt); clearTimeout(this._ffT); this._fails = 0; this._setOff(true, T('conn')); this.sub.stop(); this._startSub(); }
+  _stopAll() { if (this._talkOn) this._talk(false); clearTimeout(this._rt); clearTimeout(this._offT); clearTimeout(this._ffT); clearInterval(this._cd); clearInterval(this._offSnap); this.sub && this.sub.stop(); this.hd && this.hd.stop(); }
   // loading state: .wait = no live video yet (spinner + progress bar over the snapshot / skeleton), .hdwait = live sub, HD still loading
   _ld() { if (!this.box) return; const live = this.sub?.live || this.hd?.live;
     this.box.classList.toggle('wait', !live); this.box.classList.toggle('hdwait', !!(live && this._wantHd() && !this.hd?.live && !(this._hdSlowUntil > Date.now()))); }   // always a boolean: toggle(x, undefined) would flip
@@ -1614,8 +1621,15 @@ class FastCameraCard extends HTMLElement {
       this._hist = null; removeEventListener('popstate', this._onPop); if (this.mode && this.mode !== 'tile') this._setMode('tile'); });
     addEventListener('popstate', this._onPop);
     if (this._popIgnore) this._histPend = true; else this._histPush(); }   // closed and reopened before Back landed: push once it has
-  _histPush() { const st = { ...(history.state || {}), fcc: this._hist }; delete st.dialog; history.pushState(st, ''); }
-  _histClose() { if (!this._hist) return; const mine = !this._histPend && history.state?.fcc === this._hist; this._hist = null; this._histPend = false;
+  // Chrome / Android WebView skip a history entry pushed without a user gesture: Back then left the page (the HA app went to the
+  // background) with the popup still open. A pinch opens the popup from touchmove, which is no gesture — push on the fingers' lift.
+  _histUnwait() { const f = this._histAct; if (!f) return; this._histAct = null; for (const e of ['touchend', 'pointerup', 'keydown']) removeEventListener(e, f, true); }
+  _histPush() { const h = this._hist, go = e => { if (e && navigator.userActivation?.isActive === false) return;   // not a gesture either (a scroll's lift): wait for the next one
+      this._histUnwait();
+      if (this._hist !== h || history.state?.fcc === h) return; const st = { ...(history.state || {}), fcc: h }; delete st.dialog; history.pushState(st, ''); };
+    if (navigator.userActivation?.isActive !== false) return go();
+    if (this._histAct) return; this._histAct = go; addEventListener('touchend', go, true); addEventListener('pointerup', go, true); addEventListener('keydown', go, true); }
+  _histClose() { if (!this._hist) return; this._histUnwait(); const mine = !this._histPend && history.state?.fcc === this._hist; this._hist = null; this._histPend = false;
     if (mine) { this._popIgnore = true; history.back(); } else if (!this._popIgnore) removeEventListener('popstate', this._onPop); }
   _setMode(m) {
     const prev = this.mode || 'tile'; if (m === prev) return; this._stopAnim(); this._zOpen = false;
