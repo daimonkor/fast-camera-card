@@ -1985,8 +1985,8 @@ class FastCameraCard extends HTMLElement {
       st.swapped = why; console.warn(`fast-camera-card: recording — ${why}, switching to ${nat ? 'hls.js' : 'the built-in player'}`); FCC_PLAYER = nat ? 'hlsjs' : 'native'; v.onerror = null; this._seek(st.t); };
     const nopic = () => { if (this._pbKey !== k || st.frame) return; if (st.frag || this._fl?.stats.loaded > 0 || v.buffered.length) return void setTimeout(nopic, 12000);   // data is coming (a slow link): let it, no restart
       other('no picture in 12 s'); }; setTimeout(nopic, 12000); v.onerror = () => { st.err ||= 'media ' + (v.error?.code || ''); other(st.err); };
-    const abrCfg = () => { const L = pb.levels, m = this._qMode(), lo = L.slice(0, this._abrMax(L, m) + 1).filter(x => x !== 'hd'), pk = fccLvPick(m === 'sd' ? 'sd' : 'auto', lo), i = Math.max(0, L.indexOf(m === 'hd' ? 'hd' : pk === 'hd' ? lo[lo.length - 1] : pk));   // Auto starts at 720p at most (the first 2 s come fast), HD follows a segment later
-      return { ...FCC_HLS, startLevel: i, startPosition: off, testBandwidth: false, abrEwmaDefaultEstimate: fccBw() || 1.2e6, abrBandWidthFactor: 0.8, abrBandWidthUpFactor: 0.6, abrEwmaFastVoD: 2, abrEwmaSlowVoD: 5, maxBufferLength: 20 }; };   // start light, up as the buffer allows
+    const abrCfg = () => { const L = pb.levels, m = this._qMode(), lo = L.slice(0, this._abrMax(L, m) + 1).filter(x => x !== 'hd'), pk = fccBw() == null && m === 'auto' ? lo[0] : fccLvPick(m === 'sd' ? 'sd' : 'auto', lo), i = Math.max(0, L.indexOf(m === 'hd' ? 'hd' : pk === 'hd' ? lo[lo.length - 1] : pk));   // Auto starts at 720p at most (the first 2 s come fast), HD follows a segment later
+      return { ...FCC_HLS, startLevel: i, startPosition: off, testBandwidth: false, abrEwmaDefaultEstimate: fccBw() || 5e5, abrBandWidthFactor: 0.8, abrBandWidthUpFactor: 0.6, abrEwmaFastVoD: 2, abrEwmaSlowVoD: 5, maxBufferLength: 20 }; };   // start light, up as the buffer allows
     if (Hls && Hls.isSupported()) { const hls = this._pbHls = new Hls(pb.abr ? abrCfg() : pb.live ? { ...FCC_HLS, startPosition: 0 } : FCC_HLS);   // a growing (EVENT) playlist: from its start, not its end
       if (pb.abr) { hls.on(Hls.Events.MANIFEST_PARSED, () => this._abrApply(true));
         hls.on(Hls.Events.LEVEL_SWITCHED, (_, d) => { this._abrName = pb.levels[d.level]; this._pqUi(); if (this._qMode() !== 'hd' && hls.autoLevelCapping > d.level) { hls.autoLevelCapping = d.level; this._abrHold = performance.now() + 20000; } });   // stepped down: back up only through _abrUp
@@ -2076,7 +2076,7 @@ class FastCameraCard extends HTMLElement {
       console.info('[fcc] recording: SD file plays, the original loads beside it'); this._qSwap('hd'); }; setTimeout(go, 0); }
     const d = x => x == null ? '-' : Math.round(x - st.at); const r = { t: st.t, lv: st.lv, still: d(st.still), segs: d(st.segs), sign: d(st.sign), mod: d(st.mod), manifest: d(st.manifest), frag: d(st.frag), fragKB: st.fragKB, fragS: st.fragS, meta: d(st.meta), frame: d(st.frame), pre: st.pre, hlsjs: st.hlsjs, short: st.short, err: st.err, swapped: st.swapped };
     (this._pbLog ||= []).push(r); if (this._pbLog.length > 30) this._pbLog.shift();
-    let dbg = false; try { dbg = !!localStorage.getItem('fcc_debug'); } catch (_) {} if (dbg) console.info('fast-camera-card tap→frame', r); }
+    let dbg = false; try { dbg = !!localStorage.getItem('fcc_debug'); } catch (_) {} console.info(`[fcc] tap→frame ${JSON.stringify(r)}`); if (dbg) console.info('fast-camera-card tap→frame', r); }
   async _pbPre(k, endW) {
     if (endW == null || this._pbNext || this._pbPreK === k || this._pbOld) return; this._pbPreK = k;   // (the other element still shows the previous piece)
     const req = this.eng?.starter ? Math.max(this._pbNow() ?? 0, endW) - 0.05 : Math.floor(Math.max(this._pbNow() ?? 0, endW)) + 1, now = Date.now() / 1000;   // Frigate: right at this piece's last key frame → the next one starts where this ends
