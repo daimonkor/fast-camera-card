@@ -324,7 +324,7 @@ for (const e of ['pointerup', 'touchend', 'mousedown', 'keydown', 'click']) addE
 addEventListener('popstate', () => { FCC_HIST.pop = performance.now(); }, true);
 let FCC_TCINFO = null; const fccTcInfo = h => FCC_TCINFO ||= h.callWS({ type: 'fast_camera/info' }).catch(() => null);
 class LightStream extends HlsStream {
-  constructor(video, getHass, fb, fbSrc) { super(video, getHass, null); this.fb = fb; this.fbSrc = fbSrc;
+  constructor(video, getHass, fb, fbSrc, lv = '540') { super(video, getHass, null); this.fb = fb; this.fbSrc = fbSrc; this.lv = lv;
     fb.onStall = s => { if (this.cur === fb) this.onStall?.(s); }; fb.onChange = () => this.onChange?.(); }
   get live() { return this.cur === this.fb ? !!this.fb.live : !!this._live; } set live(x) { this._live = x; }
   get pc() { return this.cur === this.fb ? this.fb.pc : null; }
@@ -332,7 +332,7 @@ class LightStream extends HlsStream {
   rate() { return this.cur === this.fb ? this.fb.rate?.() ?? null : null; }
   async start(entity, onFirst) {
     this.stop(); const tok = this.ltok = {}, h = this.getHass(); const i = h && await fccTcInfo(h); if (this.ltok !== tok) return;
-    let r = null; if (i?.live && !(LightStream.badUntil > Date.now())) try { r = await h.callWS({ type: 'fast_camera/transcode', entity_id: entity, level: '540' }); } catch (e) { console.warn('fast-camera-card: light live stream', entity, e.message || e); }
+    let r = null; if (i?.live && !(this.lv === '540' && LightStream.badUntil > Date.now())) try { r = await h.callWS({ type: 'fast_camera/transcode', entity_id: entity, level: this.lv }); } catch (e) { console.warn('fast-camera-card: light live stream', entity, e.message || e); }
     if (this.ltok !== tok) { if (r) h.callWS({ type: 'fast_camera/transcode/stop', sid: r.sid }).catch(() => {}); return; }
     if (!r) { this.cur = this.fb; return this.fb.start(this.fbSrc, onFirst); }
     this.cur = this; this._preUrl = h.hassUrl(r.url); const p = super.start(entity, onFirst); this.sid = r.sid; return p; }
@@ -804,8 +804,11 @@ class FastCameraCard extends HTMLElement {
       const fb = fr ? mse(video) : new HlsStream(video, g, null), rtc = new WebRtcStream(video, g, null);
       const chain = mode === 'auto' && !fr && window.RTCPeerConnection;
       const s1 = mode === 'webrtc' ? rtc : mode === 'mse' && fr || mode === 'hls' && !fr ? fb
-        : chain ? new ChainStream([{ s: rtc, src: spec, ms: FIRST_MS, kind: 'webrtc' }, { s: fb, src: spec, ms: 10000, kind: 'hls' },   // the light copy only for the tile picture: HD from a 540p copy is no HD, and HA has 2 encoders at most
-          ...video === this.subV ? [{ s: new LightStream(video, g, new HlsStream(video, g, null), spec), src: spec, ms: 15000, kind: 'light' }] : []], onStall)
+        : chain ? new ChainStream([{ s: rtc, src: spec, ms: FIRST_MS, kind: 'webrtc' }, { s: fb, src: spec, ms: video === this.subV ? 10000 : 8000, kind: 'hls' },
+          // last: the copy our HA server encodes (the engine contract: any stream the link can't carry goes through it) — 540p for
+          // the tile, 720p for HD (a 2560×1920 main stream over 4G); busy (2 at most) = this step fails, the card stays on SD
+          video === this.subV ? { s: new LightStream(video, g, new HlsStream(video, g, null), spec), src: spec, ms: 15000, kind: 'light' }
+            : { s: new LightStream(video, g, { start() { setTimeout(() => this.onStall?.(), 0); }, stop() {}, live: false }, spec, '720'), src: spec, ms: 20000, kind: 'light 720p' }], onStall)
         : mode === 'auto' && (!fr || this.base == null) ? new AutoStream(rtc, spec, fb, fbSrc, onStall) : fb;
       if (!(s1 instanceof AutoStream) && !(s1 instanceof ChainStream)) s1.onStall = onStall;
       // one stream only (no sub-stream): the tile gets a light copy encoded by HA (sd_mode: light forces it, another sd_mode turns it off)
@@ -814,7 +817,9 @@ class FastCameraCard extends HTMLElement {
     };
     [this.sub, this.hd].forEach(x => x && x.stop());
     const sub = mk(this.subV, sd, c.sd_mode, () => this._subFailed());
-    const hdS = mk(this.hdV, hd, c.hd_mode, () => this._wantHd() && setTimeout(() => this._startHd(), 500));
+    const hdS = mk(this.hdV, hd, c.hd_mode, () => { if (!this._wantHd()) return;   // every way of a chain failed before any picture (Auto): SD with a toast, not an endless retry
+      if (this.hd instanceof ChainStream && !this.hd.got && this._qual !== 'hd' && this.c.slow_link && this.sub?.live) return this._hdGiveUp('every way failed');
+      setTimeout(() => this._startHd(), 500); });
     this.sub = sub.s; this.subSrc = sub.src; this.sub.onChange = () => this._ld();
     this.hd = hdS.s; this.hdSrc = hdS.src; this.hd.onChange = () => this._ld();
     this._sdSpec = sd; this._hdSpec = hd;
@@ -1219,8 +1224,8 @@ class FastCameraCard extends HTMLElement {
     // Auto: HD that shows no frame in 12 s (a heavy main stream over 4G: WebRTC finds no route, HLS of 2560×1920 does not get
     // through) is dropped for 2 min — the picture stays SD, the loading bar goes, a toast says why; the quality button forces HD
     clearTimeout(this._hdFirst); const hd = this.hd;
-    if (this._qual !== 'hd' && this.c.slow_link) this._hdFirst = setTimeout(() => { if (this.hd !== hd || hd.live || !this._wantHd() || !this.sub?.live) return;
-      console.info('[fcc] HD gave no picture in 12 s — staying on SD for 2 min'); this._hdSlowUntil = Date.now() + 120000; hd.stop(); clearInterval(this._hdChk); this._st('SD'); this._ld(); this._toast(T('hdSlow'), 5000); }, 12000);
+    const wait = hd instanceof ChainStream ? 40000 : 12000;   // a chain tries its own steps first (WebRTC 6 s, HLS 8 s, the 720p copy 20 s)
+    if (this._qual !== 'hd' && this.c.slow_link) this._hdFirst = setTimeout(() => { if (this.hd !== hd || hd.live || !this._wantHd() || !this.sub?.live) return; this._hdGiveUp(`no picture in ${wait / 1000} s`); }, wait);
     clearInterval(this._hdChk); let bad = 0;
     this._hdChk = setInterval(() => {
       if (!this._wantHd() || !this.hd) return clearInterval(this._hdChk);
@@ -1232,6 +1237,7 @@ class FastCameraCard extends HTMLElement {
         this.hd.stop(); this._st('SD'); this._ld(); }
     }, 1000);
   }
+  _hdGiveUp(why) { clearTimeout(this._hdFirst); console.info(`[fcc] HD: ${why} — staying on SD for 2 min`); this._hdSlowUntil = Date.now() + 120000; this.hd?.stop(); clearInterval(this._hdChk); this._st('SD'); this._ld(); this._toast(T('hdSlow'), 5000); }
   _startSub() { if (this._pb || fccOther(this)) return; if (this._noFrigate) { this._setOff(true, T('noFrigateHint')); this.shadowRoot.querySelector('.off-ov .t1').textContent = T('noFrigate'); return; }
     this._st(''); this.box.classList.add('wait'); clearTimeout(this._offT);
     this._offT = setTimeout(() => { if (!this.sub?.live) this._setOff(true, T('conn')); }, (this.c.offline_after ?? 9) * 1000);     // no picture after 9 s → "no signal" screen

@@ -13,7 +13,7 @@ Back in the Home Assistant app, and a double tap opens the pinch popup.
 
 ### Fixed
 - Back closes a popup every time, also one opened with a pinch right after closing the previous one with Back. Before, Back could send the Home Assistant app to the background.
-- In Auto, live HD that gives no picture within 12 seconds (a Reolink main stream over mobile data) no longer keeps the loading bar on forever: the popup stays on SD for 2 minutes and says why. The quality button still forces HD.
+- Live HD of a camera that is not in Frigate (a Reolink main stream) now also works over mobile data. When WebRTC and Home Assistant's HLS show no picture, Home Assistant sends a 720p copy made by the Fast Camera server. If that does not work either (the server already runs 2 copies), the popup stays on SD for 2 minutes and says why, with no endless loading bar. The quality button still forces HD.
 - The expanded view shows the whole picture: on phones with gesture navigation it was taller than the picture, so the sides were cut off (the camera name in the corner too).
 
 ### Changed
