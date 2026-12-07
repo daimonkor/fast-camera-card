@@ -16,4 +16,5 @@ MAX_LIVE = 2             # live light streams (cameras without a sub-stream) at 
 MAX_RUNNING = 3          # ffmpeg processes at once (one viewer: the playing piece + the preloaded next one + a spare)
 IDLE_KILL = 30           # s without a request from the player → stop ffmpeg
 IDLE_DROP = 120          # s without a request → delete the stream's files
+FPS = 15                 # light levels: even 15 fps (a key frame exactly every 30 frames = 2 s)
 SEG_TIME = 2             # s per HLS segment (= key frame interval)

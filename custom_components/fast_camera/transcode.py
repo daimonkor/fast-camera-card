@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 
 from aiohttp import web
 
-from .const import IDLE_DROP, IDLE_KILL, LEVELS, MAX_LIVE, MAX_RUNNING, SEG_TIME
+from .const import FPS, IDLE_DROP, IDLE_KILL, LEVELS, MAX_LIVE, MAX_RUNNING, SEG_TIME
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -46,17 +46,17 @@ def ffmpeg_args(binary: str, src: str, level: str, out: str, seek: float = 0, li
            ["-hls_list_size", "0", "-hls_playlist_type", "event", "-hls_flags", "temp_file+independent_segments"])
     return [
         binary, "-hide_banner", "-nostdin", "-loglevel", "error",
-        "-dts_delta_threshold", "1000",   # the HLS input with sound: ffmpeg took segment joins for jumps and added 10 s gaps
+        "-dts_delta_threshold", "1000", "-fflags", "+genpts+igndts",   # Frigate's VOD has non-monotonic dts; sound: joins looked like 10 s jumps
         *input_args(src, seek),
         "-map", "0:v:0", "-map", "0:a:0?",
         # light denoise after scaling: camera noise (night, snow) otherwise eats the bits and shows as crawling blocks
-        "-vf", f"scale=-2:'min({height},ih)',hqdn3d=1.5:1.5:6:6",
+        "-vf", f"fps={FPS},scale=-2:'min({height},ih)',hqdn3d=1.5:1.5:6:6",
         "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "main", "-pix_fmt", "yuv420p",
         "-bf", "0",   # no B-frames (the cameras send none): a player joining a segment or a piece never waits on a later frame — no grey / green smear
         "-crf", str(crf), "-maxrate", f"{kbit}k", "-bufsize", f"{kbit * 2}k",
         "-force_key_frames", f"expr:gte(t,n_forced*{SEG_TIME})", "-sc_threshold", "0",
-        "-fps_mode", "passthrough", "-threads", "2",   # keep the recording's frame times (cfr duplicated ~15 % of frames)
-        "-c:a", "aac", "-b:a", "48k", "-ac", "1",
+        "-fps_mode", "cfr", "-threads", "2",   # even frame times: passed-through Frigate times put a ~0-length frame after each key frame → grey in Chrome
+        "-af", "aresample=async=1", "-c:a", "aac", "-b:a", "48k", "-ac", "1",
         "-f", "hls", "-hls_time", str(SEG_TIME), *hls, "-hls_segment_type", "fmp4",
         "-hls_fmp4_init_filename", "init.mp4",
         "-hls_segment_filename", os.path.join(out, "seg%05d.m4s"),
@@ -174,7 +174,11 @@ class Transcoder:
         path = os.path.join(st.dir, name)
         limit = WAIT_PLAYLIST if name == "index.m3u8" else WAIT_SEGMENT
         t0 = time.monotonic()
-        while not os.path.exists(path):   # not written yet: wait for the encoder (it runs several times faster than real time)
+        m = re.match(r"seg(\d{5})\.m4s$", name)
+        nxt = os.path.join(st.dir, f"seg{int(m[1]) + 1:05d}.m4s") if m else None
+        # ffmpeg writes fMP4 segments in place: one is complete once the next exists or ffmpeg has ended (a half-written one = grey frames)
+        ready = lambda: os.path.exists(path) and (nxt is None or os.path.exists(nxt) or st.done.is_set())  # noqa: E731
+        while not ready():   # not written yet: wait for the encoder (it runs several times faster than real time)
             if st.done.is_set() or time.monotonic() - t0 > limit:
                 if not os.path.exists(path):
                     raise web.HTTPNotFound(text=st.err or "no such segment")

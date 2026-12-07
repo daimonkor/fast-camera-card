@@ -25,6 +25,7 @@ from homeassistant.core import HomeAssistant, callback
 from .const import DOMAIN, LEVELS, MAX_SPAN, VERSION
 
 from .transcode import Transcoder, grab_frame
+from .vod import Vod
 
 _LOGGER = logging.getLogger(__name__)
 CAMERA_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -55,10 +56,13 @@ def _frigate_url(hass: HomeAssistant, instance_id: str | None) -> str | None:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     tc = Transcoder(_ffmpeg_binary(hass))
+    tc.vod = Vod(tc.binary)
     hass.data[DOMAIN] = tc
     if not hass.data.get(f"{DOMAIN}_registered"):   # views / commands can't be unregistered: once per HA run
         hass.data[f"{DOMAIN}_registered"] = True
         hass.http.register_view(StreamView(hass))
+        hass.http.register_view(VodView(hass))
+        websocket_api.async_register_command(hass, ws_vod)
         websocket_api.async_register_command(hass, ws_info)
         websocket_api.async_register_command(hass, ws_transcode)
         websocket_api.async_register_command(hass, ws_stop)
@@ -70,6 +74,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     tc: Transcoder | None = hass.data.pop(DOMAIN, None)
     if tc:
         await tc.stop_all()
+        await tc.vod.stop_all()
     return True
 
 
@@ -80,7 +85,7 @@ def _tc(hass: HomeAssistant) -> Transcoder | None:
 @websocket_api.websocket_command({vol.Required("type"): "fast_camera/info"})
 @callback
 def ws_info(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    connection.send_result(msg["id"], {"version": VERSION, "transcode": _tc(hass) is not None, "frame": _tc(hass) is not None, "live": _tc(hass) is not None, "levels": list(LEVELS)})
+    connection.send_result(msg["id"], {"version": VERSION, "transcode": _tc(hass) is not None, "frame": _tc(hass) is not None, "live": _tc(hass) is not None, "vod": _tc(hass) is not None, "levels": list(LEVELS)})
 
 
 # what to encode — one of: a Frigate recording (camera + start/end), an HA media-source recording (media_id, e.g. Reolink's
@@ -178,11 +183,36 @@ async def ws_frame(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
     connection.send_result(msg["id"], {"jpeg": base64.b64encode(jpg).decode()})
 
 
+@websocket_api.websocket_command({
+    vol.Required("type"): "fast_camera/vod",
+    vol.Optional("instance_id"): str,
+    vol.Required("camera"): str,
+    vol.Required("start"): vol.Coerce(float),
+    vol.Required("end"): vol.Coerce(float),
+    vol.Optional("levels", default=["360", "540", "720", "hd"]): [vol.In([*LEVELS, "hd"])],
+})
+@websocket_api.async_response
+async def ws_vod(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """A span of a Frigate recording as one multi-quality playlist (the player switches quality itself, like YouTube)."""
+    tc = _tc(hass)
+    if tc is None:
+        connection.send_error(msg["id"], "not_loaded", "Fast Camera Card integration is not set up")
+        return
+    try:
+        src, _, _ = await _source(hass, msg)
+        s = await tc.vod.open(src, msg["levels"])
+    except Exception as err:  # noqa: BLE001
+        connection.send_error(msg["id"], "invalid" if isinstance(err, ValueError) else "vod", str(err) or type(err).__name__)
+        return
+    connection.send_result(msg["id"], {"sid": s.sid, "url": f"/api/fast_camera/vod/{s.sid}/master.m3u8", "levels": s.levels, "duration": s.duration})
+
+
 @websocket_api.websocket_command({vol.Required("type"): "fast_camera/transcode/stop", vol.Required("sid"): str})
 @websocket_api.async_response
 async def ws_stop(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     if tc := _tc(hass):
         await tc.stop(msg["sid"])
+        await tc.vod.stop(msg["sid"])
     connection.send_result(msg["id"])
 
 
@@ -202,3 +232,20 @@ class StreamView(HomeAssistantView):
         if tc is None:
             raise web.HTTPNotFound()
         return await tc.serve(sid, name)
+
+
+class VodView(HomeAssistantView):
+    """A multi-quality session's playlists and segments; the session id is the token (as StreamView)."""
+
+    url = "/api/fast_camera/vod/{sid}/{path:.+}"
+    name = "api:fast_camera:vod"
+    requires_auth = False
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+
+    async def get(self, request: web.Request, sid: str, path: str) -> web.StreamResponse:
+        tc = _tc(self.hass)
+        if tc is None:
+            raise web.HTTPNotFound()
+        return await tc.vod.serve(request, sid, path)

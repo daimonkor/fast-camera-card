@@ -467,6 +467,7 @@ class FccEngineFrigate extends FccEngineHA {
   // a tap first plays a short piece: Frigate serves a recording in 10–16 s pieces of the main stream (4–6 MB, 5–15 s on 4G before
   // the first frame); a 4 s piece is ~1.5 MB. The rest of the hour is loaded behind it and takes over seamlessly (_pbPre / _seek swap)
   get starter() { return 4; }
+  get abr() { return true; }   // with the server part: one multi-quality playlist per hour (playback(…, 'abr'))
   async check() { return this.card._noFrigate ? T('noFrigate') : null; }
   get q() { return { instance_id: this.card.inst, camera: this.card.cam }; }
   // per-day / per-hour summary (one small request; cached 10 min): the archive start and the wide (> 1.5 day) timeline
@@ -512,11 +513,13 @@ class FccEngineFrigate extends FccEngineHA {
   // a still of the moment (540p JPEG, ~20–40 KB, one round trip): on screen right after a tap, while the stream starts
   async frame(t) { const r = await this.h.callWS({ type: 'fast_camera/frame', instance_id: this.card.inst, camera: this.card.cam, time: Math.round(t * 100) / 100 }); return `data:image/jpeg;base64,${r.jpeg}`; }
   async playback(t, end, st, lv) {
-    let tc = !!lv && lv !== 'hd';
+    const abr = lv === 'abr'; let tc = !!lv && lv !== 'hd' && !abr;
     t = Math.round(t * 100) / 100; end = Math.round(end * 100) / 100;   // exact times (Frigate takes fractions): pieces of a chain must meet
     const span = end - t, now = Math.floor(Date.now() / 1000);   // span: 4 s starter or up to 1 h
     const path = (s, e) => `/api/frigate/${encodeURIComponent(this.card.inst)}/vod/${encodeURIComponent(this.card.cam)}/start/${s}/end/${e}/index.m3u8`;
-    const sign = (s, e) => tc ? this.h.callWS({ type: 'fast_camera/transcode', instance_id: this.card.inst, camera: this.card.cam, start: s, end: e, level: lv })
+    const sign = (s, e) => abr ? this.h.callWS({ type: 'fast_camera/vod', instance_id: this.card.inst, camera: this.card.cam, start: s, end: e })
+      .catch(e => { console.warn('fast-camera-card: multi-quality playlist failed, original recording', e); lv = 'hd'; return this.h.callWS({ type: 'auth/sign_path', path: path(s, e), expires: 3600 }); })
+      : tc ? this.h.callWS({ type: 'fast_camera/transcode', instance_id: this.card.inst, camera: this.card.cam, start: s, end: e, level: lv })
       .catch(e => { console.warn('fast-camera-card: light stream failed, original recording', e); tc = false; return sign(s, e); })   // server part broken → the original
       : this.h.callWS({ type: 'auth/sign_path', path: path(s, e), expires: 3600 });
     const p0 = sign(t, end); p0.catch(() => {});
@@ -527,6 +530,7 @@ class FccEngineFrigate extends FccEngineHA {
     if (!map.length) { p0.then(r => this.drop(r), () => {}); return null; }
     if (jump) p0.then(r => this.drop(r), () => {});
     const r = await (jump ? sign(t, end) : p0); if (st) st.sign = performance.now();
+    if (r.levels) return { url: this.h.hassUrl(r.url), kind: 'hls', t, offset: 0, map, lv: 'abr', sid: r.sid, abr: true, levels: r.levels };
     return r.sid ? { url: this.h.hassUrl(r.url), kind: 'hls', t, offset: 0, map, lv, sid: r.sid, live: true } : { url: this.h.hassUrl(r.path), kind: 'hls', t, offset: 0, map, lv: 'hd' }; }
   async events(limit) {
     const ev = fccJ(await this.h.callWS({ type: 'frigate/events/get', instance_id: this.card.inst, cameras: [this.card.cam], limit }));
@@ -950,7 +954,7 @@ class FastCameraCard extends HTMLElement {
       .trk .hv{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #000a;display:none}
       .trk .hv span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%)}
       .trk.drag .hv{display:block}
-      video.pbv{z-index:2}.pb video.pbv{opacity:1}video.pbq{z-index:0;opacity:0!important;pointer-events:none}   /* pbq = the next recording, loaded in the background */
+      video.pbv{z-index:2}.pb video.pbv{opacity:1}video.pbq{z-index:0;opacity:0!important;pointer-events:none}.pbold{z-index:1;opacity:1!important;pointer-events:none}.pbv.pbnew{opacity:0!important}   /* pbq = the next recording, loaded in the background */
       @keyframes fcc-blink{50%{opacity:.25}}   /* ptz / ptz_zoom: auto | true | false */
       .gal,.view{position:absolute;inset:0;z-index:5;background:#000;display:none;flex-direction:column}
       .gal.on,.view.on{display:flex}
@@ -1683,7 +1687,7 @@ class FastCameraCard extends HTMLElement {
     if (!p.map || !p.map.length) return p.t0 + c;
     let m = p.map[0]; for (const x of p.map) { if (x[1] <= c) m = x; else break; } return m[0] + Math.min(c - m[1], m[2]); }
   _mediaAt(t) { const p = this._pb, v = this.pbV; if (!p || !p.map || !p.map.length || !(v.duration > 0) || t < p.map[0][0] - 1) return null;   // before the loaded piece → reload
-    const ok = x => { if (x > v.duration - 0.5) return null; if (!this.eng?.starter) return x;   // Frigate: only where it is already downloaded —
+    const ok = x => { if (x > v.duration - 0.5) return null; if (!this.eng?.starter || this._pbCur?.abr) return x;   // Frigate: only where it is already downloaded (the multi-quality playlist: anywhere, 2 s segments) —
       const b = v.buffered; for (let i = 0; i < b.length; i++) if (x >= b.start(i) - 0.2 && x < b.end(i) - 0.3) return x; return null; };   // elsewhere a 4 s starter is faster than a 10 s piece
     for (const [w, m, d] of p.map) { if (t < w) return ok(m);   // in a gap → next recording
       if (t < w + d) return ok(m + (t - w)); }
@@ -1748,6 +1752,7 @@ class FastCameraCard extends HTMLElement {
       this._seek(t); }
     else if (a === 'fwd') this._pb && this._seek(cur + 10);
     else if (a === 'pq') { const m = ['auto', 'hd', 'sd'], n = m[(m.indexOf(this._qMode()) + 1) % m.length]; try { localStorage.setItem('fcc_q', n); } catch (_) {}   // remembered on this device
+      if (this._pbCur?.abr) { this._abrApply(); this._pqUi(); return; }   // the same player, no reload
       const lv = fccLvPick(n, this._tcLv); this._pqUi(lv); if (this._pb && lv !== (this._pbCur?.lv || 'hd')) this._seek(this._pbNow() ?? this._pb.t0, true); }
     else if (a === 'rate') { const r = [1, 2, 4, 8], n = r[(r.indexOf(this._rate || 1) + 1) % r.length]; this._rate = n; this.pbV.playbackRate = n;
       this.shadowRoot.querySelector('[data-t=rate]').textContent = n + '×'; }
@@ -1758,52 +1763,66 @@ class FastCameraCard extends HTMLElement {
     else if (a === 'dprev' || a === 'dnext') this._pickDay(this._dayStart(this._tlSpan()[0] + 1) + (a === 'dprev' ? -86400 : 86400) + 3600);
   }
   // play recordings from time t (Frigate VOD = HLS through the HA Frigate proxy); within 5 s of now → live
+  // what to ask the engine for: 'abr' (one player, all qualities — the engine and the server part can) or one level
+  _lvFor() { return this._tcLv && this.eng?.abr ? 'abr' : fccLvPick(this._qMode(), this._tcLv); }
+  // the multi-quality player follows the button: Auto = its own choice by the link, HD = the original only, SD = light levels only
+  _abrApply(first) { const h = this._pbHls, p = this._pbCur; if (!h || !p?.abr || !h.levels?.length) return; const m = this._qMode(), L = p.levels, hd = L.indexOf('hd');
+    const top = m === 'sd' && hd > 0 ? hd - 1 : -1; h.autoLevelCapping = top;
+    if (m === 'hd' && hd >= 0) { if (first) h.startLevel = hd; h.nextLevel = hd; }   // pinned: switches at the next segment, same buffer
+    else if (h.manualLevel !== -1 && !first) h.nextLevel = -1;   // back to automatic
+    else if (top >= 0 && h.currentLevel > top) h.nextLevel = top; }
   _qMode() { let m = null; try { m = localStorage.getItem('fcc_q'); } catch (_) {} m ||= this.c.rec_quality; return ['hd', 'sd'].includes(m) ? m : 'auto'; }
   // the recording quality button: Auto 540p / HD / SD 360p — only with the server part (the light stream)
   _pqUi(lv) { const b = this.shadowRoot?.querySelector('[data-t=pq]'); if (!b) return; b.hidden = !this._tcLv; if (!this._tcLv) return;
-    const m = this._qMode(); lv ||= this._pb ? this._pbCur?.lv || 'hd' : fccLvPick(m, this._tcLv); const l = lv === 'hd' ? 'HD' : lv + 'p';
+    const m = this._qMode(); lv ||= this._pb ? (this._pbCur?.abr ? this._abrName : this._pbCur?.lv) || 'hd' : fccLvPick(m, this._tcLv); if (lv === 'abr') lv = this._abrName || '540'; const l = lv === 'hd' ? 'HD' : lv + 'p';
     b.textContent = m === 'auto' ? `${T('qauto')} ${l}` : m === 'hd' ? 'HD' : `SD ${l}`; b.title = T('recQ'); }
   async _seek(t, force) { this._pbUserPaused = false;
     const now = Date.now() / 1000; if (t >= now - 5) return this._goLive();
     t = Math.max(t, now - 86400 * 30);
     if (!force) { const m = this._mediaAt(t); if (m != null) { this.pbV.currentTime = m; this._tlHead(); this._showUi(this._tlDragging()); return; } }   // already loaded: just seek, no reload
     const k = this._pbKey = {}, st = this._pbSt = { k, t: Math.round(t), at: performance.now() };   // timings of this tap (fccTlPerf / localStorage fcc_debug)
-    // keep a picture on screen instead of black while the next piece loads: the last recorded frame, or (coming from live) a dimmed live frame
-    { const c = this.shadowRoot.querySelector('canvas.pbf'), pv = this.pbV;
-      const draw = el => { const w = el.videoWidth || el.naturalWidth, h = el.videoHeight || el.naturalHeight; if (!w || !h) return false;
-        try { c.width = w; c.height = h; c.getContext('2d').drawImage(el, 0, 0); return true; } catch (_) { return false; } };
-      if (this._pb) { if (pv.readyState >= 2 && draw(pv)) this.box.classList.remove('pbdim'); this.box.classList.add('pbfz'); }   // no new frame → keep the previous freeze
-      else { const ok = [this.hdV, this.subV, this.img].some(el => (el.tagName !== 'VIDEO' || el.readyState >= 2) && draw(el));
-        this.box.classList.toggle('pbfz', ok); this.box.classList.toggle('pbdim', ok); } }
-    if (!this._pb) { this._stopAll(); clearInterval(this._hdChk); fccBusy(this, true); if (this._snapI) { const i = this._snapI; this._snapI = null; i.onload = null; i.src = ''; }   // a full-size picture still downloading competes with the recording
-      this.box.classList.add('pb'); this._setOff(false); if (this._popK) this._pop(null); }
-    this._pb = { t0: this.eng?.starter ? t : Math.floor(t) }; this._audio(); this._tlHead(); this.box.classList.add('wait'); this._showUi(this._tlDragging());   // pinned only while a finger is on the timeline
-    const fmt = x => new Date(x * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + (new Date(x * 1000).toDateString() !== new Date().toDateString() ? ' · ' + fullDate(x) : '');
-    const pbt = this.shadowRoot.querySelector('.pbt'); pbt.classList.remove('msg'); pbt.textContent = `${T('recLoad')} · ${fmt(t)}`;
-    const end = Math.min(Math.floor(now), Math.floor(t) + 3600), st0 = this.eng.starter ? Math.min(end, t + this.eng.starter) : 0;
     const nx = this._pbNext; this._pbNext = null; const pre = nx && t >= nx.req - 30 && t <= nx.pb.t + 1.5 ? nx : null;   // nothing recorded between the asked time and the preloaded piece
     if (nx && !pre) this._pbDrop(nx);   // a preload for another moment: stop it (it would keep downloading next to this one)
+    const was = !!this._pb;
+    // keep a picture on screen while the next piece loads. Playing already: the current video stays on screen (paused) until the next one
+    // shows its first frame (Android hands back a grey / empty image when a video is copied to a canvas — that was the grey flash).
+    // Coming from live: a dimmed live frame on the canvas, then the still of the moment
+    if (was) { if (!pre) { this.pbV.pause(); this.box.classList.remove('pbfz', 'pbdim'); } }
+    else { const c = this.shadowRoot.querySelector('canvas.pbf'), pv = this.pbV;
+      const draw = el => { const w = el.videoWidth || el.naturalWidth, h = el.videoHeight || el.naturalHeight; if (!w || !h) return false;
+        try { c.width = w; c.height = h; c.getContext('2d').drawImage(el, 0, 0); return true; } catch (_) { return false; } };
+      const ok = [this.img, this.hdV, this.subV].some(el => (el.tagName !== 'VIDEO' || el.readyState >= 2) && draw(el));   // the snapshot image first (no video readback)
+      this.box.classList.toggle('pbfz', ok); this.box.classList.toggle('pbdim', ok); }
+    if (!this._pb) { this._stopAll(); clearInterval(this._hdChk); fccBusy(this, true); if (this._snapI) { const i = this._snapI; this._snapI = null; i.onload = null; i.src = ''; }   // a full-size picture still downloading competes with the recording
+      this.box.classList.add('pb'); this._setOff(false); if (this._popK) this._pop(null); }
+    this._pb = { t0: this.eng?.starter ? t : Math.floor(t) }; this._audio(); this._tlHead(); if (!pre) this.box.classList.add('wait'); this._showUi(this._tlDragging());   // pinned only while a finger is on the timeline; a ready next piece: no spinner flash
+    const fmt = x => new Date(x * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + (new Date(x * 1000).toDateString() !== new Date().toDateString() ? ' · ' + fullDate(x) : '');
+    const pbt = this.shadowRoot.querySelector('.pbt'); if (!pre) { pbt.classList.remove('msg'); pbt.textContent = `${T('recLoad')} · ${fmt(t)}`; }
+    const end = Math.min(Math.floor(now), Math.floor(t) + 3600), st0 = this.eng.starter ? Math.min(end, t + this.eng.starter) : 0;
     if (!pre && this.eng.tcLevels && this._tcLv === undefined) this._tcLv = await this.eng.tcLevels(); if (this._pbKey !== k) return;
-    const lv = fccLvPick(this._qMode(), this._tcLv); st.lv = lv;
+    const lv = this._lvFor(); st.lv = lv;
     if (!pre && this._tcLv && this.eng.frame) this.eng.frame(t).then(src => { if (this._pbKey !== k || st.frame) return; const i = new Image();   // the still first, whatever the link
       i.onload = () => { if (this._pbKey !== k || st.frame) return; const c = this.shadowRoot.querySelector('canvas.pbf'); c.width = i.naturalWidth; c.height = i.naturalHeight;
         c.getContext('2d').drawImage(i, 0, 0); this.box.classList.add('pbfz'); this.box.classList.remove('pbdim'); st.still = performance.now(); }; i.src = src; }, () => {});   // the light stream: no short starter (its first 2 s come in ~1 s), 30 s pieces (a level change at each)
-    let pb = null, bad = null; try { bad = await this.eng.check(); if (!bad) pb = pre ? pre.pb : await this.eng.playback(t, lv !== 'hd' ? Math.min(end, t + 30) : st0 && st0 < end - 5 ? st0 : end, st, lv); } catch (e) { console.warn('fast-camera-card playback', e); bad = `${T('error')}: ${e.message || e.code || e}`; }
+    let pb = null, bad = null; try { bad = await this.eng.check(); if (!bad) pb = pre ? pre.pb : await this.eng.playback(t, lv === 'abr' ? end : lv !== 'hd' ? Math.min(end, t + 30) : st0 && st0 < end - 5 ? st0 : end, st, lv); } catch (e) { console.warn('fast-camera-card playback', e); bad = `${T('error')}: ${e.message || e.code || e}`; }
     if (this._pbKey !== k) { if (pb && !pre) this.eng.drop(pb); return; }
     { const prev = this._pbCur; this._pbCur = pb; if (prev && prev !== pb) this.eng.drop(prev); this._pqUi(); }   // the previous piece's encoder can stop
-    if (!pb) { this.box.classList.remove('pbfz', 'pbdim'); this._pbHls?.destroy(); this._pbHls = null; { const v = this.pbV; v.onended = v.ontimeupdate = v.onplaying = v.onloadedmetadata = null; v.removeAttribute('src'); v.load(); } pbt.classList.add('msg'); pbt.textContent = bad || `${T('noRec')} · ${fmt(t)}`; this.box.classList.remove('wait');
+    if (!pb) { this.box.classList.remove('pbfz', 'pbdim'); this._pbOldDone(); this._pbHls?.destroy(); this._pbHls = null; { const v = this.pbV; v.onended = v.ontimeupdate = v.onplaying = v.onloadedmetadata = null; v.removeAttribute('src'); v.load(); } pbt.classList.add('msg'); pbt.textContent = bad || `${T('noRec')} · ${fmt(t)}`; this.box.classList.remove('wait');
       return; }   // stay on the chosen time (history browsing); LIVE / another point on the timeline moves on
     if (pb.t > t + 1) { const t2 = pb.t; pbt.textContent = `${fmt(t)} — ${T('jump')} ${fmt(t2)}`; pbt.classList.add('msg'); setTimeout(() => { if (this._pbKey === k) pbt.classList.remove('msg'); }, 3500);   // keep the hint readable after playback starts
       this._pb.t0 = this.eng?.starter ? pb.t : Math.floor(pb.t); }
-    st.short = !pre && lv === 'hd' && !!st0 && st0 < end - 5; if (!pre) this._pbAt = { k, at: st.at };
+    st.short = !pre && lv === 'hd' && !!st0 && st0 < end - 5; if (pb.abr) this._abrName = null; if (!pre) this._pbAt = { k, at: st.at };
     t = pb.t; this._pb.map = pb.map; const lastM = pb.map?.[pb.map.length - 1], endW = lastM ? lastM[0] + lastM[2] : null; const url = pb.url, off = Math.max(0, pb.offset || 0);   // a whole file (Reolink): start inside it
     if (pre && pre === nx && this._pbKey === k) {   // the next piece is already loaded in the background element: swap, no wait
       this._pbAt = { k, at: pre.at, done: pre.done }; this.pbQ.onprogress = null;
-      const old = this.pbV; old.onended = old.ontimeupdate = old.onplaying = old.onloadedmetadata = old.onpause = null; old.pause(); this._pbHls?.destroy(); this._pbHls = pre.hls;
-      old.removeAttribute('src'); old.load(); old.classList.replace('pbv', 'pbq'); this.pbQ.classList.replace('pbq', 'pbv'); this.pbV = this.pbQ; this.pbQ = old;
+      const old = this.pbV; this._pbHide(old, this._pbHls); this._pbHls = pre.hls;   // the last frame stays on screen until the next piece shows its first
+      this.pbQ.classList.replace('pbq', 'pbv'); this.pbQ.classList.add('pbnew'); this.pbV = this.pbQ; this.pbQ = old;
       const v = this.pbV; v.onplaying = null; st.pre = true; return this._pbRun(k, v, endW, end); }
     if (pre) this._pbDrop(pre);
-    const v = this.pbV; this._pbHls?.destroy(); this._pbHls = null;
+    let v = this.pbV;
+    if (was && v.readyState >= 2) { this._pbHide(v, this._pbHls); this._pbHls = null; v = this.pbQ;   // load into the other element; this one stays visible (paused) meanwhile
+      v.classList.replace('pbq', 'pbv'); v.classList.add('pbnew'); this.pbQ = this.pbV; this.pbV = v; }
+    else { this._pbOldDone(); this._pbHls?.destroy(); this._pbHls = null; }
     const Hls = pb.kind !== 'hls' || fccNativeHls(v) ? null : await loadHls().catch(() => null);
     if (this._pbKey !== k) return;
     st.pre = !!pre; st.hlsjs = !!Hls; st.mod = performance.now();
@@ -1811,7 +1830,11 @@ class FastCameraCard extends HTMLElement {
     const other = why => { if (this._pbKey !== k || st.frame || st.swapped) return; const nat = !Hls; if (nat ? !window.MediaSource && !window.ManagedMediaSource : !v.canPlayType('application/vnd.apple.mpegurl')) return;
       st.swapped = why; console.warn(`fast-camera-card: recording — ${why}, switching to ${nat ? 'hls.js' : 'the built-in player'}`); FCC_PLAYER = nat ? 'hlsjs' : 'native'; v.onerror = null; this._seek(st.t); };
     setTimeout(() => other('no picture in 12 s'), 12000); v.onerror = () => { st.err ||= 'media ' + (v.error?.code || ''); other(st.err); };
-    if (Hls && Hls.isSupported()) { const hls = this._pbHls = new Hls(pb.live ? { ...FCC_HLS, startPosition: 0 } : FCC_HLS);   // a growing (EVENT) playlist: from its start, not its end
+    const abrCfg = () => { const L = pb.levels, i = Math.max(0, L.indexOf(this._qMode() === 'hd' ? 'hd' : fccLvPick(this._qMode() === 'sd' ? 'sd' : 'auto', L.filter(x => x !== 'hd'))));
+      return { ...FCC_HLS, startLevel: i, testBandwidth: false, abrEwmaDefaultEstimate: fccBw() || 1.2e6, abrBandWidthFactor: 0.8, abrBandWidthUpFactor: 0.6, abrEwmaFastVoD: 2, abrEwmaSlowVoD: 5, maxBufferLength: 20 }; };   // start light, up as the buffer allows
+    if (Hls && Hls.isSupported()) { const hls = this._pbHls = new Hls(pb.abr ? abrCfg() : pb.live ? { ...FCC_HLS, startPosition: 0 } : FCC_HLS);   // a growing (EVENT) playlist: from its start, not its end
+      if (pb.abr) { hls.on(Hls.Events.MANIFEST_PARSED, () => this._abrApply(true));
+        hls.on(Hls.Events.LEVEL_SWITCHED, (_, d) => { this._abrName = pb.levels[d.level]; this._pqUi(); }); }
       if (pb.live) hls.on(Hls.Events.LEVEL_LOADED, (_, d) => { if (d.details && !d.details.live) pb.fin = true; });
       hls.on(Hls.Events.ERROR, (_, d) => { st.err ||= d.details; if (d.fatal) other('hls.js ' + d.details); });
       hls.on(Hls.Events.MANIFEST_LOADED, () => { st.manifest ??= performance.now(); });
@@ -1826,7 +1849,7 @@ class FastCameraCard extends HTMLElement {
     const endW = () => { const m = this._pbKey === k && this._pb?.map, l = m?.[m.length - 1]; return l ? l[0] + l[2] : endW0; };   // grows once the real length is known
     this._audio(); v.playbackRate = this._rate || 1;
     v.onplaying = () => { if (this._pbKey !== k) return; v.playbackRate = this._rate || 1; this._ppIcon();
-      const shown = () => { if (this._pbKey !== k) return; this.box.classList.remove('wait', 'pbfz', 'pbdim'); this._pbStat(k); };
+      const shown = () => { if (this._pbKey !== k) return; this.box.classList.remove('wait', 'pbfz', 'pbdim'); this._pbOldDone(); this._pbStat(k); };
       if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => requestAnimationFrame(shown)); else { const t0 = v.currentTime, f = () => { if (v.currentTime > t0 + 0.05) { v.removeEventListener('timeupdate', f); shown(); } }; v.addEventListener('timeupdate', f); } };
     v.onpause = () => this._ppIcon();
     // the next piece is loaded only once this one is fully downloaded: a Reolink camera serves one recording at a time
@@ -1835,7 +1858,7 @@ class FastCameraCard extends HTMLElement {
       const b = v.buffered, cp = this._pbCur, len = cp?.map?.reduce((x, m) => x + m[2], 0) || 0;
       if (!this._pbNext && v.duration > 0 && b.length && b.end(b.length - 1) >= v.duration - 0.3 && (!cp?.live || cp.fin || v.currentTime > len - 15)) this._pbPre(k, endW()); };   // light stream: once HA has encoded it all
     // a stall on a slow link: the link estimate drops below this level and, in Auto / SD, the rest plays in a lighter level from here
-    v.onwaiting = () => { if (this._pbKey !== k || !this._pbSt?.frame || !this._tcLv || this._qMode() === 'hd') return; clearTimeout(this._stallT);
+    v.onwaiting = () => { if (this._pbKey !== k || !this._pbSt?.frame || !this._tcLv || this._qMode() === 'hd' || this._pbCur?.abr) return;   // (the multi-quality player steps down itself) clearTimeout(this._stallT);
       this._stallT = setTimeout(() => { if (this._pbKey !== k || v.readyState >= 3 || v.paused || v.ended) return; const cur = this._pbCur?.lv || 'hd';
         fccBwSet(Math.min(fccBw() ?? Infinity, FCC_LV[cur] * 1000) * 0.4); if (fccLvPick(this._qMode(), this._tcLv) !== cur) { this._pqUi(); this._seek(this._pbNow() ?? this._pb.t0, true); } }, 2000); };
     v.onended = () => { if (this._pbKey === k) this._seek(Math.max(this._pbNow() ?? this._pb.t0, endW() ?? 0) + (this.eng?.starter ? 0 : 1)); };   // Frigate pieces are cut exactly: no 1 s step   // next piece / file, or live once we reach now
@@ -1847,14 +1870,14 @@ class FastCameraCard extends HTMLElement {
     (this._pbLog ||= []).push(r); if (this._pbLog.length > 30) this._pbLog.shift();
     let dbg = false; try { dbg = !!localStorage.getItem('fcc_debug'); } catch (_) {} if (dbg) console.info('fast-camera-card tap→frame', r); }
   async _pbPre(k, endW) {
-    if (endW == null || this._pbNext || this._pbPreK === k) return; this._pbPreK = k;
+    if (endW == null || this._pbNext || this._pbPreK === k || this._pbOld) return; this._pbPreK = k;   // (the other element still shows the previous piece)
     const req = this.eng?.starter ? Math.max(this._pbNow() ?? 0, endW) - 0.05 : Math.floor(Math.max(this._pbNow() ?? 0, endW)) + 1, now = Date.now() / 1000;   // Frigate: right at this piece's last key frame → the next one starts where this ends
     if (req >= now - 5 || endW - (this._pb?.t0 ?? endW) > 900) return;   // long piece (Frigate hour) or reaching live: nothing to preload
     // Frigate: the next piece is as long as the link can fetch while this one plays (pieces load one after another, each must be
     // ready before the current one ends): 4 s pieces on a link barely faster than the recording, the rest of the hour once it is fast
     // Auto: the level of the next piece follows the link (up when it got better, down when worse); the light stream comes in 60 s pieces
-    const lv = fccLvPick(this._qMode(), this._tcLv), cp = this._pbCur, hdR = cp?.live ? (fccBw() ?? 0) / (FCC_LV.hd * 1000) : null;
-    const cur = endW - (this._pb?.t0 ?? endW), r = hdR ?? (this._pbR || 1), len = lv !== 'hd' ? 60 : !this.eng?.starter ? 3600 : r >= 1.5 && cur >= 10 / r + 2 ? 3600 : Math.max(4, Math.min(60, Math.floor(cur * r * 0.8)));
+    const lv = this._lvFor(), cp = this._pbCur, hdR = cp?.live ? (fccBw() ?? 0) / (FCC_LV.hd * 1000) : null;
+    const cur = endW - (this._pb?.t0 ?? endW), r = hdR ?? (this._pbR || 1), len = lv === 'abr' ? 3600 : lv !== 'hd' ? 60 : !this.eng?.starter ? 3600 : r >= 1.5 && cur >= 10 / r + 2 ? 3600 : Math.max(4, Math.min(60, Math.floor(cur * r * 0.8)));
     const nx = { k, req, at: performance.now() };
     let pb = null; try { pb = await this.eng.playback(req, Math.min(Math.floor(now), req + len), null, lv); } catch (_) {}
     if (!pb || this._pbKey !== k || this._pbNext) { if (pb) this.eng.drop(pb); return; }
@@ -1867,6 +1890,11 @@ class FastCameraCard extends HTMLElement {
     q.onloadedmetadata = () => { if (!pb.live) fccFitMap(pb.map, q.duration); if (off > 0.5) q.currentTime = Math.min(off, Math.max(0, (q.duration || off) - 0.5)); else if (pb.live && q.currentTime > 1) q.currentTime = 0; };
     q.onplaying = () => q.pause(); q.play().catch(() => {});   // decode the first frames, then wait
     this._pbNext = Object.assign(nx, { pb, hls }); }
+  // the piece being replaced: stays on screen (paused, its player attached) until the next one has a frame — then _pbOldDone clears it
+  _pbHide(el, hls) { this._pbOldDone(); el.onended = el.ontimeupdate = el.onplaying = el.onloadedmetadata = el.onpause = el.onwaiting = el.onerror = el.onprogress = null; el.pause();
+    el.classList.replace('pbv', 'pbold'); this._pbOld = { el, hls }; }
+  _pbOldDone() { this.pbV?.classList.remove('pbnew'); const o = this._pbOld; if (!o) return; this._pbOld = null; o.hls?.destroy();
+    o.el.removeAttribute('src'); o.el.load(); o.el.classList.replace('pbold', 'pbq'); }
   _pbDrop(n) { if (this._pbNext === n) this._pbNext = null; n?.hls?.destroy(); if (n?.pb && n.pb !== this._pbCur) this.eng?.drop(n.pb); const q = this.pbQ; q.onplaying = q.onloadedmetadata = q.onprogress = null; q.pause(); q.removeAttribute('src'); q.load(); }
   // sound follows what is on screen (like YouTube / UniFi Protect): the recording while one plays, else the live stream — never both;
   // the Document PiP window, when open, is the only one with sound (_dpUi)
@@ -1876,7 +1904,7 @@ class FastCameraCard extends HTMLElement {
     if (this.vv) this.vv.muted = this.muted || !clip; }
   _goLive(quiet) {
     this.shadowRoot.querySelector('.evc')?.classList.remove('on');
-    this._pbKey = null; if (this._pbNext) this._pbDrop(this._pbNext); if (this._pbCur) { this.eng?.drop(this._pbCur); this._pbCur = null; } clearTimeout(this._stallT); this._pbHls?.destroy(); this._pbHls = null; const v = this.pbV; v.onended = v.ontimeupdate = v.onplaying = v.onloadedmetadata = null; v.removeAttribute('src'); v.load();
+    this._pbKey = null; this._pbOldDone(); if (this._pbNext) this._pbDrop(this._pbNext); if (this._pbCur) { this.eng?.drop(this._pbCur); this._pbCur = null; } clearTimeout(this._stallT); this._pbHls?.destroy(); this._pbHls = null; const v = this.pbV; v.onended = v.ontimeupdate = v.onplaying = v.onloadedmetadata = null; v.removeAttribute('src'); v.load();
     const was = !!this._pb; this._pb = null; if (was) fccBusy(this, false); this.box.classList.remove('pb', 'pbfz', 'pbdim'); this._tlHead(); this._audio();
     this._rate = 1; v.playbackRate = 1; { const rb = this.shadowRoot.querySelector('[data-t=rate]'); if (rb) rb.textContent = '1×'; }   // back to live → playback speed resets to 1×
     if (was && !quiet) { this._start(); this._showUi(); } else if (was) { this._snapshot(false); this._startSub(); this.ui.classList.remove('on'); clearTimeout(this._uit); }   // quiet = closing: don't leave controls pinned
