@@ -13,12 +13,12 @@ Back in the Home Assistant app, and a double tap opens the pinch popup.
 
 ### Fixed
 - Back closes a popup every time, also one opened with a pinch right after closing the previous one with Back. Before, Back could send the Home Assistant app to the background.
-- Live HD of a camera that is not in Frigate (a Reolink main stream) now also works over mobile data. When WebRTC and Home Assistant's HLS show no picture, Home Assistant sends a 720p copy made by the Fast Camera server. If that does not work either (the server already runs 2 copies), the popup stays on SD for 2 minutes and says why, with no endless loading bar. The quality button still forces HD.
+- Live HD of a camera that is not in Frigate (a Reolink main stream) now also works over mobile data. When WebRTC and Home Assistant's HLS show no picture, Home Assistant sends a 720p copy made by the Fast Camera server. If that does not work either (the server already runs 2 copies), the popup stays on SD for 2 minutes and says why, with no endless loading bar. Choosing Original in the quality menu still forces it.
 - The expanded view shows the whole picture: on phones with gesture navigation it was taller than the picture, so the sides were cut off (the camera name in the corner too).
 
 ### Changed
 - A double tap opens the same popup as a pinch, with the timeline and the buttons.
-- The quality menu has a choice for each way: Auto, HD (the camera's original, full quality), 720p (the copy made by the Fast Camera server, for cameras not in Frigate) and SD. A quality chosen by hand is kept, with no automatic fallback. Auto goes back to the original on every new open after 2 minutes, so on Wi-Fi it shows full quality.
+- The quality menu has a choice for each way: Auto, Original (the camera's own full quality; the status shows its size, e.g. Original 2560×1920), 720p (the copy made by the Fast Camera server, for cameras not in Frigate) and SD. A quality chosen by hand is kept, with no automatic fallback. Auto goes back to the original on every new open after 2 minutes, so on Wi-Fi it shows full quality.
 
 ## 1.33.5 — 07.12.2026
 
