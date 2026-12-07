@@ -1654,6 +1654,8 @@ class FastCameraCard extends HTMLElement {
   // quality: auto = sub-stream on the tile, HD when opened (drops to SD on a slow link); hd = HD everywhere, no fallback; sd = sub-stream only
   get _qual() { return this._q || 'auto'; }
   _wantHd() { return this._qual === 'hd' || (this._qual !== 'sd' && (this.isFull || !!this._pipHd)); }   // picture-in-picture counts as an opened view
+  // a quality picked by hand lasts while the view is open: closing it goes back to the card's default (Auto unless quality / rec_quality say otherwise)
+  _qReset() { this._qOver = null; try { sessionStorage.removeItem('fcc_q'); sessionStorage.removeItem(this._qKey()); } catch (_) {} const q = this._q; this._qInit(); if (q !== this._q && !this._wantHd()) this.hd?.stop(); }
   _qKey() { return 'fcc-quality:' + (this.c.entity || this.c.sd || this.c.rtsp || ''); }
   _qUi() { const r = this.shadowRoot; r.querySelectorAll('.mq [data-a]').forEach(b => b.classList.toggle('on', b.dataset.a === 'q' + this._qual));
     this.box.classList.toggle('nohd', !this.hd || this._hdSpec === this._sdSpec); this.box.classList.toggle('no720', !(this.hd instanceof ChainStream)); this._menuVis(); }
@@ -1726,7 +1728,7 @@ class FastCameraCard extends HTMLElement {
     this._tinyChk();
     if (m === 'tile' && this._pb) this._goLive(true);
     if (m !== 'tile' && prev === 'tile') this._tlLoad();
-    if (m === 'tile') { clearInterval(this._hdChk); clearInterval(this._tlIv); if (!this._wantHd()) this.hd?.stop(); /* HD in picture-in-picture keeps going */ this._st(''); this._ld(); document.removeEventListener('keydown', this._esc || (() => {})); return; }
+    if (m === 'tile') { this._qReset(); clearInterval(this._hdChk); clearInterval(this._tlIv); if (!this._wantHd()) this.hd?.stop(); /* HD in picture-in-picture keeps going */ this._st(''); this._ld(); document.removeEventListener('keydown', this._esc || (() => {})); return; }
     this._esc = this._esc || (e => { if (e.key !== 'Escape') return; if (this.view.classList.contains('on')) this._closeView(); else if (this.gal.classList.contains('on')) this._closeMedia(); else this._setMode('tile'); }); document.addEventListener('keydown', this._esc);
     if (prev === 'tile' && !this.hd?.live) this._startHd();   // sub keeps playing until HD has a frame (forced HD is already on)
   }
