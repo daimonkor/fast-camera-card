@@ -1,0 +1,8 @@
+#!/bin/sh
+# A commit that changed the card or the integration -> refresh the "Unreleased" draft in CHANGELOG.md.
+# The draft stays uncommitted and goes in with the release commit.
+root=$(git rev-parse --show-toplevel)
+if git diff-tree --no-commit-id --name-only -r HEAD -- . ':(exclude)CHANGELOG.md' ':(exclude)tests' ':(exclude)tools' ':(exclude).githooks' ':(exclude).github' | grep -q .; then
+  python3 "$root/tools/changelog.py" draft || echo "changelog draft: error (the commit is fine)"
+fi
+exit 0

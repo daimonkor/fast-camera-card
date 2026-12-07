@@ -1,0 +1,11 @@
+#!/bin/sh
+# A commit that changes the card or the integration without a type -> a warning (does not block):
+# the type decides whether the item goes into CHANGELOG.md and where.
+if git diff --cached --name-only -- . ':(exclude)CHANGELOG.md' ':(exclude)tests' ':(exclude)tools' ':(exclude).githooks' ':(exclude).github' | grep -q .; then
+  if ! head -1 "$1" | grep -Eq '^(feat|fix|change|perf|remove|release|chore|refactor|docs|test|ci|build|style)(\([^)]*\))?!?: '; then
+    echo "⚠ No commit type. For CHANGELOG.md write it the way a user reads it:" >&2
+    echo "  feat: …  fix: …  change: …   (chore/refactor/docs/test — not in the CHANGELOG)" >&2
+    echo "  Without a type the item is sorted by its words; to fix: git commit --amend" >&2
+  fi
+fi
+exit 0

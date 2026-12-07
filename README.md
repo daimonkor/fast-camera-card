@@ -292,3 +292,8 @@ and it stops working once the port is closed. Use it only on a trusted LAN; the 
 - The version is `FCC_VERSION` at the top of `fast-camera-card.js`, the same in `custom_components/fast_camera/manifest.json` and `const.py`
   (the release checks it). Pushing `main` to the `release` branch makes a GitHub Action publish release `v<FCC_VERSION>` with `fast_camera.zip`
   (the integration with the card inside, in `www/`), and HACS offers the update. Without a version bump no release is made.
+- Release notes live in [CHANGELOG.md](CHANGELOG.md): the version's section becomes the GitHub release text that Home Assistant
+  and HACS show in the update dialog (no section, no release). Commit subjects carry a type the way a user reads them:
+  `feat:` (Added), `fix:` (Fixed), `change:` / `perf:` (Changed); `chore/refactor/docs/test/ci:` stay out.
+  `tools/install_hooks.sh` turns on hooks that keep an "Unreleased" draft from commits; `python3 tools/changelog.py release X.Y.Z`
+  makes it the version section and sets the version in all three files, then reread it, write the summary line and commit `release: X.Y.Z`.
