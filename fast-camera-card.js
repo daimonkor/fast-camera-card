@@ -1772,15 +1772,6 @@ class FastCameraCard extends HTMLElement {
     cx ??= w / 2; cy ??= h / 2; const k = s / z.s; z.x = cx - (cx - z.x) * k; z.y = cy - (cy - z.y) * k; z.s = s;
     if (soft) this._soft(); else this._clamp(); this._apply(); }   // soft: rubber band
   // rubber band: past an edge the picture follows the finger at 30 % (springs back on release — _settle)
-  // the picture as shown: source size and its scale / offset inside the stage (tile = cover, open views = contain)
-  _picFit() { const v = this._curVideo(), src = v?.videoWidth ? v : this.img; const sw = src.videoWidth || src.naturalWidth, sh = src.videoHeight || src.naturalHeight; if (!sw || !sh) return null;
-    const W = this.stage.clientWidth, H = this.stage.clientHeight, cover = getComputedStyle(src).objectFit === 'cover', k = cover ? Math.max(W / sw, H / sh) : Math.min(W / sw, H / sh);
-    return { k, ox: (W - sw * k) / 2, oy: (H - sh * k) / 2 }; }
-  // tile → popup in one pinch: the picture point under the fingers and its on-screen size carry over (no jump back to the letterboxed 1×)
-  _picAt(p, f) { const q = this._picFit(); if (!q) return null; const z = this.z;
-    return { u: ((p.x - z.x) / z.s - q.ox) / q.k, v: ((p.y - z.y) / z.s - q.oy) / q.k, px: q.k * z.s * f }; }   // px: screen px per source px
-  _picPut(u, p) { const q = this._picFit(); if (!q) return; const s = Math.min(8, Math.max(1, u.px / q.k));
-    this.z = { s, x: p.x - s * (q.ox + u.u * q.k), y: p.y - s * (q.oy + u.v * q.k) }; this._clamp(); this._apply(); }
   _soft() { const h = { ...this.z }; this._clamp(h); this.z.x = h.x + (this.z.x - h.x) * 0.3; this.z.y = h.y + (this.z.y - h.y) * 0.3; }
   _stopAnim() { cancelAnimationFrame(this._zAf); this._zAf = 0; }
   // animate the zoom to z1 (ease-out); used for the spring-back and the double-tap reset
@@ -1826,7 +1817,9 @@ class FastCameraCard extends HTMLElement {
       if (b.length >= 2 && a.length >= 2) { moved = true; pan = false;
         const d0 = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), d1 = Math.hypot(b[0].x - b[1].x, b[0].y - b[1].y);
         // pinch-out on a tile: open the zoom view (all available height, HD starts loading) and keep zooming from there
-        if (tile()) { if (d1 / d0 > 1.1 && this.c.pinch_popup) { const m = L(mid(b)), u = this._picAt(m, d1 / d0); this._setMode('zoom'); if (u) this._picPut(u, L(mid(b))); rebase(); } return; }   // no zoom on the tile itself
+        // the pinch that opens the popup only opens it: the whole frame at 1×; zooming starts with the next pinch
+        if (tile()) { if (d1 / d0 > 1.1 && this.c.pinch_popup) { this._setMode('zoom'); this._zOpen = true; rebase(); } return; }   // no zoom on the tile itself
+        if (this._zOpen) return;
         // the picture stays under the fingers: the point between them at the start follows the point between them now,
         // so moving both fingers pans while they pinch (Reolink / phone galleries). Past 8× / under 1× it gives like rubber.
         const c0 = L(mid(a)), c1 = L(mid(b)); let sc = start.z.s * d1 / d0;
@@ -1838,7 +1831,7 @@ class FastCameraCard extends HTMLElement {
         if (this.z.s > 1.01) { if (Math.abs(dx) + Math.abs(dy) > 4) moved = pan = true;
           this.z.x = start.z.x + dx; this.z.y = start.z.y + dy; this._soft(); this._apply();
           const t = performance.now(); trail.push({ t, x: b[0].x, y: b[0].y }); while (trail.length > 2 && t - trail[0].t > 100) trail.shift(); } } });
-    const up = e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); const wasPan = pan && pts.size === 0, tr = trail; rebase();
+    const up = e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); if (!pts.size && this._zOpen) { this._zOpen = false; rebase(); return; } const wasPan = pan && pts.size === 0, tr = trail; rebase();
       if (pts.size === 0 && moved) { const f = tr[0], l = tr[tr.length - 1], dt = l && f ? l.t - f.t : 0;
         const vx = dt > 0 ? (l.x - f.x) / dt : 0, vy = dt > 0 ? (l.y - f.y) / dt : 0, h = { ...this.z }; this._clamp(h);
         const inside = Math.abs(h.x - this.z.x) + Math.abs(h.y - this.z.y) < 0.5 && this.z.s >= 1 && this.z.s <= 8;
@@ -1854,7 +1847,7 @@ class FastCameraCard extends HTMLElement {
     box.addEventListener('touchstart', two, { passive: false }); box.addEventListener('touchmove', two, { passive: false });
     box.addEventListener('pointerup', up);
     // pointercancel = the browser took the gesture (page scroll over a tile): forget the finger, never treat it as a tap
-    box.addEventListener('pointercancel', e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); moved = true; rebase(); if (!pts.size) this._settle(); });
+    box.addEventListener('pointercancel', e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); moved = true; if (!pts.size) this._zOpen = false; rebase(); if (!pts.size) this._settle(); });
     // wheel: trackpad pinch / Ctrl+wheel zooms smoothly (scale follows the gesture, not a fixed step per event — a trackpad
     // fires dozens of events per pinch). On a tile a plain wheel scrolls the page; only a pinch opens the zoom view.
     box.addEventListener('wheel', e => {
