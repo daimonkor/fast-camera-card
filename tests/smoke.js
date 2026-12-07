@@ -101,8 +101,9 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
       ok('popup stays on screen', r.top >= -1 && r.bottom <= vh + 1, `y ${Math.round(r.top)}–${Math.round(r.bottom)} of ${Math.round(vh)}`);
       const vw = window.visualViewport?.width || innerWidth, full = r.height >= vh * 0.9 - 2 || r.width >= vw * 0.96 - 2;
       ok('popup is centred on screen', (Math.abs(r.left + r.width / 2 - vw / 2) < 3 && Math.abs(r.top + r.height / 2 - vh / 2) < 3), `centre ${Math.round(r.left + r.width / 2)},${Math.round(r.top + r.height / 2)} vs ${Math.round(vw / 2)},${Math.round(vh / 2)}`); }
+    await sleep(250);   // the popup's opening animation (scale .96 → 1, 180 ms) is over
     { const r = box.getBoundingClientRect(), vw = window.visualViewport?.width || innerWidth, vh = window.visualViewport?.height || innerHeight, phone = vw <= 600 && vh > vw;
-      ok('popup is a player over the page (phone: full width; else ≤ 96% × 90%)', (phone ? Math.abs(r.width - vw) < 2 : r.width <= vw * 0.96 + 2) && r.height <= vh * 0.9 + 2, `${Math.round(r.width)}×${Math.round(r.height)} of ${Math.round(vw)}×${Math.round(vh)}`); }
+      ok('popup is a player over the page (phone: the whole screen; else a window ≤ 70% × 80%)', phone ? Math.abs(r.width - vw) < 2 && Math.abs(r.height - vh) < 2 : r.width <= Math.min(vw * 0.7, 1000) + 2 && r.height <= vh * 0.8 + 2, `${Math.round(r.width)}×${Math.round(r.height)} of ${Math.round(vw)}×${Math.round(vh)}`); }
     ok('the opening pinch only opens the popup (whole frame at 1×)', c.z.s === 1, c.z.s.toFixed(2));
     { const r = box.getBoundingClientRect(), st = c.stage.getBoundingClientRect();
       ok('zoomed picture is clipped by the popup', getComputedStyle(box).overflow === 'hidden' && st.left <= r.left + 1 && st.right >= r.right - 1, `popup ${Math.round(r.width)} px, picture ${Math.round(st.width)} px`); }
