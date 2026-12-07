@@ -182,12 +182,15 @@ const loadHls = () => HLSJS ||= (window.Hls?.isSupported ? Promise.resolve(windo
 // recordings: start fast on a slow link — fetch the first piece while the video element is still being set up, keep 30 s ahead (not 60:
 // the buffer competes with a seek's first piece on 4G), drop what was watched long ago
 const FCC_HLS = { maxBufferLength: 20, maxMaxBufferLength: 40, backBufferLength: 30, startFragPrefetch: true, testBandwidth: false };
-// recordings go through hls.js wherever the browser has MediaSource — also where it could play HLS itself (new desktop Chrome, Android):
-// the built-in player downloads whole pieces (two, often) before the first frame, hls.js one. Built-in HLS only without MediaSource (iPhone, HA app WebView on Apple)
 // a piece's map (wall time ↔ media time) stretched to the media's real length
 const fccFitMap = (m, dur) => { if (!m?.length || !(dur > 0) || !isFinite(dur)) return; const l = m[m.length - 1];
   if (m.length === 1) l[2] = dur; else if (dur > l[1] + l[2]) l[2] += dur - (l[1] + l[2]); };
-const fccNativeHls = v => !window.MediaSource && !!v.canPlayType('application/vnd.apple.mpegurl');
+// recordings: the browser's own HLS player where it has one (Safari, iPhone, Android, new desktop Chrome — the pieces are short now, it
+// fetches one at a time), hls.js elsewhere. If the chosen player fails (fatal error / no frame in 12 s) the other one takes over for this page.
+// localStorage fcc_player = native | hlsjs forces one (tests)
+let FCC_PLAYER = null; try { FCC_PLAYER = localStorage.getItem('fcc_player'); } catch (_) {}
+const fccNativeHls = v => { const can = !!v.canPlayType('application/vnd.apple.mpegurl'); if (!window.MediaSource && !window.ManagedMediaSource) return can;
+  return FCC_PLAYER === 'hlsjs' ? false : can; };
 // two-way audio: browser microphone → go2rtc → camera speaker (RTSP backchannel / ONVIF / Tapo / …).
 // route: a go2rtc stream (Frigate proxy or direct url) with go2rtc's WebSocket signalling, or a camera entity through HA's WebRTC (built-in go2rtc)
 class TalkStream {
@@ -1719,7 +1722,12 @@ class FastCameraCard extends HTMLElement {
     const Hls = pb.kind !== 'hls' || fccNativeHls(v) ? null : await loadHls().catch(() => null);
     if (this._pbKey !== k) return;
     st.pre = !!pre; st.hlsjs = !!Hls; st.mod = performance.now();
+    // the other player once, if this one gives no picture (fatal error, or nothing in 12 s)
+    const other = why => { if (this._pbKey !== k || st.frame || st.swapped) return; const nat = !Hls; if (nat ? !window.MediaSource && !window.ManagedMediaSource : !v.canPlayType('application/vnd.apple.mpegurl')) return;
+      st.swapped = why; console.warn(`fast-camera-card: recording — ${why}, switching to ${nat ? 'hls.js' : 'the built-in player'}`); FCC_PLAYER = nat ? 'hlsjs' : 'native'; v.onerror = null; this._seek(st.t); };
+    setTimeout(() => other('no picture in 12 s'), 12000); v.onerror = () => { st.err ||= 'media ' + (v.error?.code || ''); other(st.err); };
     if (Hls && Hls.isSupported()) { const hls = this._pbHls = new Hls(FCC_HLS);
+      hls.on(Hls.Events.ERROR, (_, d) => { st.err ||= d.details; if (d.fatal) other('hls.js ' + d.details); });
       hls.on(Hls.Events.MANIFEST_LOADED, () => { st.manifest ??= performance.now(); });
       hls.on(Hls.Events.FRAG_LOADED, (_, d) => { if (st.frag) return; st.frag = performance.now(); st.fragKB = Math.round((d.frag?.stats?.loaded || d.stats?.loaded || 0) / 1024); st.fragS = +(d.frag?.duration || 0).toFixed(1); });
       hls.loadSource(url); hls.attachMedia(v); } else v.src = url;
@@ -1743,7 +1751,7 @@ class FastCameraCard extends HTMLElement {
   }
   // one line per tap: tap → segments+signature → hls.js → playlist → first piece → first frame (ms)
   _pbStat(k) { const st = this._pbSt; if (!st || st.k !== k || st.frame) return; st.frame = performance.now();
-    const d = x => x == null ? '-' : Math.round(x - st.at); const r = { t: st.t, segs: d(st.segs), sign: d(st.sign), mod: d(st.mod), manifest: d(st.manifest), frag: d(st.frag), fragKB: st.fragKB, fragS: st.fragS, meta: d(st.meta), frame: d(st.frame), pre: st.pre, hlsjs: st.hlsjs, short: st.short };
+    const d = x => x == null ? '-' : Math.round(x - st.at); const r = { t: st.t, segs: d(st.segs), sign: d(st.sign), mod: d(st.mod), manifest: d(st.manifest), frag: d(st.frag), fragKB: st.fragKB, fragS: st.fragS, meta: d(st.meta), frame: d(st.frame), pre: st.pre, hlsjs: st.hlsjs, short: st.short, err: st.err, swapped: st.swapped };
     (this._pbLog ||= []).push(r); if (this._pbLog.length > 30) this._pbLog.shift();
     let dbg = false; try { dbg = !!localStorage.getItem('fcc_debug'); } catch (_) {} if (dbg) console.info('fast-camera-card tap→frame', r); }
   async _pbPre(k, endW) {
