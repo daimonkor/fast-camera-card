@@ -522,6 +522,15 @@ class FccEngineFrigate extends FccEngineHA {
       : tc ? this.h.callWS({ type: 'fast_camera/transcode', instance_id: this.card.inst, camera: this.card.cam, start: s, end: e, level: lv })
       .catch(e => { console.warn('fast-camera-card: light stream failed, original recording', e); tc = false; return sign(s, e); })   // server part broken → the original
       : this.h.callWS({ type: 'auth/sign_path', path: path(s, e), expires: 3600 });
+    // the multi-quality playlist starts at the recording segment's own start (a key frame there): Frigate cuts a span at the first
+    // key frame after its start, up to 2 s later — that was the 2–4 s step back after a tap. The player then starts at the exact moment
+    if (abr) { const sg = await this._segs(Math.floor(t) - 12, Math.min(now, Math.max(end, Math.floor(t) + 3600))).then(x => x.filter(g => g[1] > t)).catch(() => []);
+      if (st) st.segs = performance.now(); if (!sg.length) return null;
+      const s0 = sg[0][0], t1 = Math.max(t, s0), e1 = Math.min(s0 + 3600, Math.max(end, Math.min(now, t1 + span)));   // a span is at most 1 h (HA refuses longer)
+      const r = await sign(Math.round(s0 * 100) / 100, e1); if (st) st.sign = performance.now();
+      let acc = 0; const map = sg.filter(g => g[0] < e1).map(([a, b]) => { const x0 = Math.max(a, s0), d = Math.max(0, Math.min(b, e1) - x0), m = [x0, acc, d]; acc += d; return m; });
+      if (r.levels) return { url: this.h.hassUrl(r.url), kind: 'hls', t: t1, offset: t1 - s0, map, lv: 'abr', sid: r.sid, abr: true, levels: r.levels };
+      return { url: this.h.hassUrl(r.path), kind: 'hls', t: t1, offset: t1 - s0, map, lv: 'hd' }; }   // (no server part after all: the original, same start)
     const p0 = sign(t, end); p0.catch(() => {});
     const segs = await this._segs(Math.floor(t) - 12, Math.min(now, Math.max(end, Math.floor(t) + 3600))).then(x => x.filter(g => g[1] > t)).catch(() => []); if (st) st.segs = performance.now();
     if (!segs.length) { p0.then(r => this.drop(r), () => {}); return null; }
@@ -1770,7 +1779,7 @@ class FastCameraCard extends HTMLElement {
     const top = m === 'sd' && hd > 0 ? hd - 1 : -1; h.autoLevelCapping = top;
     if (m === 'hd' && hd >= 0) { if (first) h.startLevel = hd; h.nextLevel = hd; }   // pinned: switches at the next segment, same buffer
     else if (h.manualLevel !== -1 && !first) h.nextLevel = -1;   // back to automatic
-    else if (top >= 0 && h.currentLevel > top) h.nextLevel = top; }
+    else if (top >= 0 && h.currentLevel > top) { if (first) h.nextLevel = top; else h.currentLevel = top; } }   // SD chosen: at once (the light levels are encoded alongside, ready), not after the buffered HD plays out
   _qMode() { let m = null; try { m = localStorage.getItem('fcc_q'); } catch (_) {} m ||= this.c.rec_quality; return ['hd', 'sd'].includes(m) ? m : 'auto'; }
   // the recording quality button: Auto 540p / HD / SD 360p — only with the server part (the light stream)
   _pqUi(lv) { const b = this.shadowRoot?.querySelector('[data-t=pq]'); if (!b) return; b.hidden = !this._tcLv; if (!this._tcLv) return;
@@ -1830,8 +1839,8 @@ class FastCameraCard extends HTMLElement {
     const other = why => { if (this._pbKey !== k || st.frame || st.swapped) return; const nat = !Hls; if (nat ? !window.MediaSource && !window.ManagedMediaSource : !v.canPlayType('application/vnd.apple.mpegurl')) return;
       st.swapped = why; console.warn(`fast-camera-card: recording — ${why}, switching to ${nat ? 'hls.js' : 'the built-in player'}`); FCC_PLAYER = nat ? 'hlsjs' : 'native'; v.onerror = null; this._seek(st.t); };
     setTimeout(() => other('no picture in 12 s'), 12000); v.onerror = () => { st.err ||= 'media ' + (v.error?.code || ''); other(st.err); };
-    const abrCfg = () => { const L = pb.levels, i = Math.max(0, L.indexOf(this._qMode() === 'hd' ? 'hd' : fccLvPick(this._qMode() === 'sd' ? 'sd' : 'auto', L.filter(x => x !== 'hd'))));
-      return { ...FCC_HLS, startLevel: i, testBandwidth: false, abrEwmaDefaultEstimate: fccBw() || 1.2e6, abrBandWidthFactor: 0.8, abrBandWidthUpFactor: 0.6, abrEwmaFastVoD: 2, abrEwmaSlowVoD: 5, maxBufferLength: 20 }; };   // start light, up as the buffer allows
+    const abrCfg = () => { const L = pb.levels, m = this._qMode(), lo = L.filter(x => x !== 'hd'), pk = fccLvPick(m === 'sd' ? 'sd' : 'auto', lo), i = Math.max(0, L.indexOf(m === 'hd' ? 'hd' : pk === 'hd' ? lo[lo.length - 1] : pk));   // Auto starts at 720p at most (the first 2 s come fast), HD follows a segment later
+      return { ...FCC_HLS, startLevel: i, startPosition: off, testBandwidth: false, abrEwmaDefaultEstimate: fccBw() || 1.2e6, abrBandWidthFactor: 0.8, abrBandWidthUpFactor: 0.6, abrEwmaFastVoD: 2, abrEwmaSlowVoD: 5, maxBufferLength: 20 }; };   // start light, up as the buffer allows
     if (Hls && Hls.isSupported()) { const hls = this._pbHls = new Hls(pb.abr ? abrCfg() : pb.live ? { ...FCC_HLS, startPosition: 0 } : FCC_HLS);   // a growing (EVENT) playlist: from its start, not its end
       if (pb.abr) { hls.on(Hls.Events.MANIFEST_PARSED, () => this._abrApply(true));
         hls.on(Hls.Events.LEVEL_SWITCHED, (_, d) => { this._abrName = pb.levels[d.level]; this._pqUi(); }); }

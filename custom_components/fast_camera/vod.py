@@ -5,8 +5,9 @@ quality by the measured link and switches inside the same buffer (no second play
 
   master.m3u8           360 / 540 / 720 (re-encoded by HA) + hd (Frigate's original, passed through)
   <level>/index.m3u8    a complete VOD playlist: the span cut into 2 s segments (key frame at each)
-  <level>/seg00042.m4s  encoded on demand: a request starts ffmpeg at that segment (if it isn't coming soon anyway);
-                        ffmpeg pauses (is stopped) once it is 40 s ahead of what the player asks for
+  <level>/seg00042.m4s  encoded on demand by ONE ffmpeg for all light levels (decode once, encode each height): a request
+                        starts it at that segment (if it isn't coming soon anyway); it is stopped once 40 s ahead of the
+                        player. While the player is on HD it keeps following, so a step down never waits for an encoder
   hd/index.m3u8, hd/…   Frigate's own playlist / segments through this session (the player needs no other auth)
 """
 
@@ -40,60 +41,104 @@ BANDWIDTH = {"360": 450_000, "540": 800_000, "720": 1_300_000, "hd": 3_800_000}
 SEG_RE = re.compile(r"^seg(\d{5})\.m4s$")
 
 
-def level_args(binary: str, src: str, level: str, out: str, n: int, skip: float = 0) -> list[str]:
-    """ffmpeg: from segment n on; segments numbered and time-stamped as in the whole span. src = a playlist that starts with
-    the recording's segment holding n·2 s; skip = seconds from its start to n·2 s (decoded and dropped: an input seek
-    in fMP4 HLS breaks ffmpeg's demuxer)."""
-    height, crf, kbit = LEVELS[level]
+def ladder_args(binary: str, src: str, levels: list[str], root: str, n: int, skip: float = 0) -> list[str]:
+    """One ffmpeg for all light levels: the recording is fetched and decoded once, split and encoded at each height, so every
+    level has the same segments ready at the same time (the player switches quality without waiting for an encoder to start).
+    From segment n on; segments numbered and time-stamped as in the whole span. src = a playlist that starts with the
+    recording's segment holding n·2 s; skip = seconds from its start to n·2 s (decoded and dropped: an input seek in fMP4 HLS
+    breaks ffmpeg's demuxer)."""
     t0 = n * SEG_TIME
-    return [
+    k, top = len(levels), max(LEVELS[l][0] for l in levels)
+    # scaled to the top level and denoised once, then split (denoise per level cost more than all the encoders)
+    graph = f"[0:v:0]fps={FPS},scale=-2:'min({top},ih)',hqdn3d=1.5:1.5:6:6,split={k}" + "".join(f"[s{i}]" for i in range(k)) + ";" + ";".join(
+        f"[s{i}]" + ("null" if LEVELS[l][0] == top else f"scale=-2:'min({LEVELS[l][0]},ih)'") + f"[v{i}]" for i, l in enumerate(levels))
+    args = [
         binary, "-hide_banner", "-nostdin", "-loglevel", "error",
         "-dts_delta_threshold", "1000", "-fflags", "+genpts+igndts",
         "-protocol_whitelist", "file,http,https,tcp,tls,crypto", "-rw_timeout", "15000000", "-i", src,
-        *(["-ss", f"{skip:.3f}"] if skip > 0.01 else []),
-        "-map", "0:v:0", "-map", "0:a:0?",
-        "-vf", f"fps={FPS},scale=-2:'min({height},ih)',hqdn3d=1.5:1.5:6:6",
-        "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "main", "-pix_fmt", "yuv420p", "-bf", "0",
-        "-crf", str(crf), "-maxrate", f"{kbit}k", "-bufsize", f"{kbit * 2}k",
-        "-force_key_frames", f"expr:gte(t,n_forced*{SEG_TIME})", "-sc_threshold", "0",
-        "-fps_mode", "cfr", "-threads", "2",
-        "-af", "aresample=async=1", "-c:a", "aac", "-b:a", "48k", "-ac", "1",
-        "-output_ts_offset", str(t0),
-        "-f", "hls", "-hls_time", str(SEG_TIME), "-hls_list_size", "0", "-hls_segment_type", "fmp4",
-        "-hls_fmp4_init_filename", "init.mp4", "-start_number", str(n),
-        "-hls_segment_filename", os.path.join(out, "seg%05d.m4s"),
-        "-hls_flags", "temp_file+independent_segments",
-        os.path.join(out, "run.m3u8"),
+        "-filter_complex", graph,
     ]
+    for i, level in enumerate(levels):
+        _, crf, kbit = LEVELS[level]
+        out = os.path.join(root, level)
+        args += [
+            *(["-ss", f"{skip:.3f}"] if skip > 0.01 else []),
+            "-map", f"[v{i}]", "-map", "0:a:0?",
+            "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "main", "-pix_fmt", "yuv420p", "-bf", "0",
+            "-crf", str(crf), "-maxrate", f"{kbit}k", "-bufsize", f"{kbit * 2}k",
+            "-force_key_frames", f"expr:gte(t,n_forced*{SEG_TIME})", "-sc_threshold", "0",
+            "-fps_mode", "cfr", "-threads", "2",
+            "-af", "aresample=async=1", "-c:a", "aac", "-b:a", "48k", "-ac", "1",
+            "-output_ts_offset", str(t0),
+            "-f", "hls", "-hls_time", str(SEG_TIME), "-hls_list_size", "0", "-hls_segment_type", "fmp4",
+            "-hls_fmp4_init_filename", "init.mp4", "-start_number", str(n),
+            "-hls_segment_filename", os.path.join(out, "seg%05d.m4s"),
+            "-hls_flags", "temp_file+independent_segments",
+            os.path.join(out, "run.m3u8"),
+        ]
+    return args
+
+
+@dataclass
+class Enc:
+    """The session's one encoder (all light levels)."""
+    proc: asyncio.subprocess.Process | None = None
+    start: int = -1          # first segment of the running ffmpeg
+    err: str = ""
+
+    @property
+    def running(self) -> bool:
+        return self.proc is not None and self.proc.returncode is None
 
 
 @dataclass
 class Level:
     name: str
     dir: str
-    proc: asyncio.subprocess.Process | None = None
-    start: int = -1          # first segment of the running ffmpeg
-    asked: int = 0           # last segment the player asked for
-    err: str = ""
+    enc: Enc
     init: bytes | None = None   # the first complete init segment (every restart rewrites init.mp4 in place)
 
     @property
     def running(self) -> bool:
-        return self.proc is not None and self.proc.returncode is None
+        return self.enc.running
+
+    @property
+    def start(self) -> int:
+        return self.enc.start
+
+    ok: set[int] = field(default_factory=set)   # complete segments on disk
+
+    def refresh(self) -> None:
+        """ffmpeg rewrites run.m3u8 atomically (temp_file) right after each segment is finished: what it lists is complete.
+        (fMP4 segments themselves are written in place: a file on disk can be half-written — the grey frames.)"""
+        with contextlib.suppress(OSError):
+            with open(os.path.join(self.dir, "run.m3u8"), encoding="utf-8") as f:
+                for line in f:
+                    if m := SEG_RE.match(line.strip()):
+                        self.ok.add(int(m[1]))
 
     def made(self) -> int:
-        """Highest complete segment of the running ffmpeg (start - 1 if none yet). ffmpeg writes fMP4 segments in place
-        (hls temp_file does not apply to them): one is complete once the next exists or ffmpeg has ended."""
+        """Highest complete segment of the running ffmpeg, counted from its start (start - 1 if none yet)."""
+        self.refresh()
         n = self.start - 1
-        while os.path.exists(os.path.join(self.dir, f"seg{n + 2:05d}.m4s")):
-            n += 1
-        if not self.running and os.path.exists(os.path.join(self.dir, f"seg{n + 1:05d}.m4s")):
+        while n + 1 in self.ok:
             n += 1
         return n
 
     def done(self, n: int) -> bool:
-        return os.path.exists(os.path.join(self.dir, f"seg{n + 1:05d}.m4s")) or (
-            not self.running and os.path.exists(os.path.join(self.dir, f"seg{n:05d}.m4s")))
+        if n not in self.ok:
+            self.refresh()
+        return n in self.ok
+
+    def reset(self, n: int) -> None:
+        """A new run from segment n rewrites n, n+1, … in place: forget them (and anything never finished)."""
+        self.ok = {i for i in self.ok if i < n}
+        with contextlib.suppress(OSError):
+            os.remove(os.path.join(self.dir, "run.m3u8"))
+        with contextlib.suppress(OSError):
+            for f in os.listdir(self.dir):
+                if (m := SEG_RE.match(f)) and int(m[1]) not in self.ok:
+                    os.remove(os.path.join(self.dir, f))
 
 
 @dataclass
@@ -106,6 +151,8 @@ class VodSession:
     levels: list[str]
     dir: str
     lv: dict[str, Level] = field(default_factory=dict)
+    enc: Enc = field(default_factory=Enc)
+    asked: int = 0           # last segment the player asked for, on any level (HD too: the light levels follow it, ready for a step down)
     hit: float = field(default_factory=time.monotonic)
     pos: float = 0           # media time (s) the player last asked for, on any level: a new level starts encoding there
 
@@ -163,7 +210,7 @@ class Vod:
             if name != "hd":
                 d = os.path.join(s.dir, name)
                 os.makedirs(d, exist_ok=True)
-                s.lv[name] = Level(name, d)
+                s.lv[name] = Level(name, d, s.enc)
         self.sessions[sid] = s
         if self._gc is None or self._gc.done():
             self._gc = asyncio.get_running_loop().create_task(self._collect())
@@ -193,57 +240,63 @@ class Vod:
         return "\n".join(out) + "\n"
 
     # ── encoding ──
-    async def _run(self, s: VodSession, lv: Level, n: int) -> None:
-        await self._stop(lv)
-        running = sorted((x for ss in self.sessions.values() for x in ss.lv.values() if x.running), key=lambda x: x.asked)
+    async def _run(self, s: VodSession, n: int) -> None:
+        await self._stop(s.enc)
+        running = sorted((x for x in self.sessions.values() if x.enc.running), key=lambda x: x.hit)
         for old in running[: max(0, len(running) - self.max_running + 1)]:
-            await self._stop(old)
-        lv.start, lv.err, lv.asked = n, "", n
+            await self._stop(old.enc)
+        names = [l for l in s.levels if l != "hd"]
+        if not names:
+            return
         t0, cum, i = n * SEG_TIME, 0.0, 0   # the recording's segment that holds n·2 s
         while i < len(s.hd) - 1 and cum + s.hd[i][0] <= t0:
             cum += s.hd[i][0]
             i += 1
-        src = os.path.join(lv.dir, f"src{n:05d}.m3u8")
+        src = os.path.join(s.dir, f"src{n:05d}.m3u8")
         lines = ["#EXTM3U", "#EXT-X-VERSION:7", f"#EXT-X-TARGETDURATION:{math.ceil(max(d for d, _ in s.hd))}", "#EXT-X-PLAYLIST-TYPE:VOD"]
         if s.hd_init:
             lines.append(f'#EXT-X-MAP:URI="{s.hd_init}"')
         for d, u in s.hd[i:]:
             lines += [f"#EXTINF:{d:.3f},", u]
         await asyncio.get_running_loop().run_in_executor(None, _write, src, "\n".join(lines + ["#EXT-X-ENDLIST"]) + "\n")
-        lv.proc = await asyncio.create_subprocess_exec(*level_args(self.binary, src, lv.name, lv.dir, n, t0 - cum),
-                                                       stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL,
-                                                       stderr=asyncio.subprocess.PIPE)
-        proc = lv.proc
+        for lv in s.lv.values():
+            await asyncio.get_running_loop().run_in_executor(None, lv.reset, n)
+        enc = s.enc
+        enc.start, enc.err, s.asked = n, "", max(s.asked, n)
+        enc.proc = await asyncio.create_subprocess_exec(*ladder_args(self.binary, src, names, s.dir, n, t0 - cum),
+                                                        stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL,
+                                                        stderr=asyncio.subprocess.PIPE)
+        proc = enc.proc
 
         async def wait() -> None:
             _, err = await proc.communicate()
-            if proc.returncode and proc.returncode > 0 and lv.proc is proc:
-                lv.err = (err or b"").decode(errors="replace").strip()[-400:] or f"ffmpeg exit {proc.returncode}"
-                _LOGGER.warning("ffmpeg %sp from segment %s: %s", lv.name, n, lv.err)
+            if proc.returncode and proc.returncode > 0 and enc.proc is proc:
+                enc.err = (err or b"").decode(errors="replace").strip()[-400:] or f"ffmpeg exit {proc.returncode}"
+                _LOGGER.warning("ffmpeg from segment %s: %s", n, enc.err)
 
         asyncio.get_running_loop().create_task(wait())
-        _LOGGER.debug("vod %s %sp from segment %s", s.sid[:6], lv.name, n)
+        _LOGGER.debug("vod %s %s from segment %s", s.sid[:6], "/".join(names), n)
 
-    async def _stop(self, lv: Level) -> None:
-        if lv.running:
+    async def _stop(self, enc: Enc) -> None:
+        if enc.running:
             with contextlib.suppress(ProcessLookupError):
-                lv.proc.kill()
+                enc.proc.kill()
             with contextlib.suppress(asyncio.TimeoutError, Exception):
-                await asyncio.wait_for(lv.proc.wait(), 5)
+                await asyncio.wait_for(enc.proc.wait(), 5)
 
     async def _segment(self, s: VodSession, lv: Level, n: int) -> str:
         path = os.path.join(lv.dir, f"seg{n:05d}.m4s")
-        lv.asked, s.pos = n, n * SEG_TIME
-        if lv.done(n) or (n == len(s.segs) - 1 and os.path.exists(path) and not lv.running):
+        s.asked, s.pos = n, n * SEG_TIME
+        if lv.done(n):
             return path
         if not (lv.running and lv.start <= n <= lv.made() + SOON):
-            await self._run(s, lv, n)
+            await self._run(s, n)
         t0 = time.monotonic()
         while not lv.done(n):   # a half-written segment is never served (that was the grey frames)
             if not lv.running:   # ffmpeg ended: at the end of the span, or failed
                 if lv.done(n):
                     break
-                raise web.HTTPNotFound(text=lv.err or "segment not made")
+                raise web.HTTPNotFound(text=s.enc.err or "segment not made")
             if time.monotonic() - t0 > WAIT_SEG:
                 raise web.HTTPGatewayTimeout()
             await asyncio.sleep(0.05)
@@ -255,12 +308,12 @@ class Vod:
             return lv.init
         path = os.path.join(lv.dir, "init.mp4")
         if not os.path.exists(path) and not lv.running:
-            await self._run(s, lv, min(int(s.pos // SEG_TIME), len(s.segs) - 1))
+            await self._run(s, min(int(s.pos // SEG_TIME), len(s.segs) - 1))
         t0 = time.monotonic()
-        first = lambda: lv.start >= 0 and os.path.exists(os.path.join(lv.dir, f"seg{lv.start:05d}.m4s"))  # noqa: E731
-        while not (os.path.exists(path) and (first() or not lv.running)):   # written in place too: complete once the first segment has begun
-            if not lv.running and not os.path.exists(path):
-                raise web.HTTPNotFound(text=lv.err or "no init")
+        first = lambda: os.path.exists(os.path.join(lv.dir, "run.m3u8"))  # noqa: E731
+        while not (os.path.exists(path) and first()):   # written in place too: complete once the first segment is listed
+            if not lv.running and not first():
+                raise web.HTTPNotFound(text=s.enc.err or "no init")
             if time.monotonic() - t0 > WAIT_SEG:
                 raise web.HTTPGatewayTimeout()
             await asyncio.sleep(0.05)
@@ -268,6 +321,14 @@ class Vod:
         if data:
             lv.init = data
         return data
+
+    async def _follow(self, s: VodSession) -> None:
+        """The player is on HD: the light levels keep encoding just ahead of it, so a step down (link got worse / SD) is instant."""
+        n = min(int(s.pos // SEG_TIME), len(s.segs) - 1)
+        s.asked = n
+        lv = next(iter(s.lv.values()), None)
+        if lv and not (lv.running and lv.start <= n <= lv.made() + SOON) and not lv.done(n):
+            await self._run(s, n)
 
     # ── HTTP ──
     async def serve(self, request: web.Request, sid: str, path: str) -> web.StreamResponse:
@@ -294,9 +355,6 @@ class Vod:
             if n >= len(s.segs):
                 raise web.HTTPNotFound()
             p = await self._segment(s, lv, n)
-            for other in s.lv.values():   # the player left that level: let its encoder rest
-                if other is not lv and other.running:
-                    other.asked = -10_000
         else:
             raise web.HTTPNotFound()
         data = await asyncio.get_running_loop().run_in_executor(None, _read, p)
@@ -311,8 +369,7 @@ class Vod:
                 raise web.HTTPNotFound()
             url = s.hd[i][1]
             s.pos = sum(d for d, _ in s.hd[:i])
-            for lv in s.lv.values():
-                lv.asked = -10_000
+            await self._follow(s)
         else:
             raise web.HTTPNotFound()
         async with self.http().get(url) as r:
@@ -331,8 +388,7 @@ class Vod:
     async def stop(self, sid: str) -> None:
         s = self.sessions.pop(sid, None)
         if s:
-            for lv in s.lv.values():
-                await self._stop(lv)
+            await self._stop(s.enc)
             await asyncio.get_running_loop().run_in_executor(None, shutil.rmtree, s.dir, True)
 
     async def stop_all(self) -> None:
@@ -351,9 +407,9 @@ class Vod:
                 if now - s.hit > 120:
                     await self.stop(s.sid)
                     continue
-                for lv in s.lv.values():   # far enough ahead of the player (or the player is on another level / gone)
-                    if lv.running and (lv.made() - lv.asked > AHEAD_STOP or now - s.hit > 30):
-                        await self._stop(lv)
+                lv = next(iter(s.lv.values()), None)   # far enough ahead of the player (or the player is gone)
+                if lv and lv.running and (lv.made() - s.asked > AHEAD_STOP or now - s.hit > 30):
+                    await self._stop(s.enc)
 
 
 def _read(path: str) -> bytes:
