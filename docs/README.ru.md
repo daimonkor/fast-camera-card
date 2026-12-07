@@ -22,9 +22,13 @@ English: [README.md](../README.md)
 
 ## Быстрый старт
 
-1. Установить через HACS: [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=daimonkor&repository=fast-camera-card&category=plugin)
-   (или HACS → ⋮ → **Custom repositories** → `https://github.com/daimonkor/fast-camera-card`, тип **Dashboard**), потом обновить страницу.
-   Без HACS: положить `fast-camera-card.js` в `config/www/` и добавить ресурс дашборда `/local/fast-camera-card.js` (*JavaScript module*).
+1. Установить через HACS: [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=daimonkor&repository=fast-camera-card&category=integration)
+   (или HACS → ⋮ → **Custom repositories** → `https://github.com/daimonkor/fast-camera-card`, тип **Integration**) → **Download** → перезапустить Home Assistant →
+   [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=fast_camera) (одно нажатие, заполнять нечего). Больше ничего не нужно: интеграция приносит карточку с собой и подключает её на всех дашбордах (ресурс дашборда не нужен),
+   и одно обновление в HACS обновляет и карточку, и сервер.
+   Без HACS: скопировать `custom_components/fast_camera` из `fast_camera.zip` релиза в `config/custom_components/`, перезапустить, добавить интеграцию.
+   *Переход с 1.32 и старше* (стояла в HACS как **Dashboard**): HACS → Fast Camera Card → ⋮ → **Remove**, затем добавить заново, как выше, с типом
+   **Integration**. Если ресурс `/hacsfiles/…` или `/local/fast-camera-card.js` добавляли вручную, удалите его (Настройки → Панели → ⋮ → Ресурсы).
 2. Добавить карточку:
 
    ```yaml
@@ -118,7 +122,7 @@ hd: rtsp://user:pass@192.168.1.30:554/h264Preview_01_main
 |---|---|---|
 | Home Assistant 2024.11+ | всё | — |
 | [HACS](https://hacs.xyz/docs/use/download/download/) | установка и обновления карточки (или вручную) | см. hacs.xyz |
-| Fast Camera Card | сама карточка | [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=daimonkor&repository=fast-camera-card&category=plugin) |
+| Fast Camera Card | карточка и её маленький сервер (одна интеграция) | [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=daimonkor&repository=fast-camera-card&category=integration), затем [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=fast_camera) |
 | Интеграция Frigate | `backend: frigate`, имена потоков go2rtc и `rtsp://` в `sd` / `hd` | [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=blakeblackshear&repository=frigate-hass-integration&category=integration), затем [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=frigate) |
 | Аддон Frigate NVR (или Frigate на другом хосте) | сам регистратор, к которому ходит интеграция | [![Add add-on repository](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fblakeblackshear%2Ffrigate-hass-addons) [![Install add-on](https://my.home-assistant.io/badges/supervisor_addon.svg)](https://my.home-assistant.io/redirect/supervisor_addon/?addon=ccab4aaf_frigate&repository_url=https%3A%2F%2Fgithub.com%2Fblakeblackshear%2Ffrigate-hass-addons) |
 | Интеграция Reolink | `backend: reolink` | [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=reolink) |
@@ -234,7 +238,7 @@ controls:
 - Записи **Frigate** и **Reolink** (SD-карта / NVR через интеграцию Reolink).
 - **Камера с одним потоком** (обычный RTSP без субпотока): в плитке играет лёгкая копия 540p, HD остаётся потоком самой камеры (`sd_mode: light` включает принудительно, другой `sd_mode` выключает).
 
-Установка: скопируйте `custom_components/fast_camera` в `/config/custom_components/`, перезапустите Home Assistant, затем Настройки → Устройства и службы → Добавить интеграцию → **Fast Camera Card**. Настраивать нечего. Без неё карточка работает как раньше.
+Это часть интеграции Fast Camera Card (см. «Быстрый старт»): ничего отдельно ставить и настраивать не нужно.
 
 Нагрузка: кодируется только то качество, которое смотрят (другое запускается при переключении), в несколько раз быстрее реального времени и с низким приоритетом, так что сам Home Assistant не тормозит. Кодировщик останавливается, когда опередил зрителя на 30 с; на HD ничего не кодируется. Одновременно не больше 3 потоков записи и 2 живых; поток, который никто не смотрит, останавливается через 30 с.
 

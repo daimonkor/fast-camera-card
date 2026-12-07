@@ -26,9 +26,13 @@ Frigate and the Reolink integration are optional: with them you also get recordi
 
 ## Quick start
 
-1. Install with HACS: [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=daimonkor&repository=fast-camera-card&category=plugin)
-   (or HACS → ⋮ → **Custom repositories** → `https://github.com/daimonkor/fast-camera-card`, type **Dashboard**), then reload the browser.
-   Without HACS: copy `fast-camera-card.js` to `config/www/` and add the dashboard resource `/local/fast-camera-card.js` (*JavaScript module*).
+1. Install with HACS: [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=daimonkor&repository=fast-camera-card&category=integration)
+   (or HACS → ⋮ → **Custom repositories** → `https://github.com/daimonkor/fast-camera-card`, type **Integration**) → **Download** → restart Home Assistant →
+   [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=fast_camera) (one click, nothing to fill in). That's all: the integration brings the card with it and loads it on every dashboard (no dashboard resource),
+   and one HACS update updates both.
+   Without HACS: copy `custom_components/fast_camera` from the release's `fast_camera.zip` to `config/custom_components/`, restart, add the integration.
+   *Updating from 1.32 or older* (installed as a HACS **Dashboard** item): HACS → Fast Camera Card → ⋮ → **Remove**, then add it again as above with type
+   **Integration**. If you had added `/hacsfiles/…` or `/local/fast-camera-card.js` as a dashboard resource by hand, delete it (Settings → Dashboards → ⋮ → Resources).
 2. Add a card:
 
    ```yaml
@@ -123,7 +127,7 @@ Generic Camera integration. If a card needs Frigate and the integration is missi
 |---|---|---|
 | Home Assistant 2024.11+ | everything | — |
 | [HACS](https://hacs.xyz/docs/use/download/download/) | installing and updating the card (or copy it by hand) | see hacs.xyz |
-| Fast Camera Card | the card | [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=daimonkor&repository=fast-camera-card&category=plugin) |
+| Fast Camera Card | the card and its small server part (one integration) | [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=daimonkor&repository=fast-camera-card&category=integration) then [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=fast_camera) |
 | Frigate integration | `backend: frigate`, go2rtc stream names and `rtsp://` in `sd` / `hd` | [![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=blakeblackshear&repository=frigate-hass-integration&category=integration) then [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=frigate) |
 | Frigate NVR add-on (or Frigate on another host) | the recorder the Frigate integration talks to | [![Add add-on repository](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fblakeblackshear%2Ffrigate-hass-addons) [![Install add-on](https://my.home-assistant.io/badges/supervisor_addon.svg)](https://my.home-assistant.io/redirect/supervisor_addon/?addon=ccab4aaf_frigate&repository_url=https%3A%2F%2Fgithub.com%2Fblakeblackshear%2Ffrigate-hass-addons) |
 | Reolink integration | `backend: reolink` | [![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=reolink) |
@@ -246,7 +250,7 @@ The repository also has a small Home Assistant integration, `custom_components/f
 - **Frigate** recordings and **Reolink** recordings (SD card / NVR through the HA Reolink integration).
 - **A camera with one stream only** (plain RTSP, no sub-stream): the tile plays a light 540p copy, HD stays the camera's own stream (`sd_mode: light` forces it, another `sd_mode` turns it off).
 
-Install: copy `custom_components/fast_camera` to `/config/custom_components/`, restart Home Assistant, then Settings → Devices & services → Add integration → **Fast Camera Card**. Nothing to configure. Without it the card works as before.
+It is part of the Fast Camera Card integration (see Quick start): nothing extra to install or configure.
 
 Load: only the quality being watched is encoded (another one starts when the player switches), several times faster than real time, at low priority so Home Assistant itself stays responsive; the encoder stops once it is 30 s ahead of the viewer, and on HD nothing is encoded. At most 3 recording streams and 2 live streams run at once; a stream nobody watches stops after 30 s.
 
@@ -285,5 +289,6 @@ and it stops working once the port is closed. Use it only on a trusted LAN; the 
 - `main` is development; changes are tried on a separate test dashboard first.
 - Tests run in the browser on a dashboard with the card: `tests/smoke.js` (behaviour), `tests/perf.js` (speed), `tests/tl-perf.js` (timeline: tap → recorded frame, by phase; run it under a 4G network profile), `tests/rotate.js` (phone rotation).
   Load one and call `await fccSmoke({ tag: 'fast-camera-card' })`, `fccPerf(...)` or `fccRotate(...)`.
-- The version is `FCC_VERSION` at the top of `fast-camera-card.js`. Pushing `main` to the `release` branch makes a GitHub Action
-  publish release `v<FCC_VERSION>`, and HACS offers the update. Without a version bump no release is made.
+- The version is `FCC_VERSION` at the top of `fast-camera-card.js`, the same in `custom_components/fast_camera/manifest.json` and `const.py`
+  (the release checks it). Pushing `main` to the `release` branch makes a GitHub Action publish release `v<FCC_VERSION>` with `fast_camera.zip`
+  (the integration with the card inside, in `www/`), and HACS offers the update. Without a version bump no release is made.

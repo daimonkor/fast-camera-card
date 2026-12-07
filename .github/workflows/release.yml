@@ -1,5 +1,5 @@
 name: Release
-# Пуш в ветку release (после тестов) → релиз vX.Y.Z из FCC_VERSION → HACS видит обновление
+# Пуш в ветку release (после тестов) → релиз vX.Y.Z из FCC_VERSION с fast_camera.zip (интеграция + карточка) → HACS видит обновление
 on:
   push:
     branches: [release]
@@ -16,6 +16,9 @@ jobs:
           V=$(grep -oP "FCC_VERSION = '\K[^']+" fast-camera-card.js)
           echo "version=$V" >> "$GITHUB_OUTPUT"
           node --check fast-camera-card.js
+          # the card and its integration ship together: one version everywhere
+          grep -q "\"version\": \"$V\"" custom_components/fast_camera/manifest.json || { echo "manifest.json version != $V"; exit 1; }
+          grep -q "VERSION = \"$V\"" custom_components/fast_camera/const.py || { echo "const.py VERSION != $V"; exit 1; }
       - name: Skip if tag exists
         id: t
         run: |
@@ -25,5 +28,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v${{ steps.v.outputs.version }}" fast-camera-card.js \
+          # HACS installs the integration from this zip (custom_components/fast_camera with the card inside, which it serves itself)
+          mkdir -p custom_components/fast_camera/www && cp fast-camera-card.js custom_components/fast_camera/www/
+          (cd custom_components/fast_camera && rm -rf __pycache__ && zip -r ../../fast_camera.zip .)
+          gh release create "v${{ steps.v.outputs.version }}" fast_camera.zip fast-camera-card.js \
             --target "${{ github.sha }}" --title "v${{ steps.v.outputs.version }}" --generate-notes

@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import logging
+import os
 import re
 from datetime import timedelta
 from typing import Any
@@ -18,7 +19,8 @@ import voluptuous as vol
 from aiohttp import web
 
 from homeassistant.components import websocket_api
-from homeassistant.components.http import HomeAssistantView
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import HomeAssistantView, StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 
@@ -54,12 +56,27 @@ def _frigate_url(hass: HomeAssistant, instance_id: str | None) -> str | None:
     return None
 
 
+CARD_URL = "/fast_camera/fast-camera-card.js"
+
+
+async def _register_card(hass: HomeAssistant) -> None:
+    """The card ships inside the integration (one HACS update for both): served by HA and loaded on every dashboard,
+    no dashboard resource to add. ?v= changes with each version, so browsers and the app fetch the new card at once."""
+    path = os.path.join(os.path.dirname(__file__), "www", "fast-camera-card.js")
+    if not await hass.async_add_executor_job(os.path.isfile, path):   # a source checkout: the card is loaded as a resource instead
+        _LOGGER.debug("no bundled card at %s", path)
+        return
+    await hass.http.async_register_static_paths([StaticPathConfig(CARD_URL, path, False)])
+    add_extra_js_url(hass, f"{CARD_URL}?v={VERSION}")
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     tc = Transcoder(_ffmpeg_binary(hass))
     tc.vod = Vod(tc.binary)
     hass.data[DOMAIN] = tc
     if not hass.data.get(f"{DOMAIN}_registered"):   # views / commands can't be unregistered: once per HA run
         hass.data[f"{DOMAIN}_registered"] = True
+        await _register_card(hass)
         hass.http.register_view(StreamView(hass))
         hass.http.register_view(VodView(hass))
         websocket_api.async_register_command(hass, ws_vod)

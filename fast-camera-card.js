@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.32.0';
+const FCC_VERSION = '1.33.0';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -2326,7 +2326,9 @@ class FastCameraCardEditor extends HTMLElement {
   }
 }
 if (!customElements.get('fast-camera-card-editor')) customElements.define('fast-camera-card-editor', FastCameraCardEditor);
-customElements.define('fast-camera-card', FastCameraCard);
+// loaded twice (the integration serves the card itself; an old dashboard resource may still point at another copy): the first one stays
+if (customElements.get('fast-camera-card')) console.info(`fast-camera-card ${FCC_VERSION}: another copy is already loaded — remove the old dashboard resource (the integration loads the card itself)`);
+else { customElements.define('fast-camera-card', FastCameraCard);
 window.customCards = window.customCards || [];
-window.customCards.push({ type: 'fast-camera-card', name: 'Fast Camera Card', description: 'Fast-loading camera card: instant snapshot → live sub-stream → HD on expand. Works with any camera entity, Frigate features built in.', preview: false });
+window.customCards.push({ type: 'fast-camera-card', name: 'Fast Camera Card', description: 'Fast-loading camera card: instant snapshot → live sub-stream → HD on expand. Works with any camera entity, Frigate features built in.', preview: false }); }
 console.info(`%c fast-camera-card ${FCC_VERSION} `, 'background:#03a9f4;color:#fff');

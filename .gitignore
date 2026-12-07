@@ -1,2 +1,3 @@
 __pycache__/
 *.pyc
+custom_components/fast_camera/www/

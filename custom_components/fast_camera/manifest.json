@@ -3,7 +3,7 @@
   "name": "Fast Camera Card",
   "codeowners": ["@daimonkor"],
   "config_flow": true,
-  "dependencies": ["http", "websocket_api"],
+  "dependencies": ["http", "websocket_api", "frontend"],
   "after_dependencies": ["ffmpeg", "frigate"],
   "documentation": "https://github.com/daimonkor/fast-camera-card",
   "integration_type": "service",
@@ -11,5 +11,5 @@
   "issue_tracker": "https://github.com/daimonkor/fast-camera-card/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "1.32.0"
+  "version": "1.33.0"
 }
