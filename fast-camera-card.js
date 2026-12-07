@@ -1779,7 +1779,13 @@ class FastCameraCard extends HTMLElement {
   _abrApply(first) { const h = this._pbHls, p = this._pbCur; if (!h || !p?.abr || !h.levels?.length) return; const m = this._qMode(), L = p.levels, hd = L.indexOf('hd');
     const top = m === 'sd' && hd > 0 ? hd - 1 : -1; h.autoLevelCapping = top;
     if (m === 'hd' && hd >= 0) { if (first) h.startLevel = hd; h.nextLevel = hd; }   // pinned: switches at the next segment, same buffer
-    else if (top >= 0) { if (!first && (h.currentLevel > top || h.manualLevel > top)) h.currentLevel = top; h.loadLevel = -1; }   // SD: at once (the buffered HD is dropped), then automatic below the cap
+    else if (top >= 0) { if (first || !(h.currentLevel > top || h.manualLevel > top)) return void (h.loadLevel = -1);   // SD: automatic below the cap
+      // from HD: HA encodes only what is watched, so the light level is started first (from the playhead) while HD keeps playing;
+      // once its first 2 segments are ready the player switches at once (the buffered HD dropped) — no stutter while it spins up
+      const lv = fccLvPick('sd', L.filter(x => x !== 'hd')), i = L.indexOf(lv), v = this.pbV, n = Math.floor(v.currentTime / 2), base = p.url.replace(/master\.m3u8.*$/, lv + '/'), k = this._pbKey;
+      const seg = j => fetch(`${base}seg${String(j).padStart(5, '0')}.m4s`).then(r => r.ok && r.arrayBuffer());
+      this._sdK = k; fetch(base + 'init.mp4').then(() => seg(n)).then(() => seg(n + 1)).catch(() => {}).then(() => { if (this._pbKey !== k || this._sdK !== k || this._pbHls !== h || this._qMode() !== 'sd') return;
+        h.currentLevel = i >= 0 && i <= top ? i : top; h.loadLevel = -1; }); }
     else if (h.manualLevel !== -1 && !first) h.nextLevel = -1; }   // back to automatic
   _qMode() { let m = null; try { m = localStorage.getItem('fcc_q'); } catch (_) {} m ||= this.c.rec_quality; return ['hd', 'sd'].includes(m) ? m : 'auto'; }
   // the recording quality button: Auto 540p / HD / SD 360p — only with the server part (the light stream)
