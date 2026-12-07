@@ -33,6 +33,7 @@ Back in the Home Assistant app, and a double tap opens the pinch popup.
 - Recordings in Auto: when the original gives no picture within 4 seconds, or stalls, the card switches to the light stream at the same moment (the link estimate can be wrong on a busy Wi-Fi). A quality picked by hand still waits.
 - The Fast Camera server no longer reads its files inside Home Assistant's event loop (Home Assistant logged a "Detected blocking call" warning).
 - Reolink recordings from the camera's sub-stream file no longer say "Compressing for a slow connection": nothing is compressed, the camera is sending.
+- While a recording downloads, the label also shows how much of the piece has arrived (an original Frigate piece is 4–6 MB, so on a slow remote link it shows progress instead of a frozen number).
 
 ## 1.33.5 — 07.12.2026
 

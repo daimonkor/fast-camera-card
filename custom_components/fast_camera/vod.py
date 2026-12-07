@@ -90,6 +90,8 @@ class Enc:
     proc: asyncio.subprocess.Process | None = None
     start: int = -1          # first segment of the running ffmpeg
     err: str = ""
+    t_run: float = 0.0       # when it started (monotonic) — fast_camera/info "vod" shows how long its first segment took
+    first_s: float | None = None
     levels: tuple[str, ...] = ()   # what it encodes: the level being watched and the one below (a step down never waits)
 
     @property
@@ -123,6 +125,8 @@ class Level:
                 for line in f:
                     if m := SEG_RE.match(line.strip()):
                         self.ok.add(int(m[1]))
+                        if self.enc.first_s is None and int(m[1]) == self.enc.start:
+                            self.enc.first_s = round(time.monotonic() - self.enc.t_run, 2)
 
     async def arefresh(self) -> None:
         """refresh() off the event loop (a file read there is a blocking call HA warns about)."""
@@ -301,6 +305,7 @@ class Vod:
             await asyncio.get_running_loop().run_in_executor(None, s.lv[x].reset, n)
         enc = s.enc
         enc.start, enc.err, enc.levels, s.asked = n, "", tuple(names), max(s.asked, n)
+        enc.t_run, enc.first_s = time.monotonic(), None
         enc.proc = await asyncio.create_subprocess_exec(*ladder_args(self.binary, src, names, s.dir, n, t0 - cum, await self._can_burst()),
                                                         stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL,
                                                         stderr=asyncio.subprocess.PIPE, preexec_fn=_low)
@@ -430,6 +435,13 @@ class Vod:
         if s:
             await self._stop(s.enc)
             await asyncio.get_running_loop().run_in_executor(None, shutil.rmtree, s.dir, True)
+
+    def diag(self) -> list[dict]:
+        """What each session's encoder does (fast_camera/info): levels, from which segment, how long its first segment took."""
+        now = time.monotonic()
+        return [{"sid": x.sid[:6], "levels": list(x.enc.levels), "running": x.enc.running, "from": x.enc.start,
+                 "first_s": x.enc.first_s, "age_s": round(now - x.enc.t_run, 1) if x.enc.t_run else None,
+                 "made": {k: lv.made() for k, lv in x.lv.items() if lv.running}, "err": x.enc.err[-200:]} for x in self.sessions.values()]
 
     async def stop_all(self) -> None:
         for sid in list(self.sessions):

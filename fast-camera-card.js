@@ -2058,7 +2058,8 @@ class FastCameraCard extends HTMLElement {
     const h = this._pbHls, li = f ? f.level : h ? (h.nextLoadLevel >= 0 ? h.nextLoadLevel : h.startLevel) : -1, lv = p?.abr ? (this._qMode() === 'hd' ? 'hd' : p.levels?.[li]) : p?.lv, light = !!lv && lv !== 'hd' && lv !== 'sub', loading = !f || !f.stats.loading.end, got = f?.stats.loaded > 0;   // HD (the original) never waits for HA's encoder
     let kb = got && n - f.stats.loading.start > 300 ? Math.round(f.stats.loaded / (n - f.stats.loading.start)) : 0; if (kb) this._kbLast = kb; else kb = this._kbLast || 0;
     if (light && loading && !got && (!f || n - f.stats.loading.start > 700)) return T('stEnc') + '…';   // HA has not sent a byte of the light level yet
-    return T(rl ? 'stSendR' : 'stSend') + (kb ? ` · ${kb} ${T('kbs')}` : '…'); }
+    const pc = loading && got && f.stats.total > f.stats.loaded ? Math.floor(f.stats.loaded * 100 / f.stats.total) : null;   // the original's first piece is 4–6 MB: how far it is
+    return T(rl ? 'stSendR' : 'stSend') + (kb ? ` · ${kb} ${T('kbs')}` : '…') + (pc != null ? ` · ${pc}%` : ''); }
   // one owner of the wait label: a new text only after the last one has been readable 1.5 s (no flicker between stages)
   // stages only move forward within one wait (searching < compressing < downloading); the speed refreshes at most every 1.5 s
   _lblSet(x) { const pbt = this.shadowRoot.querySelector('.pbt'), n = performance.now(), r = x.startsWith(T('stEnc')) ? 1 : x.startsWith(T('stSend')) || x.startsWith(T('stSendR')) ? 2 : 0;
