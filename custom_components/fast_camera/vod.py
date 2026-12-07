@@ -63,7 +63,7 @@ def ladder_args(binary: str, src: str, levels: list[str], root: str, n: int, ski
         args += [
             *(["-ss", f"{skip:.3f}"] if skip > 0.01 else []),
             "-map", f"[v{i}]", "-map", "0:a:0?",
-            "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "main", "-pix_fmt", "yuv420p", "-bf", "0",
+            "-c:v", "libx264", "-preset", "superfast", "-profile:v", "main", "-pix_fmt", "yuv420p", "-bf", "0",   # superfast: ~25% less CPU than veryfast on HA's 2 cores (the cap keeps the bitrate)
             "-crf", str(crf), "-maxrate", f"{kbit}k", "-bufsize", f"{kbit * 2}k",
             "-force_key_frames", f"expr:gte(t,n_forced*{SEG_TIME})", "-sc_threshold", "0",
             "-fps_mode", "cfr", "-threads", "2",

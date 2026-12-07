@@ -1868,7 +1868,7 @@ class FastCameraCard extends HTMLElement {
   }
   // play recordings from time t (Frigate VOD = HLS through the HA Frigate proxy); within 5 s of now → live
   // what to ask the engine for: 'abr' (one player, all qualities — the engine and the server part can) or one level
-  _lvFor() { if (this._tcLv && this.eng?.abr && this._qMode() !== 'hd') return 'abr'; const l = fccLvPick(this._qMode(), this._tcLv);   // Original: the recorder's own stream as it is — no multi-quality player, nothing encoded
+  _lvFor() { if (this._tcLv && this.eng?.abr && this._qMode() !== 'hd') { const bw = fccBw(); if (this._qMode() === 'auto' && bw && bw >= FCC_LV.hd * 1500) return 'hd'; return 'abr'; }   /* Auto on a link that carries the original with room (Wi-Fi): the recorder's own stream, nothing encoded on HA's 2 cores */ const l = fccLvPick(this._qMode(), this._tcLv);   // Original: the recorder's own stream as it is — no multi-quality player, nothing encoded
     return l === 'hd' && this._qMode() === 'auto' && this.eng instanceof FccEngineReolink && this._tcLv?.length ? this._tcLv[this._tcLv.length - 1] : l; }   // Reolink Auto: light from the tapped moment (the camera's SD card is the bottleneck, not the link); HD only when chosen
   // the multi-quality player follows the button: Auto = its own choice by the link, HD = the original only, SD = light levels only
   // the multi-quality player: HA encodes only the level being watched, so the player never steps onto a level HA has not started —
@@ -1939,7 +1939,10 @@ class FastCameraCard extends HTMLElement {
     const pbt = this.shadowRoot.querySelector('.pbt'); if (!pre) { pbt.classList.remove('msg'); pbt.textContent = `${T('recLoad')} · ${fmt(t)}`; }
     const end = Math.min(Math.floor(now), Math.floor(t) + 3600), st0 = this.eng.starter ? Math.min(end, t + this.eng.starter) : 0;
     if (!pre && this.eng.tcLevels && this._tcLv === undefined) this._tcLv = await this.eng.tcLevels(); if (this._pbKey !== k) return;
-    const lv = this._lvFor(); st.lv = lv;
+    let lv = this._lvFor(); st.lv = lv;
+    // Reolink, Original: the main file crawls off the camera's card (25 s on 4G) — the sub-stream file of the same moment plays first,
+    // the original loads beside it and takes over at the playhead (_qSwap: "Original is loading — the current quality plays meanwhile")
+    if (!pre && lv === 'hd' && this._qMode() === 'hd' && this.eng instanceof FccEngineReolink) { lv = '540'; st.orig = true; }
     if (!pre && this._tcLv && this.eng.frame) this.eng.frame(t).then(src => { if (this._pbKey !== k || st.frame) return; const i = new Image();   // the still first, whatever the link
       i.onload = () => { if (this._pbKey !== k || st.frame) return; const c = this.shadowRoot.querySelector('canvas.pbf'); c.width = i.naturalWidth; c.height = i.naturalHeight;
         c.getContext('2d').drawImage(i, 0, 0); this.box.classList.add('pbfz'); this.box.classList.remove('pbdim'); st.still = performance.now(); }; i.src = src; }, () => {});   // the light stream: no short starter (its first 2 s come in ~1 s), 30 s pieces (a level change at each)
@@ -2063,6 +2066,7 @@ class FastCameraCard extends HTMLElement {
     this._qOver = 'sd'; this._abrName = null; this._pqUi(); this._toast(T('hdSlow'), 5000); this._seek((this._pbSt?.frame ? this._pbNow() : this._pbSt?.t) ?? this._pb?.t0, true); }   // in memory only: the saved choice stays HD (fast Wi-Fi later gets HD)
   // one line per tap: tap → segments+signature → hls.js → playlist → first piece → first frame (ms)
   _pbStat(k) { const st = this._pbSt; if (!st || st.k !== k || st.frame) return; st.frame = performance.now();
+    if (st.orig && this._pbCur?.lv === 'sub' && this._qMode() === 'hd') setTimeout(() => this._pbKey === k && this._qSwap('hd'), 0);
     const d = x => x == null ? '-' : Math.round(x - st.at); const r = { t: st.t, lv: st.lv, still: d(st.still), segs: d(st.segs), sign: d(st.sign), mod: d(st.mod), manifest: d(st.manifest), frag: d(st.frag), fragKB: st.fragKB, fragS: st.fragS, meta: d(st.meta), frame: d(st.frame), pre: st.pre, hlsjs: st.hlsjs, short: st.short, err: st.err, swapped: st.swapped };
     (this._pbLog ||= []).push(r); if (this._pbLog.length > 30) this._pbLog.shift();
     let dbg = false; try { dbg = !!localStorage.getItem('fcc_debug'); } catch (_) {} if (dbg) console.info('fast-camera-card tap→frame', r); }
