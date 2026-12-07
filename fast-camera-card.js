@@ -314,6 +314,8 @@ const FIRST_MS = 6000;
 // a camera with one stream only (plain RTSP: no sub-stream to show in the tile): the tile plays a light 540p copy that HA
 // encodes on the fly (custom_components/fast_camera), HD stays the camera's own stream. Without the server part, or when it is
 // busy (2 at most), the camera's own stream (fb) plays as before.
+// when the last gesture and the last back entry happened (see _histPush)
+const FCC_HIST = { act: 0, push: 0 }; for (const e of ['pointerup', 'touchend', 'mousedown', 'keydown', 'click']) addEventListener(e, () => { FCC_HIST.act = performance.now(); }, true);
 let FCC_TCINFO = null; const fccTcInfo = h => FCC_TCINFO ||= h.callWS({ type: 'fast_camera/info' }).catch(() => null);
 class LightStream extends HlsStream {
   constructor(video, getHass, fb, fbSrc) { super(video, getHass, null); this.fb = fb; this.fbSrc = fbSrc;
@@ -1653,10 +1655,11 @@ class FastCameraCard extends HTMLElement {
   _histUnwait() { const f = this._histAct; if (!f) return; this._histAct = null; for (const e of ['touchend', 'pointerup', 'keydown']) removeEventListener(e, f, true); }
   _histPush() { const h = this._hist, go = e => { if (e && navigator.userActivation?.isActive === false) return;   // not a gesture either (a scroll's lift): wait for the next one
       this._histUnwait();
-      if (this._hist !== h || history.state?.fcc === h) return; const st = { ...(history.state || {}), fcc: h }; delete st.dialog; history.pushState(st, '');
+      if (this._hist !== h || history.state?.fcc === h) return; const st = { ...(history.state || {}), fcc: h }; delete st.dialog; history.pushState(st, ''); FCC_HIST.push = performance.now();
       console.info(`[fcc] back entry pushed (${e ? e.type : 'at open'}, gesture ${navigator.userActivation?.isActive}, history ${history.length})`); };
-    if (navigator.userActivation?.isActive !== false) return go();
-    console.info('[fcc] popup opened without a gesture: the back entry waits for the next one');
+    // one gesture covers one entry: a push spends it, so a popup reopened within the same 5 s (the gesture still "active") needs a new one
+    if (navigator.userActivation?.isActive !== false && FCC_HIST.act > FCC_HIST.push) return go();
+    console.info('[fcc] popup opened without a fresh gesture: the back entry waits for the next one');
     if (this._histAct) return; this._histAct = go; addEventListener('touchend', go, true); addEventListener('pointerup', go, true); addEventListener('keydown', go, true); }
   _histClose() { if (!this._hist) return; this._histUnwait(); const mine = !this._histPend && history.state?.fcc === this._hist; this._hist = null; this._histPend = false;
     if (mine) { this._popIgnore = true; history.back(); } else if (!this._popIgnore) removeEventListener('popstate', this._onPop); }
