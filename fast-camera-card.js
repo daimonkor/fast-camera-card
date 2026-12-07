@@ -191,12 +191,13 @@ const fccBusy = (c, on) => { if (on) FCC_BUSY = c; else if (FCC_BUSY === c) FCC_
   window.dispatchEvent(new CustomEvent('fcc-busy', { detail: { card: c, on } })); };
 const fccFitMap = (m, dur) => { if (!m?.length || !(dur > 0) || !isFinite(dur)) return; const l = m[m.length - 1];
   if (m.length === 1) l[2] = dur; else if (dur > l[1] + l[2]) l[2] += dur - (l[1] + l[2]); };
-// recordings: the browser's own HLS player where it has one (Safari, iPhone, Android, new desktop Chrome — the pieces are short now, it
-// fetches one at a time), hls.js elsewhere. If the chosen player fails (fatal error / no frame in 12 s) the other one takes over for this page.
+// recordings: hls.js wherever there is MediaSource (Android / desktop: on Android + 4G the built-in player took ~11 s or never showed
+// a frame, and went black ~3.5 s at every piece change; hls.js ~4.6 s and smooth), the built-in player only without MediaSource (iPhone).
+// If the chosen player fails (fatal error / no frame in 12 s) the other one takes over for this page.
 // localStorage fcc_player = native | hlsjs forces one (tests)
 let FCC_PLAYER = null; try { FCC_PLAYER = localStorage.getItem('fcc_player'); } catch (_) {}
 const fccNativeHls = v => { const can = !!v.canPlayType('application/vnd.apple.mpegurl'); if (!window.MediaSource && !window.ManagedMediaSource) return can;
-  return FCC_PLAYER === 'hlsjs' ? false : can; };
+  return FCC_PLAYER === 'native' ? can : false; };
 // two-way audio: browser microphone → go2rtc → camera speaker (RTSP backchannel / ONVIF / Tapo / …).
 // route: a go2rtc stream (Frigate proxy or direct url) with go2rtc's WebSocket signalling, or a camera entity through HA's WebRTC (built-in go2rtc)
 class TalkStream {
@@ -1049,7 +1050,9 @@ class FastCameraCard extends HTMLElement {
   }
 
   connectedCallback() { this._busy ||= e => { const { card, on } = e.detail; if (card === this || this._pb) return;
-      if (on) { this._busyStop = true; this._stopAll(); clearInterval(this._hdChk); this._snapshot(false); this.box.classList.remove('wait', 'hdwait'); } else if (this._busyStop) { this._busyStop = false; if (document.visibilityState === 'visible') this._start(); } };
+      if (on) { this._busyStop = true; this._stopAll(); clearInterval(this._hdChk); this._snapshot(false); this.box.classList.remove('wait', 'hdwait'); } else if (this._busyStop) { this._busyStop = false;   // resume: cards on screen at once, the rest spread out (nine streams at once choke a 4G link)
+        const r = this.getBoundingClientRect(), vis = r.bottom > 0 && r.top < innerHeight; clearTimeout(this._busyT);
+        this._busyT = setTimeout(() => { if (!this._busyStop && !this._pb && !fccOther(this) && this.isConnected && document.visibilityState === 'visible') this._start(); }, vis ? 0 : 1500 + Math.random() * 3000); } };
     window.addEventListener('fcc-busy', this._busy); document.addEventListener('visibilitychange', this._vis); this._start(); clearInterval(this._ozIv); this._ozIv = setInterval(() => this._ozTone(), 700);
     // phone rotation (like YouTube): an open view (expanded / pinch popup) goes fullscreen in landscape and comes back in portrait;
     // any viewport change re-fits the popup
