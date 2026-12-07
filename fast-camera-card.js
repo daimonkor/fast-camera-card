@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.29.1';
+const FCC_VERSION = '1.30.0';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -657,7 +657,10 @@ class FastCameraCard extends HTMLElement {
       .box{position:relative;aspect-ratio:4/3;background:#000;touch-action:pan-y;user-select:none;-webkit-user-select:none}   /* tile: one finger scrolls the page, two fingers pinch */
       .box.zoom,.box.exp,.box.full{touch-action:none}
       .box.full{position:fixed;inset:0;z-index:9999;aspect-ratio:auto}
-      .box.zoom{position:fixed;z-index:9999;aspect-ratio:auto;overflow:hidden;border-radius:12px;box-shadow:0 10px 40px #000}   /* pinch: popup over the page that grows with the pinch (max 96% × 90% of the screen); the page layout does not move */
+      .box.zoom{position:fixed;z-index:9999;aspect-ratio:auto;overflow:hidden;border-radius:12px;box-shadow:0 10px 40px #000;animation:fcc-zin .18s ease-out}   /* pinch: a player popup over the page (Reolink-like, size in _zoomBox); the page layout does not move */
+      .zoom .stage{bottom:var(--pnl,0px);background:none}.zoom img,.zoom video{object-fit:contain}   /* picture letterboxed at 1×; zoom fills the bands */
+      .box.zoom{background:linear-gradient(#000,#000) top / 100% calc(100% - var(--pnl,0px)) no-repeat,var(--card-background-color,#1c1c1e)}   /* black player area (stays black when pinched under 1×), panel below */
+      @keyframes fcc-zin{from{opacity:.6;transform:scale(.96)}}
       .box.exp{position:fixed;z-index:9999;left:50%;top:50%;transform:translate(-50%,-50%);width:min(96vw,calc(92vh*4/3));aspect-ratio:4/3;border-radius:12px;overflow:hidden;box-shadow:0 10px 40px #000}
       .back{display:none;position:fixed;inset:0;z-index:9998;background:#000c}.back.on{display:block}
       .stage{position:absolute;inset:0;transform-origin:0 0;pointer-events:none}
@@ -673,6 +676,8 @@ class FastCameraCard extends HTMLElement {
       .pop.on{display:flex}.ui.on .pop.on{pointer-events:auto}.pop .pi{--mdc-icon-size:20px;flex:none}
       .pop input{flex:1;min-width:0;height:28px;margin:0;accent-color:#ffb300;touch-action:none}
       .pop.busy .pv{opacity:.55}.pop.busy .pi{animation:fcc-talk 1s infinite}.pop .pv{font:600 12px system-ui;min-width:40px;text-align:right;font-variant-numeric:tabular-nums}.pop button{flex:none;background:#ffffff1f}
+      /* archive playback: no camera controls (PTZ, optical zoom, controls: buttons, talk) — they act on the live camera */
+      .pb :is(.ctls,.mctl,.pad,.oz),.pb .bar [data-a=talk]{display:none!important}
       .ctls,.mctl{display:contents}.ctls [hidden],.mctl [hidden],.pop [hidden],.notalk .bar [data-a=talk]{display:none!important}
       .bar [data-c].on{background:color-mix(in srgb,var(--cc) 82%,transparent);filter:none}.menu [data-c].on ha-icon{color:var(--cc)}
       .tiny .ui,.tiny .name,.tiny .st,.tiny .toast,.tiny .pbt,.tiny .ld,.tiny .menu,.tiny .off-ov button{display:none!important}
@@ -758,7 +763,10 @@ class FastCameraCard extends HTMLElement {
       .oz{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;background:#000a;border-radius:20px;overflow:hidden;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 1px 4px #0006}
       .oz button{background:transparent;border-radius:0;width:40px;min-width:40px;height:40px;padding:0}
       .oz button+button{border-top:1px solid #ffffff2e}
-      .oz button:active{background:#ffffff26}
+      .oz button:active{background:#ffffff26}.oz,.pad button{transition:background-color .25s,color .25s}
+      /* over a dark part of the picture (night, the popup's black bands) the dark pill would vanish: it turns light (_ozTone samples what is under it) */
+      .oz.lt{background:#ffffffd9;box-shadow:0 1px 6px #0009}.oz.lt button{color:#111}.oz.lt button+button{border-top-color:#0000001f}.oz.lt button:active{background:#0000001a}
+      .pad.lt button{background:#ffffffd9;color:#111;box-shadow:0 1px 4px #0008}
       .oz ha-icon{--mdc-icon-size:22px}
       .pad button{min-width:38px;height:38px;padding:0;border-radius:50%}
       .zoomv{position:absolute;left:8px;bottom:8px;display:flex;flex-direction:column;gap:6px}
@@ -842,7 +850,7 @@ class FastCameraCard extends HTMLElement {
       .box.exp:not(.norec):not(.notl){--pnl:var(--tlh,72px)}
       /* the picture sits at the top edge: a big corner radius would clip the camera OSD (name / clock in the corners) */
       .box.exp,.box.zoom{border-top-left-radius:6px!important;border-top-right-radius:6px!important}
-      .box.zoom{background:var(--card-background-color,#1c1c1e);border-radius:var(--ha-card-border-radius,16px);box-shadow:0 24px 64px rgba(0,0,0,.4),0 0 0 1px rgba(255,255,255,.06)}
+      .box.zoom{border-radius:var(--ha-card-border-radius,16px);box-shadow:0 24px 64px rgba(0,0,0,.4),0 0 0 1px rgba(255,255,255,.06)}
       @keyframes fcc-pop{from{opacity:0;transform:translate(-50%,-48%) scale(.97)}}
       @keyframes fcc-up{from{transform:translateY(40%);opacity:.4}}
       /* phone: expanded view = bottom sheet, full width, video edge to edge, rounded top, safe-area padding under the controls */
@@ -972,14 +980,12 @@ class FastCameraCard extends HTMLElement {
       else { const g = (this.c.hide_grace ?? 2.5) * 1000; const stop = () => { this._hidStop = true; this._stopAll(); }; g ? this._hideT = setTimeout(stop, g) : stop(); } };
   }
 
-  connectedCallback() { document.addEventListener('visibilitychange', this._vis); this._start();
+  connectedCallback() { document.addEventListener('visibilitychange', this._vis); this._start(); clearInterval(this._ozIv); this._ozIv = setInterval(() => this._ozTone(), 700);
     // phone rotation (like YouTube): an open view (expanded / pinch popup) goes fullscreen in landscape and comes back in portrait;
     // any viewport change re-fits the popup
     this._mq = this._mq || matchMedia('(orientation: landscape)');
     this._orient = this._orient || (() => this._onOrient(this._mq.matches));
-    this._refit = this._refit || (() => { this._tinyChk(); if (this.mode === 'zoom') { const w = this.card.getBoundingClientRect().width;   // the tile may have a new size (rotation / window resize)
-        if (w > 0 && Math.abs(w - this._tileW) > 1) { this._tileH *= w / this._tileW; this._tileW = w; Object.assign(this.stage.style, { width: w + 'px', height: this._tileH + 'px' }); }
-        this._zoomTo(this.z.s); } else if (this.mode === 'full' || this.mode === 'exp') { this._clamp(); this._apply(); } });
+    this._refit = this._refit || (() => { this._tinyChk(); if (this.mode === 'zoom') this._zoomBox(); this._clamp(); this._apply(); });
     this._mq.addEventListener?.('change', this._orient); addEventListener('resize', this._refit); window.visualViewport?.addEventListener('resize', this._refit); }
   _tinyChk() { const vv = window.visualViewport, w = vv?.width || innerWidth, h = vv?.height || innerHeight;
     const t = (this.mode === 'full' || matchMedia('(display-mode: picture-in-picture)').matches) && w <= 480 && h <= 280;
@@ -987,17 +993,31 @@ class FastCameraCard extends HTMLElement {
     this.box.classList.toggle('tiny', t); clearInterval(this._tbIv); if (t) { this._tbUpd(); this._tbIv = setInterval(() => this._tbUpd(), 1000); }
     if (t) { this._menu?.(false); this.ui.classList.remove('on'); clearTimeout(this._uit); } }
   _tbUpd() { const e = this.shadowRoot.querySelector('.tb'); if (e) e.textContent = (this._talkOn ? '🎙 ' : '') + (this.muted ? '🔇' : '🔊') + ' ' + (this._pb ? 'REC' : this._curVideo() === this.hdV ? 'HD' : 'SD'); }
+  // double tap: a zoomed-in picture goes back to 1× first (animated); otherwise the double_tap action
+  _dblTap() { if (this.z.s > 1.01) { const z = { s: 1, x: 0, y: 0 }; this._clamp(z); this._animTo(z, 250); } else this._dbl(); }
   _dbl() { const d = this.c.double_tap; if (d === 'none') return; this._setMode(this.mode === 'tile' || !this.mode ? (d === 'fullscreen' ? 'full' : 'exp') : 'tile'); }   // double tap / double click
   _onOrient(landscape, force) {
     if (!this.c.rotate_fullscreen) return;
     if (!force && !matchMedia('(pointer: coarse)').matches) return;          // phones / tablets only
     if (landscape && (this.mode === 'exp' || this.mode === 'zoom')) { this._autoFull = this.mode; this._setMode('full'); }
     else if (!landscape && this._autoFull && this.mode === 'full') { const back = this._autoFull; this._autoFull = null;
-      if (back === 'zoom') this._zoomKeep = { w: this._tileW, h: this._tileH };   // the box is fullscreen now — reuse the tile size
       this._setMode(back); }
     else if (!landscape) this._autoFull = null;
   }
-  disconnectedCallback() { if (this._hist) { this._hist = null; removeEventListener('popstate', this._onPop); } document.removeEventListener('visibilitychange', this._vis); this._mq?.removeEventListener?.('change', this._orient); removeEventListener('resize', this._refit); window.visualViewport?.removeEventListener('resize', this._refit); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._vvKey = null; this._vvHls?.destroy(); this._vvHls = null; this._stopAll(); }
+  // optical zoom pill / PTZ pad: light when what is under it is dark (luminance of the picture under it; the letterbox bands count as black)
+  _ozTone() { if (document.visibilityState !== 'visible' || !this.ui?.classList.contains('on')) return;
+    const v = this._curVideo(), src = v?.videoWidth && v.classList.contains('live') || (this._pb && v?.videoWidth) ? v : this.img?.naturalWidth ? this.img : null;
+    for (const el of this.shadowRoot.querySelectorAll('.oz,.pad')) { if (!el.offsetWidth) continue; const o = el.getBoundingClientRect(); let lum = 0;
+      if (src) try { const sw = src.videoWidth || src.naturalWidth, sh = src.videoHeight || src.naturalHeight, r = src.getBoundingClientRect();
+        const k = getComputedStyle(src).objectFit === 'cover' ? Math.max(r.width / sw, r.height / sh) : Math.min(r.width / sw, r.height / sh);
+        const cx = r.left + (r.width - sw * k) / 2, cy = r.top + (r.height - sh * k) / 2;
+        const x0 = Math.max(o.left, cx), x1 = Math.min(o.right, cx + sw * k), y0 = Math.max(o.top, cy), y1 = Math.min(o.bottom, cy + sh * k);
+        if (x1 > x0 && y1 > y0) { const c = this._ozc ||= Object.assign(document.createElement('canvas'), { width: 6, height: 6 }), g = c.getContext('2d', { willReadFrequently: true });
+          g.drawImage(src, (x0 - cx) / k, (y0 - cy) / k, (x1 - x0) / k, (y1 - y0) / k, 0, 0, 6, 6); const d = g.getImageData(0, 0, 6, 6).data; let t = 0;
+          for (let i = 0; i < d.length; i += 4) t += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+          lum = t / (36 * 255) * ((x1 - x0) * (y1 - y0)) / (o.width * o.height); } } catch (_) { lum = 0.5; }   // unreadable frame: keep the dark pill
+      el.classList.toggle('lt', lum < 0.22); } }
+  disconnectedCallback() { clearInterval(this._ozIv); if (this._hist) { this._hist = null; removeEventListener('popstate', this._onPop); } document.removeEventListener('visibilitychange', this._vis); this._mq?.removeEventListener?.('change', this._orient); removeEventListener('resize', this._refit); window.visualViewport?.removeEventListener('resize', this._refit); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._vvKey = null; this._vvHls?.destroy(); this._vvHls = null; this._stopAll(); }
 
   _start() { if (!this.c || !this._hass || document.visibilityState !== 'visible') return; if (!this._kind) { this._resolve(); if (this.c.muted === false && this.muted) this._act('mute'); }
     this._snapshot(false); this._startSub(); if (this._wantHd()) this._startHd(); }
@@ -1451,13 +1471,9 @@ class FastCameraCard extends HTMLElement {
   _setMode(m) {
     const prev = this.mode || 'tile'; if (m === prev) return; this.mode = m; this._openedAt = Date.now();
     if (m === 'zoom') { const r = this.box.getBoundingClientRect();      // picture keeps the tile geometry, the popup grows around it from the tile's place
-      this._tileW = r.width; this._tileH = r.height; this._tileCx = r.left + r.width / 2; this._tileCy = r.top + r.height / 2;
-      if (this._zoomKeep) { const k = this._zoomKeep, w = this.card.getBoundingClientRect().width || k.w; this._tileW = w; this._tileH = k.h * w / k.w; this._zoomKeep = null; }
-      this.card.style.minHeight = this.card.getBoundingClientRect().height + 'px';      // the tile keeps its place in the page
-      Object.assign(this.box.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
-      Object.assign(this.stage.style, { width: this._tileW + 'px', height: this._tileH + 'px', right: 'auto', bottom: 'auto' }); }
-    if (prev === 'zoom') { Object.assign(this.box.style, { left: '', top: '', height: '', width: '' }); Object.assign(this.stage.style, { height: '', width: '', right: '', bottom: '' });
-      this.card.style.minHeight = ''; }
+      this.card.style.minHeight = (this.card.getBoundingClientRect().height || r.height) + 'px';      // the tile keeps its place in the page
+      this._zoomBox(); }
+    if (prev === 'zoom') { Object.assign(this.box.style, { left: '', top: '', height: '', width: '' }); this.card.style.minHeight = ''; }
     this._hold(m === 'exp' || m === 'zoom');
     if (m === 'tile') this._histClose(); else if (prev === 'tile') this._histOpen();
     if (m === 'exp') this._arUpd();
@@ -1614,7 +1630,7 @@ class FastCameraCard extends HTMLElement {
       if (this._pb) { if (pv.readyState >= 2 && draw(pv)) this.box.classList.remove('pbdim'); this.box.classList.add('pbfz'); }   // no new frame → keep the previous freeze
       else { const ok = [this.hdV, this.subV, this.img].some(el => (el.tagName !== 'VIDEO' || el.readyState >= 2) && draw(el));
         this.box.classList.toggle('pbfz', ok); this.box.classList.toggle('pbdim', ok); } }
-    if (!this._pb) { this._stopAll(); this.box.classList.add('pb'); this._setOff(false); }
+    if (!this._pb) { this._stopAll(); this.box.classList.add('pb'); this._setOff(false); if (this._popK) this._pop(null); }
     this._pb = { t0: Math.floor(t) }; this._audio(); this._tlHead(); this.box.classList.add('wait'); this._showUi(this._tlDragging());   // pinned only while a finger is on the timeline
     const fmt = x => new Date(x * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + (new Date(x * 1000).toDateString() !== new Date().toDateString() ? ' · ' + fullDate(x) : '');
     const pbt = this.shadowRoot.querySelector('.pbt'); pbt.classList.remove('msg'); pbt.textContent = `${T('recLoad')} · ${fmt(t)}`;
@@ -1737,82 +1753,109 @@ class FastCameraCard extends HTMLElement {
   _apply() { const z = this.z; this.stage.style.transform = `translate(${z.x}px,${z.y}px) scale(${z.s})`;
     (this._zb ||= [...this.shadowRoot.querySelectorAll('.mz:not(.mq) [data-a]')]).forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.a.slice(1) - z.s) < 0.05)); }
   // contain modes (full / zoom) letterbox the picture: clamp to the picture itself, centre it while it is smaller than the box
-  _clamp() { const w = this.box.clientWidth, h = this.mode === 'exp' || this.mode === 'zoom' ? this.box.clientHeight - this._pnl() : this.box.clientHeight, z = this.z;
-    if (this.mode === 'zoom') { z.x = Math.min(0, Math.max(w - this._tileW * z.s, z.x)); z.y = Math.min(0, Math.max(h - this._tileH * z.s, z.y)); return; }
-    if (this.mode !== 'full') { z.x = Math.min(0, Math.max(w - w * z.s, z.x)); z.y = Math.min(0, Math.max(h - h * z.s, z.y)); return; }
+  _clamp(z = this.z) { const w = this.box.clientWidth, h = this.mode === 'exp' || this.mode === 'zoom' ? this.box.clientHeight - this._pnl() : this.box.clientHeight;
+    if (this.mode !== 'full' && this.mode !== 'zoom') { if (z.s < 1) { z.x = (w - w * z.s) / 2; z.y = (h - h * z.s) / 2; return; }   // pinched below 1× (rubber band): centred
+      z.x = Math.min(0, Math.max(w - w * z.s, z.x)); z.y = Math.min(0, Math.max(h - h * z.s, z.y)); return; }
     const v = this.hd?.live ? this.hdV : this.sub?.live ? this.subV : null;
     const ar = (v && v.videoWidth && v.videoHeight) ? v.videoWidth / v.videoHeight : (this.img.naturalWidth ? this.img.naturalWidth / this.img.naturalHeight : 4 / 3);
     const cw = Math.min(w, h * ar), ch = cw / ar, ox = (w - cw) / 2, oy = (h - ch) / 2;
     const fit = (pos, o, c, size) => c * z.s <= size ? (size - c * z.s) / 2 - o * z.s : Math.min(-o * z.s, Math.max(size - (o + c) * z.s, pos));
     z.x = fit(z.x, ox, cw, w); z.y = fit(z.y, oy, ch, h); }
-  _zoomTo(s, cx, cy) { const w = this.box.clientWidth, h = this.mode === 'exp' || this.mode === 'zoom' ? this.box.clientHeight - this._pnl() : this.box.clientHeight, z = this.z;
+  // pinch popup = a player over the page, like the Reolink app: the whole width on a phone, most of the screen elsewhere; the picture is
+  // letterboxed in it at 1× and zooming in fills the black bands (above / below on a phone) before it crops
+  _zoomBox() { const vv = window.visualViewport, vw = vv?.width || innerWidth, vh = vv?.height || innerHeight, pn = this._pnl();
+    const v = [this.hdV, this.subV].find(x => x.videoWidth), ar = v ? v.videoWidth / v.videoHeight : (this.img.naturalWidth ? this.img.naturalWidth / this.img.naturalHeight : 16 / 9);
+    // phone: the whole screen, like the Reolink player; desktop / tablet: a window over the page (≤ 70% wide, 1000 px, 80% high) at the picture's aspect
+    const phone = vw <= 600 && vh > vw, W = Math.round(phone ? vw : Math.min(vw * 0.7, 1000, (vh * 0.8 - pn) * ar)), H = Math.round(phone ? vh : W / ar + pn);
+    Object.assign(this.box.style, { left: Math.round((vw - W) / 2) + 'px', top: Math.round((vh - H) / 2) + 'px', width: W + 'px', height: H + 'px' }); }
+  _zoomTo(s, cx, cy, soft) { const w = this.box.clientWidth, h = this.mode === 'exp' || this.mode === 'zoom' ? this.box.clientHeight - this._pnl() : this.box.clientHeight, z = this.z;
     cx ??= w / 2; cy ??= h / 2; const k = s / z.s; z.x = cx - (cx - z.x) * k; z.y = cy - (cy - z.y) * k; z.s = s;
-    // pinch popup: size follows the pinch (tile × zoom), max 96% of the screen width and 90% of its height;
-    // always centred on the screen (from 1× on); the picture stays under the fingers while it grows
-    if (this.mode === 'zoom') { const vv = window.visualViewport, vh = vv?.height || innerHeight, vw = vv?.width || innerWidth, b = this.box;
-      const x0 = parseFloat(b.style.left) || 0, y0 = parseFloat(b.style.top) || 0;
-      // the popup keeps the picture proportions (no tall / wide box cropping the frame): it grows with the pinch up to the screen
-      // limit (sMax); pinching on past that zooms inside the popup
-      const pn = this._pnl(), sMax = this._sMax = Math.max(1, Math.min(vw * 0.96 / this._tileW, (vh * 0.9 - pn) / this._tileH)), p = Math.min(s, sMax);
-      const W = Math.round(this._tileW * p), H = Math.round(this._tileH * p) + pn;   // + the controls panel under the picture   // never wider / taller than the screen (e.g. right after a rotation)
-      const fit = (c, size, view) => size >= view ? (view - size) / 2 : Math.max(Math.min(8, (view - size) / 2), Math.min(view - size - Math.min(8, (view - size) / 2), c - size / 2));
-      const cx = vw / 2, cy = vh / 2;
-      const x = Math.round(fit(cx, W, vw)), y = Math.round(fit(cy, H, vh));
-      Object.assign(b.style, { left: x + 'px', top: y + 'px', width: W + 'px', height: H + 'px' });
-      z.x -= x - x0; z.y -= y - y0; }
-    this._clamp(); this._apply(); }
+    if (soft) this._soft(); else this._clamp(); this._apply(); }   // soft: rubber band
+  // rubber band: past an edge the picture follows the finger at 30 % (springs back on release — _settle)
+  _soft() { const h = { ...this.z }; this._clamp(h); this.z.x = h.x + (this.z.x - h.x) * 0.3; this.z.y = h.y + (this.z.y - h.y) * 0.3; }
+  _stopAnim() { cancelAnimationFrame(this._zAf); this._zAf = 0; }
+  // animate the zoom to z1 (ease-out); used for the spring-back and the double-tap reset
+  _animTo(z1, ms = 220, done) { this._stopAnim(); const z0 = { ...this.z }, t0 = performance.now();
+    const step = t => { const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3), s = z0.s + (z1.s - z0.s) * e;
+      this.z = { s, x: z0.x + (z1.x - z0.x) * e, y: z0.y + (z1.y - z0.y) * e };
+      this._apply();
+      if (k < 1) this._zAf = requestAnimationFrame(step); else { this._zAf = 0; this._clamp(); this._apply(); done?.(); } };
+    this._zAf = requestAnimationFrame(step); }
+  // after a gesture: scale back into 1…8 (around the box centre) and the picture back inside its edges
+  _settle(ms) { const z = { ...this.z }, w = this.box.clientWidth, h = this.box.clientHeight, s = Math.min(8, Math.max(1, z.s));
+    if (s !== z.s) { const k = s / z.s; z.x = w / 2 - (w / 2 - z.x) * k; z.y = h / 2 - (h / 2 - z.y) * k; z.s = s; }
+    this._clamp(z); if (Math.abs(z.x - this.z.x) + Math.abs(z.y - this.z.y) + Math.abs(z.s - this.z.s) < 0.5) { this.z = z; this._apply(); return; }
+    this._animTo(z, ms); }
+  // one-finger pan let go with speed: the picture glides on and slows down (≈ phone galleries), stops at the edges
+  _fling(vx, vy) { this._stopAnim(); let t0 = performance.now();
+    const step = t => { const dt = Math.min(40, t - t0); t0 = t; const f = Math.pow(0.95, dt / 16);
+      vx *= f; vy *= f; const z = this.z; z.x += vx * dt; z.y += vy * dt; const h = { ...z }; this._clamp(h);
+      if (h.x !== z.x) vx = 0; if (h.y !== z.y) vy = 0; this.z = h; this._apply();
+      if (Math.hypot(vx, vy) > 0.02) this._zAf = requestAnimationFrame(step); else { this._zAf = 0; } };
+    this._zAf = requestAnimationFrame(step); }
   _toggleUi() { if (this.ui.classList.contains('on')) { clearTimeout(this._uit); this.ui.classList.remove('on'); } else this._showUi(); }
   // controls auto-hide after ui_timeout seconds (default 6, 0 = never); a thin line on top shows the countdown
-  _showUi(hold) { this.ui.classList.add('on'); clearTimeout(this._uit);
+  _showUi(hold) { this.ui.classList.add('on'); clearTimeout(this._uit); this._ozTone();
     const ms = (this.c.ui_timeout ?? 6) * 1000, t = this.shadowRoot.querySelector('.tmr');
     t.style.animation = 'none'; void t.offsetWidth;
     if (hold || !ms) { t.style.width = '0'; return; }
     t.style.animation = `fcc-tmr ${ms}ms linear forwards`;
     this._uit = setTimeout(() => this.ui.classList.remove('on'), ms); }
   _gestures() {
-    const pts = new Map(); let start = null, lastTap = 0, moved = false;
+    const pts = new Map(); let start = null, lastTap = 0, moved = false, pan = false, trail = [];
     const box = this.box;
     // pointer positions are kept in client coords: the box itself moves/grows when the zoom view opens mid-gesture
     const P = e => ({ x: e.clientX, y: e.clientY });
     const L = p => { const r = box.getBoundingClientRect(); return { x: p.x - r.left, y: p.y - r.top }; };
-    const rebase = () => { start = { z: { ...this.z }, pts: new Map([...pts].map(([k, v]) => [k, { ...v }])) }; };
+    const mid = l => ({ x: (l[0].x + l[1].x) / 2, y: (l[0].y + l[1].y) / 2 });
+    const tile = () => (this.mode || 'tile') === 'tile';
+    const rebase = () => { start = { z: { ...this.z }, pts: new Map([...pts].map(([k, v]) => [k, { ...v }])) }; trail = []; };
     box.addEventListener('pointerdown', e => { this._ptype = e.pointerType; if (e.target.closest && e.target.closest('button')) return;
-      box.setPointerCapture(e.pointerId); pts.set(e.pointerId, P(e)); moved = false; rebase(); });
+      this._stopAnim(); box.setPointerCapture(e.pointerId); pts.set(e.pointerId, P(e)); moved = false; pan = false; rebase(); });
     box.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, P(e));
       const a = [...start.pts.values()], b = [...pts.values()];
-      if (b.length >= 2 && a.length >= 2) { moved = true;
+      if (b.length >= 2 && a.length >= 2) { moved = true; pan = false;
         const d0 = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), d1 = Math.hypot(b[0].x - b[1].x, b[0].y - b[1].y);
         // pinch-out on a tile: open the zoom view (all available height, HD starts loading) and keep zooming from there
-        if ((this.mode || 'tile') === 'tile' && d1 / d0 > 1.1) { if (!this.c.pinch_popup) return; this._setMode('zoom'); this._zOpen = true; rebase(); return; }
-        const s = Math.min(8, Math.max(1, start.z.s * d1 / d0)); const c = L({ x: (b[0].x + b[1].x) / 2, y: (b[0].y + b[1].y) / 2 });
-        this.z = { ...start.z }; this._zoomTo(s, c.x, c.y);
-      } else if (b.length === 1 && Math.abs(b[0].x - a[0].x) + Math.abs(b[0].y - a[0].y) > 10) moved = true;   // a drag is not a tap
-      if (b.length === 1 && this.z.s > 1) { const dx = b[0].x - a[0].x, dy = b[0].y - a[0].y;
-        if (Math.abs(dx) + Math.abs(dy) > 4) moved = true; this.z.x = start.z.x + dx; this.z.y = start.z.y + dy; this._clamp(); this._apply(); } });
-    const up = e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); rebase();
-      // zoom view pinched back to 1× and released → back to the tile (stops HD)
-      if (pts.size === 0 && moved && this.mode === 'zoom' && this.z.s <= 1.02) { this._zOpen = false; this._zoomTo(1); return; }
-      // the pinch that opened the popup only opens it: the whole frame at the largest size that fits; the next pinch zooms in
-      if (pts.size === 0 && this._zOpen) { this._zOpen = false; if (this.mode === 'zoom' && this.z.s > (this._sMax || 1) + 0.01) { this.z.x = this.z.y = 0; this._zoomTo(this._sMax || 1); } }   // pinched back to 1×: the popup stays (close button only)
+        // the pinch that opens the popup only opens it: the whole frame at 1×; zooming starts with the next pinch
+        if (tile()) { if (d1 / d0 > 1.1 && this.c.pinch_popup) { this._setMode('zoom'); this._zOpen = true; rebase(); } return; }   // no zoom on the tile itself
+        if (this._zOpen) return;
+        // the picture stays under the fingers: the point between them at the start follows the point between them now,
+        // so moving both fingers pans while they pinch (Reolink / phone galleries). Past 8× / under 1× it gives like rubber.
+        const c0 = L(mid(a)), c1 = L(mid(b)); let sc = start.z.s * d1 / d0;
+        if (sc < 1) sc = Math.max(0.5, 1 - (1 - sc) * 0.4);
+        if (sc > 8) sc = 8 * Math.pow(sc / 8, 0.15);   // past 8×: grows ever slower
+        this.z = { ...start.z, x: start.z.x + c1.x - c0.x, y: start.z.y + c1.y - c0.y }; this._zoomTo(sc, c1.x, c1.y, true);
+      } else if (b.length === 1) { const dx = b[0].x - a[0].x, dy = b[0].y - a[0].y;
+        if (Math.abs(dx) + Math.abs(dy) > 10) moved = true;   // a drag is not a tap
+        if (this.z.s > 1.01) { if (Math.abs(dx) + Math.abs(dy) > 4) moved = pan = true;
+          this.z.x = start.z.x + dx; this.z.y = start.z.y + dy; this._soft(); this._apply();
+          const t = performance.now(); trail.push({ t, x: b[0].x, y: b[0].y }); while (trail.length > 2 && t - trail[0].t > 100) trail.shift(); } } });
+    const up = e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); if (!pts.size && this._zOpen) { this._zOpen = false; rebase(); return; } const wasPan = pan && pts.size === 0, tr = trail; rebase();
+      if (pts.size === 0 && moved) { const f = tr[0], l = tr[tr.length - 1], dt = l && f ? l.t - f.t : 0;
+        const vx = dt > 0 ? (l.x - f.x) / dt : 0, vy = dt > 0 ? (l.y - f.y) / dt : 0, h = { ...this.z }; this._clamp(h);
+        const inside = Math.abs(h.x - this.z.x) + Math.abs(h.y - this.z.y) < 0.5 && this.z.s >= 1 && this.z.s <= 8;
+        if (wasPan && inside && Math.hypot(vx, vy) > 0.3 && performance.now() - l.t < 80) this._fling(vx, vy); else this._settle();
+        return; }
       if (pts.size === 0 && !moved && e.pointerType === 'mouse') { this._toggleUi(); return; }
       if (pts.size === 0 && !moved) { const now = Date.now();
-        if (now - lastTap < 350) { this._dbl(); lastTap = 0; } else { lastTap = now; this._toggleUi(); } } };
-    box.addEventListener('dblclick', e => { if (this._ptype && this._ptype !== 'mouse') return; if (e.target.closest && e.target.closest('button')) return; this._dbl(); });
+        if (now - lastTap < 350) { this._dblTap(); lastTap = 0; } else { lastTap = now; this._toggleUi(); } } };
+    box.addEventListener('dblclick', e => { if (this._ptype && this._ptype !== 'mouse') return; if (e.target.closest && e.target.closest('button')) return; this._dblTap(); });
     // tile is touch-action:pan-y so one finger scrolls the page. A second finger must not let the browser start a scroll
     // (that would cancel the pinch): with 2+ touches the touch events are taken here.
     const two = e => { if (e.touches.length >= 2 && e.cancelable) e.preventDefault(); };
     box.addEventListener('touchstart', two, { passive: false }); box.addEventListener('touchmove', two, { passive: false });
     box.addEventListener('pointerup', up);
     // pointercancel = the browser took the gesture (page scroll over a tile): forget the finger, never treat it as a tap
-    box.addEventListener('pointercancel', e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); moved = true; rebase(); });
+    box.addEventListener('pointercancel', e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); moved = true; if (!pts.size) this._zOpen = false; rebase(); if (!pts.size) this._settle(); });
     // wheel: trackpad pinch / Ctrl+wheel zooms smoothly (scale follows the gesture, not a fixed step per event — a trackpad
     // fires dozens of events per pinch). On a tile a plain wheel scrolls the page; only a pinch opens the zoom view.
     box.addEventListener('wheel', e => {
-      const pinch = e.ctrlKey, tile = (this.mode || 'tile') === 'tile';
-      if (tile && !pinch) return;
-      e.preventDefault();
+      const pinch = e.ctrlKey, onTile = tile();
+      if (onTile && (!pinch || !this.c.pinch_popup)) return;
+      e.preventDefault(); this._stopAnim();
       const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
-      if (tile) { if (dy >= 0) return; this._setMode('zoom'); }
+      if (onTile) { if (dy >= 0) return; this._setMode('zoom'); }
       const s = Math.min(8, Math.max(1, this.z.s * Math.exp(-dy * (pinch ? 0.01 : 0.002))));
       const p = L(P(e)); this._zoomTo(s, p.x, p.y); }, { passive: false });
   }

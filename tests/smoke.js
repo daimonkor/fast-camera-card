@@ -101,19 +101,15 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
       ok('popup stays on screen', r.top >= -1 && r.bottom <= vh + 1, `y ${Math.round(r.top)}–${Math.round(r.bottom)} of ${Math.round(vh)}`);
       const vw = window.visualViewport?.width || innerWidth, full = r.height >= vh * 0.9 - 2 || r.width >= vw * 0.96 - 2;
       ok('popup is centred on screen', (Math.abs(r.left + r.width / 2 - vw / 2) < 3 && Math.abs(r.top + r.height / 2 - vh / 2) < 3), `centre ${Math.round(r.left + r.width / 2)},${Math.round(r.top + r.height / 2)} vs ${Math.round(vw / 2)},${Math.round(vh / 2)}`); }
-    { const hb = box.getBoundingClientRect().height, vh = window.visualViewport?.height || innerHeight, pn = c._pnl?.() || 0, want = Math.min(c._tileH * c.z.s, vh * 0.9 - pn) + pn;
-      ok('card height follows the pinch (max 90% of screen)', Math.abs(hb - Math.max(c._tileH + pn, want)) < 3 && hb <= vh * 0.9 + 1, `${Math.round(hb)} px, tile ${c._tileH} × ${c.z.s.toFixed(2)}, 90% = ${Math.round(vh * 0.9)}`); }
+    { const r = box.getBoundingClientRect(), vw = window.visualViewport?.width || innerWidth, vh = window.visualViewport?.height || innerHeight, phone = vw <= 600 && vh > vw;
+      ok('popup is a player over the page (phone: full width; else ≤ 96% × 90%)', (phone ? Math.abs(r.width - vw) < 2 : r.width <= vw * 0.96 + 2) && r.height <= vh * 0.9 + 2, `${Math.round(r.width)}×${Math.round(r.height)} of ${Math.round(vw)}×${Math.round(vh)}`); }
+    ok('the opening pinch only opens the popup (whole frame at 1×)', c.z.s === 1, c.z.s.toFixed(2));
     { const r = box.getBoundingClientRect(), st = c.stage.getBoundingClientRect();
-      ok('zoomed picture stays inside the card frame', getComputedStyle(box).overflow === 'hidden' && st.left <= r.left + 1 && st.right >= r.right - 1 && st.top <= r.top + 1 && st.bottom >= r.bottom - (c._pnl?.() || 0) - 1, `card ${Math.round(r.height)} px (controls panel ${c._pnl?.() || 0} px under the picture), picture ${Math.round(st.height)} px`); }
-    ok('pinch keeps zooming in the zoom view', c.z.s > 1.2, c.z.s.toFixed(2));
-    { const wb = box.getBoundingClientRect(), vw = window.visualViewport?.width || innerWidth, vh = window.visualViewport?.height || innerHeight, pn = c._pnl?.() || 0;
-      const sMax = Math.max(1, Math.min(vw * 0.96 / c._tileW, (vh * 0.9 - pn) / c._tileH)), want = c._tileW * Math.min(c.z.s, sMax);
-      ok('popup keeps the picture proportions (no cropped frame)', Math.abs((wb.height - pn) / wb.width - c._tileH / c._tileW) < 0.01, `picture area ${Math.round(wb.width)}×${Math.round(wb.height - pn)}, tile ${Math.round(c._tileW)}×${Math.round(c._tileH)}`);
-      ok('card width follows the pinch (max 96% / 90% height, on screen)', Math.abs(wb.width - want) < 3 && wb.left >= -1 && wb.right <= vw + 1, `${Math.round(wb.width)} px, want ${Math.round(want)}, x ${Math.round(wb.left)}–${Math.round(wb.right)} of ${Math.round(vw)}`); }
+      ok('zoomed picture is clipped by the popup', getComputedStyle(box).overflow === 'hidden' && st.left <= r.left + 1 && st.right >= r.right - 1, `popup ${Math.round(r.width)} px, picture ${Math.round(st.width)} px`); }
     const tHdZ = await until(() => c.hd.live, 10000); ok('HD in zoom view < 6 s', tHdZ >= 0 && tHdZ < 6000, tHdZ + ' ms');
     for (let i = 1; i <= 12; i++) { pe('pointermove', 31, -110 + i * 9, 0); pe('pointermove', 32, 110 - i * 9, 0); }
-    pe('pointerup', 31, -2, 0); pe('pointerup', 32, 2, 0); await sleep(100);
-    ok('pinch back to 1× keeps the popup open', c.mode === 'zoom' && c.z.s === 1, c.mode + ' z=' + c.z.s.toFixed(2));
+    pe('pointerup', 31, -2, 0); pe('pointerup', 32, 2, 0); await sleep(400);
+    ok('pinch back under 1× springs back to 1×, popup stays open', c.mode === 'zoom' && c.z.s === 1, c.mode + ' z=' + c.z.s.toFixed(2));
     c.backEl.click(); await sleep(50); ok('backdrop tap does not close the popup', c.mode === 'zoom', c.mode);
     R.querySelector('[data-a=close]').click(); await sleep(100); ok('close button → tile, HD stopped', (c.mode || 'tile') === 'tile' && !c.hd.live, c.mode); }
 
@@ -187,7 +183,7 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
     c._onOrient(false, true); ok('rotate back: fullscreen → expanded', c.mode === 'exp', c.mode); c._setMode('tile');
     c._setMode('zoom'); c._zoomTo(1.5); c._onOrient(true, true); ok('rotate: popup → fullscreen', c.mode === 'full', c.mode);
     c._onOrient(false, true); const r = box.getBoundingClientRect(), vw = window.visualViewport?.width || innerWidth, vh = window.visualViewport?.height || innerHeight;
-    ok('rotate back: popup again, tile-sized & centred', c.mode === 'zoom' && Math.abs(r.width - c._tileW) < 3 && Math.abs(r.left + r.width / 2 - vw / 2) < 3 && Math.abs(r.top + r.height / 2 - vh / 2) < 3, `${c.mode} ${Math.round(r.width)}×${Math.round(r.height)}`);
+    ok('rotate back: popup again & centred', c.mode === 'zoom' && Math.abs(r.left + r.width / 2 - vw / 2) < 3 && Math.abs(r.top + r.height / 2 - vh / 2) < 3, `${c.mode} ${Math.round(r.width)}×${Math.round(r.height)}`);
     c._setMode('tile'); c._onOrient(true, true); ok('rotate: tile stays a tile', (c.mode || 'tile') === 'tile', c.mode); c._onOrient(false, true); }
 
   // 8. events gallery (Frigate only)
