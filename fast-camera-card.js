@@ -1763,8 +1763,8 @@ class FastCameraCard extends HTMLElement {
   // letterboxed in it at 1× and zooming in fills the black bands (above / below on a phone) before it crops
   _zoomBox() { const vv = window.visualViewport, vw = vv?.width || innerWidth, vh = vv?.height || innerHeight, pn = this._pnl();
     const v = [this.hdV, this.subV].find(x => x.videoWidth), ar = v ? v.videoWidth / v.videoHeight : (this.img.naturalWidth ? this.img.naturalWidth / this.img.naturalHeight : 16 / 9);
-    const phone = vw <= 600 && vh > vw, H = Math.round(phone ? vh : vh * 0.9),   // phone: the whole screen height, like the Reolink player
-      W = Math.round(phone ? vw : Math.min(vw * 0.96, (H - pn) * ar));
+    // phone: the whole screen, like the Reolink player; desktop / tablet: a window over the page (≤ 70% wide, 1000 px, 80% high) at the picture's aspect
+    const phone = vw <= 600 && vh > vw, W = Math.round(phone ? vw : Math.min(vw * 0.7, 1000, (vh * 0.8 - pn) * ar)), H = Math.round(phone ? vh : W / ar + pn);
     Object.assign(this.box.style, { left: Math.round((vw - W) / 2) + 'px', top: Math.round((vh - H) / 2) + 'px', width: W + 'px', height: H + 'px' }); }
   _zoomTo(s, cx, cy, soft) { const w = this.box.clientWidth, h = this.mode === 'exp' || this.mode === 'zoom' ? this.box.clientHeight - this._pnl() : this.box.clientHeight, z = this.z;
     cx ??= w / 2; cy ??= h / 2; const k = s / z.s; z.x = cx - (cx - z.x) * k; z.y = cy - (cy - z.y) * k; z.s = s;
