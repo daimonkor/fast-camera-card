@@ -1933,7 +1933,7 @@ class FastCameraCard extends HTMLElement {
         try { c.width = w; c.height = h; c.getContext('2d').drawImage(el, 0, 0); return true; } catch (_) { return false; } };
       const ok = [this.img, this.hdV, this.subV].some(el => (el.tagName !== 'VIDEO' || el.readyState >= 2) && draw(el));   // the snapshot image first (no video readback)
       this.box.classList.toggle('pbfz', ok); this.box.classList.toggle('pbdim', ok); }
-    if (!this._pb) { this._stopAll(); clearInterval(this._hdChk); this._st('');   // the live status ("Original 2560×1920") does not describe a recording fccBusy(this, true); if (this._snapI) { const i = this._snapI; this._snapI = null; i.onload = null; i.src = ''; }   // a full-size picture still downloading competes with the recording
+    if (!this._pb) { this._stopAll(); clearInterval(this._hdChk); this._st('');   /* the live status ("Original 2560×1920") does not describe a recording */ fccBusy(this, true); if (this._snapI) { const i = this._snapI; this._snapI = null; i.onload = null; i.src = ''; }   // a full-size picture still downloading competes with the recording
       this.box.classList.add('pb'); this._setOff(false); if (this._popK) this._pop(null); }
     this._pb = { t0: this.eng?.starter ? t : Math.floor(t) }; this._audio(); this._tlHead(); if (!pre) this.box.classList.add('wait'); this._showUi(this._tlDragging());   // pinned only while a finger is on the timeline; a ready next piece: no spinner flash
     const fmt = x => new Date(x * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + (new Date(x * 1000).toDateString() !== new Date().toDateString() ? ' · ' + fullDate(x) : '');
