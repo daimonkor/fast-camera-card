@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.33.6 — 07.12.2026
+
+Back in the Home Assistant app, once more.
+
+### Fixed
+- Back closes a popup that was opened again right after closing the previous one with Back. Before, the second Back could send the Home Assistant app to the background.
+
 ## 1.33.5 — 07.12.2026
 
 Reolink cameras on mobile data, and Back in the Home Assistant app.
