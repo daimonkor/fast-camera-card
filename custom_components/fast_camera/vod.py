@@ -124,17 +124,19 @@ class Level:
                     if m := SEG_RE.match(line.strip()):
                         self.ok.add(int(m[1]))
 
+    async def arefresh(self) -> None:
+        """refresh() off the event loop (a file read there is a blocking call HA warns about)."""
+        await asyncio.get_running_loop().run_in_executor(None, self.refresh)
+
     def made(self) -> int:
-        """Highest complete segment of the running ffmpeg, counted from its start (start - 1 if none yet)."""
-        self.refresh()
+        """Highest complete segment of the running ffmpeg, counted from its start (start - 1 if none yet). After arefresh()."""
         n = self.start - 1
         while n + 1 in self.ok:
             n += 1
         return n
 
     def done(self, n: int) -> bool:
-        if n not in self.ok:
-            self.refresh()
+        """After arefresh()."""
         return n in self.ok
 
     def reset(self, n: int) -> None:
@@ -222,13 +224,20 @@ class Vod:
         if not segs or total < 0.5:
             raise ValueError("no recording in this span")
         sid = secrets.token_urlsafe(18)
-        s = VodSession(sid=sid, src=src, hd=segs, hd_init=init, duration=total,
-                       levels=[l for l in levels if l in LEVELS or l == "hd"], dir=tempfile.mkdtemp(prefix="fcc-vod-"))
+        names = [l for l in levels if l in LEVELS or l == "hd"]
+
+        def mk() -> str:   # off the event loop
+            root = tempfile.mkdtemp(prefix="fcc-vod-")
+            for name in names:
+                if name != "hd":
+                    os.makedirs(os.path.join(root, name), exist_ok=True)
+            return root
+
+        s = VodSession(sid=sid, src=src, hd=segs, hd_init=init, duration=total, levels=names,
+                       dir=await asyncio.get_running_loop().run_in_executor(None, mk))
         for name in s.levels:
             if name != "hd":
-                d = os.path.join(s.dir, name)
-                os.makedirs(d, exist_ok=True)
-                s.lv[name] = Level(name, d, s.enc)
+                s.lv[name] = Level(name, os.path.join(s.dir, name), s.enc)
         self.sessions[sid] = s
         if self._gc is None or self._gc.done():
             self._gc = asyncio.get_running_loop().create_task(self._collect())
@@ -317,6 +326,7 @@ class Vod:
         path = os.path.join(lv.dir, f"seg{n:05d}.m4s")
         lv.hit = time.monotonic()
         s.asked, s.pos = n, n * SEG_TIME
+        await lv.arefresh()
         if lv.done(n):
             return path
         if not (lv.running and lv.start <= n <= lv.made() + SOON):
@@ -324,6 +334,7 @@ class Vod:
         t0 = time.monotonic()
         while not lv.done(n):   # a half-written segment is never served (that was the grey frames)
             if not lv.running:   # ffmpeg ended: at the end of the span, or failed
+                await lv.arefresh()
                 if lv.done(n):
                     break
                 raise web.HTTPNotFound(text=s.enc.err or "segment not made")
@@ -331,18 +342,19 @@ class Vod:
                 raise web.HTTPGatewayTimeout()
             await asyncio.sleep(0.05)
             s.hit = time.monotonic()
+            await lv.arefresh()
         return path
 
     async def _init(self, s: VodSession, lv: Level) -> bytes:
         if lv.init:
             return lv.init
-        path = os.path.join(lv.dir, "init.mp4")
-        if not os.path.exists(path) and not lv.running:
+        path, pl = os.path.join(lv.dir, "init.mp4"), os.path.join(lv.dir, "run.m3u8")
+        ex = lambda x: asyncio.get_running_loop().run_in_executor(None, os.path.exists, x)  # noqa: E731 — file checks off the event loop
+        if not await ex(path) and not lv.running:
             await self._run(s, min(int(s.pos // SEG_TIME), len(s.segs) - 1), lv.name)
         t0 = time.monotonic()
-        first = lambda: os.path.exists(os.path.join(lv.dir, "run.m3u8"))  # noqa: E731
-        while not (os.path.exists(path) and first()):   # written in place too: complete once the first segment is listed
-            if not lv.running and not first():
+        while not (await ex(path) and await ex(pl)):   # written in place too: complete once the first segment is listed
+            if not lv.running and not await ex(pl):
                 raise web.HTTPNotFound(text=s.enc.err or "no init")
             if time.monotonic() - t0 > WAIT_SEG:
                 raise web.HTTPGatewayTimeout()
@@ -436,6 +448,8 @@ class Vod:
                     await self.stop(s.sid)
                     continue
                 lv = s.lv.get(s.enc.levels[0]) if s.enc.levels else None   # far enough ahead of the player (or the player is gone)
+                if lv and lv.running:
+                    await lv.arefresh()
                 if lv and lv.running and (lv.made() - s.asked > AHEAD_STOP or now - s.hit > 30):
                     await self._stop(s.enc)
 

@@ -117,7 +117,7 @@ class Transcoder:
         for old in running[: max(0, len(running) - MAX_RUNNING + 1)]:   # oldest first: a seek leaves the previous stream behind
             await self._kill(old)
         sid = secrets.token_urlsafe(18)
-        st = Stream(sid=sid, src=src, level=level, live=live, dir=tempfile.mkdtemp(prefix="fcc-tc-"))
+        st = Stream(sid=sid, src=src, level=level, live=live, dir=await asyncio.get_running_loop().run_in_executor(None, tempfile.mkdtemp, "", "fcc-tc-"))
         self.streams[sid] = st
         args = ffmpeg_args(self.binary, src, level, st.dir, seek, live)
         st.proc = await asyncio.create_subprocess_exec(*args, preexec_fn=_low, stdin=asyncio.subprocess.DEVNULL,
@@ -178,10 +178,14 @@ class Transcoder:
         m = re.match(r"seg(\d{5})\.m4s$", name)
         nxt = os.path.join(st.dir, f"seg{int(m[1]) + 1:05d}.m4s") if m else None
         # ffmpeg writes fMP4 segments in place: one is complete once the next exists or ffmpeg has ended (a half-written one = grey frames)
-        ready = lambda: os.path.exists(path) and (nxt is None or os.path.exists(nxt) or st.done.is_set())  # noqa: E731
-        while not ready():   # not written yet: wait for the encoder (it runs several times faster than real time)
+        ex = lambda x: asyncio.get_running_loop().run_in_executor(None, os.path.exists, x)  # noqa: E731 — file checks off the event loop
+
+        async def ready() -> bool:
+            return await ex(path) and (nxt is None or st.done.is_set() or await ex(nxt))
+
+        while not await ready():   # not written yet: wait for the encoder (it runs several times faster than real time)
             if st.done.is_set() or time.monotonic() - t0 > limit:
-                if not os.path.exists(path):
+                if not await ex(path):
                     raise web.HTTPNotFound(text=st.err or "no such segment")
                 break
             await asyncio.sleep(0.1)
