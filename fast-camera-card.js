@@ -1215,7 +1215,12 @@ class FastCameraCard extends HTMLElement {
     if (this._qual === 'sd') { this._st(this.isFull ? 'SD' : ''); this._ld(); return; }
     if (this._qual === 'auto' && this.c.slow_link && this._hdSlowUntil > Date.now()) { this._st('SD'); this._ld(); return; }
     if (!this.sub?.live) this._snapshot(true);
-    this._st('HD…'); this.hdV.muted = this.muted; this.hd.start(this.hdSrc, () => this._st('HD')); this._ld();
+    this._st('HD…'); this.hdV.muted = this.muted; this.hd.start(this.hdSrc, () => { clearTimeout(this._hdFirst); this._st('HD'); }); this._ld();
+    // Auto: HD that shows no frame in 12 s (a heavy main stream over 4G: WebRTC finds no route, HLS of 2560×1920 does not get
+    // through) is dropped for 2 min — the picture stays SD, the loading bar goes, a toast says why; the quality button forces HD
+    clearTimeout(this._hdFirst); const hd = this.hd;
+    if (this._qual !== 'hd' && this.c.slow_link) this._hdFirst = setTimeout(() => { if (this.hd !== hd || hd.live || !this._wantHd() || !this.sub?.live) return;
+      console.info('[fcc] HD gave no picture in 12 s — staying on SD for 2 min'); this._hdSlowUntil = Date.now() + 120000; hd.stop(); clearInterval(this._hdChk); this._st('SD'); this._ld(); this._toast(T('hdSlow'), 5000); }, 12000);
     clearInterval(this._hdChk); let bad = 0;
     this._hdChk = setInterval(() => {
       if (!this._wantHd() || !this.hd) return clearInterval(this._hdChk);
@@ -1247,7 +1252,7 @@ class FastCameraCard extends HTMLElement {
       tick(); this._cd = setInterval(tick, 500); } else t2.textContent = text || '';
     this._snapshot(false); this._offSnap = setInterval(() => this._snapshot(false), 15000); }   // keep the still picture fresh while the stream is down
   _retryNow() { clearTimeout(this._rt); clearTimeout(this._ffT); this._fails = 0; this._setOff(true, T('conn')); this.sub.stop(); this._startSub(); }
-  _stopAll() { if (this._talkOn) this._talk(false); clearTimeout(this._rt); clearTimeout(this._offT); clearTimeout(this._ffT); clearInterval(this._cd); clearInterval(this._offSnap); this.sub && this.sub.stop(); this.hd && this.hd.stop(); }
+  _stopAll() { clearTimeout(this._hdFirst); if (this._talkOn) this._talk(false); clearTimeout(this._rt); clearTimeout(this._offT); clearTimeout(this._ffT); clearInterval(this._cd); clearInterval(this._offSnap); this.sub && this.sub.stop(); this.hd && this.hd.stop(); }
   // loading state: .wait = no live video yet (spinner + progress bar over the snapshot / skeleton), .hdwait = live sub, HD still loading
   _ld() { if (!this.box) return; const live = this.sub?.live || this.hd?.live;
     this.box.classList.toggle('wait', !live); this.box.classList.toggle('hdwait', !!(live && this._wantHd() && !this.hd?.live && !(this._hdSlowUntil > Date.now()))); }   // always a boolean: toggle(x, undefined) would flip
