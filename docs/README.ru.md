@@ -226,7 +226,7 @@ controls:
 
 Сама карточка во Frigate не ходит и **пароля Frigate не знает**. Она спрашивает Home Assistant от имени вошедшего пользователя,
 а интеграция Frigate пересылает запрос со своей учёткой: поток go2rtc (`/api/frigate/<inst>/mse/api/ws`, подписанная ссылка),
-записи (`…/vod/…/index.m3u8`), таймлайн (`frigate/recordings/get`), события (`frigate/events/get`), превью, снимки и клипы
+записи (`…/vod/…/index.m3u8`), таймлайн (`frigate/recordings/get` — только ещё не загруженная часть; для окна больше 1,5 суток — `frigate/recordings/summary`), события (`frigate/events/get`), превью, снимки и клипы
 (`…/notifications/<id>/…`), PTZ (`frigate/ptz/info`, сервис `frigate.ptz`). HD камеры Frigate идёт по WebRTC через go2rtc самого HA,
 первый кадр — снимок сущности; в API Frigate это не ходит.
 

@@ -243,7 +243,7 @@ and the Frigate integration forwards the request with its own account:
 |---|---|---|
 | live, MSE fallback, `rtsp:` streams | WebSocket `/api/frigate/<instance>/mse/api/ws?src=…` (signed link, 60 s) | go2rtc `/live/mse/api/ws` |
 | playing recordings | `/api/frigate/<instance>/vod/<camera>/start/<t>/end/<t>/index.m3u8` (signed, 1 h) | `/vod/…` |
-| timeline | WS `frigate/recordings/get` | `/api/<camera>/recordings` |
+| timeline | WS `frigate/recordings/get` (only the part not loaded yet), `frigate/recordings/summary` for windows over 1.5 days | `/api/<camera>/recordings`, `/api/<camera>/recordings/summary` |
 | event marks, events gallery | WS `frigate/events/get` | `/api/events` |
 | thumbnails, snapshots, clips | `/api/frigate/<instance>/notifications/<id>/…` | `/api/events/<id>/…` |
 | PTZ buttons | WS `frigate/ptz/info`, service `frigate.ptz` | `/api/<camera>/ptz/info`, MQTT |
@@ -267,7 +267,7 @@ and it stops working once the port is closed. Use it only on a trusted LAN; the 
 ## Development and releases
 
 - `main` is development; changes are tried on a separate test dashboard first.
-- Tests run in the browser on a dashboard with the card: `tests/smoke.js` (behaviour), `tests/perf.js` (speed), `tests/rotate.js` (phone rotation).
+- Tests run in the browser on a dashboard with the card: `tests/smoke.js` (behaviour), `tests/perf.js` (speed), `tests/tl-perf.js` (timeline: tap → recorded frame, by phase; run it under a 4G network profile), `tests/rotate.js` (phone rotation).
   Load one and call `await fccSmoke({ tag: 'fast-camera-card' })`, `fccPerf(...)` or `fccRotate(...)`.
 - The version is `FCC_VERSION` at the top of `fast-camera-card.js`. Pushing `main` to the `release` branch makes a GitHub Action
   publish release `v<FCC_VERSION>`, and HACS offers the update. Without a version bump no release is made.

@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.30.1';
+const FCC_VERSION = '1.31.0';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -66,14 +66,17 @@ class MseStream {
       if (!url) { setTimeout(() => this.tok === tok && this._stalled(), 2000); return; }
       const ws = this.ws = new WebSocket(url); ws.binaryType = 'arraybuffer';
       let sb = null; const q = [];
+      // after a decode error the source buffer is dead: appendBuffer throws (InvalidStateError) — restart the stream instead of throwing on every message
+      const broke = err => { if (this.tok !== tok) return; console.warn('fast-camera-card mse restart', err?.name || err); this._stalled(); };
       ws.onopen = () => ws.send(JSON.stringify({ type: 'mse', value: CODECS() }));
       ws.onmessage = e => {
         if (typeof e.data === 'string') {
           const m = JSON.parse(e.data);
           if (m.type === 'mse') {
-            sb = ms.addSourceBuffer(m.value); sb.mode = 'segments';
+            try { sb = ms.addSourceBuffer(m.value); sb.mode = 'segments'; } catch (err) { console.warn('fast-camera-card mse', err); return this._stalled(); }
             sb.addEventListener('updateend', () => {
-              if (q.length && !sb.updating) sb.appendBuffer(q.shift());
+              if (this.tok !== tok) return;
+              if (q.length && !sb.updating) try { sb.appendBuffer(q.shift()); } catch (err) { return broke(err); }
               if (v.buffered.length) {
                 const end = v.buffered.end(v.buffered.length - 1);
                 const now = performance.now(); this.arr.push([now, end]); while (this.arr.length > 2 && now - this.arr[0][0] > 8000) this.arr.shift();
@@ -88,7 +91,7 @@ class MseStream {
           }
           return;
         }
-        if (sb) { if (sb.updating || q.length) q.push(e.data); else try { sb.appendBuffer(e.data); } catch (_) { q.push(e.data); } }
+        if (sb && this.tok === tok) { if (sb.updating || q.length) { q.push(e.data); if (q.length > 1000) broke(new Error('queue overflow')); } else try { sb.appendBuffer(e.data); } catch (err) { broke(err); } }
       };
       ws.onclose = () => { if (this.ws === ws) this._stalled(); };
     }, { once: true });
@@ -171,7 +174,14 @@ class WebRtcStream {
 // HLS through Home Assistant's stream integration — fallback for browsers / links where WebRTC does not work.
 // Native HLS (Safari, Android) or hls.js (Firefox, desktop Chrome) loaded on demand.
 let HLSJS = null;
-const loadHls = () => HLSJS ||= import('https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.mjs').then(m => m.default).catch(e => { HLSJS = null; throw e; });
+// the light minified build (≈90 KB gzip instead of ≈240 KB for the unminified full one): no subtitles / DRM / alt audio — none used here.
+// It is a UMD file: imported as a module it sets globalThis.Hls. Loaded ahead when a view with the timeline opens (_hlsWarm).
+const loadHls = () => HLSJS ||= (window.Hls?.isSupported ? Promise.resolve(window.Hls) : import('https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.light.min.js').then(m => m.default || window.Hls))
+  .then(H => { if (!H) throw new Error('hls.js did not load'); return H; })
+  .catch(() => import('https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.mjs').then(m => m.default)).catch(e => { HLSJS = null; throw e; });
+// recordings: start fast on a slow link — fetch the first piece while the video element is still being set up, keep 30 s ahead (not 60:
+// the buffer competes with a seek's first piece on 4G), drop what was watched long ago
+const FCC_HLS = { maxBufferLength: 30, maxMaxBufferLength: 60, backBufferLength: 30, startFragPrefetch: true, testBandwidth: false };
 // two-way audio: browser microphone → go2rtc → camera speaker (RTSP backchannel / ONVIF / Tapo / …).
 // route: a go2rtc stream (Frigate proxy or direct url) with go2rtc's WebSocket signalling, or a camera entity through HA's WebRTC (built-in go2rtc)
 class TalkStream {
@@ -389,23 +399,55 @@ class FccEngineFrigate extends FccEngineHA {
   get caps() { return { timeline: !this.card.base, events: true, ptz: { pt: true, zoom: true } }; }
   async check() { return this.card._noFrigate ? T('noFrigate') : null; }
   get q() { return { instance_id: this.card.inst, camera: this.card.cam }; }
+  // per-day / per-hour summary (one small request; cached 10 min): the archive start and the wide (> 1.5 day) timeline
+  async _summary() { const c = this._sum; if (c && Date.now() - c.at < 600000) return c.p;
+    const p = this.h.callWS({ type: 'frigate/recordings/summary', ...this.q, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }).then(fccJ).then(r => r || []);
+    this._sum = { at: Date.now(), p }; p.catch(() => { if (this._sum?.p === p) this._sum = null; }); return p; }
   async archiveFrom() {
-    const r = fccJ(await this.h.callWS({ type: 'frigate/recordings/summary', ...this.q, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }));
-    const d = (r || []).map(x => x.day).filter(Boolean).sort()[0]; if (!d) return null;
+    const d = (await this._summary()).map(x => x.day).filter(Boolean).sort()[0]; if (!d) return null;
     const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd).getTime() / 1000; }
-  async _segs(a, b) { return (fccJ(await this.h.callWS({ type: 'frigate/recordings/get', ...this.q, after: Math.floor(a), before: Math.ceil(b) })) || [])
-    .map(x => [x.start_time, x.end_time]).filter(x => x[1] > a && x[0] < b).sort((x, y) => x[0] - y[0]); }   // the API may return segments outside the range
+  // recorded segments, cached per covered interval: the 60 s refresh, zoom and every tap ask Frigate only for what is missing
+  // (1 h of 10 s segments ≈ 60 KB of JSON — on 4G that was paid again on each refresh and each tap)
+  async _segs(a, b) { a = Math.floor(a); b = Math.ceil(b);
+    const get = (x, y) => this.h.callWS({ type: 'frigate/recordings/get', ...this.q, after: x, before: y }).then(fccJ).then(r => (r || []).map(g => [g.start_time, g.end_time]));
+    const now = Date.now() / 1000, fin = y => Math.min(y, Math.floor(now) - 90);   // Frigate adds a segment a little after it ends: the newest 90 s stay open
+    let c = this._sc;
+    if (c && a < c.b + 1 && b > c.a - 1) {   // touches the cache: only the missing edges
+      const parts = []; if (a < c.a) parts.push(get(a, c.a + 1)); if (b > c.b) parts.push(get(c.b, b));
+      if (parts.length) { const add = (await Promise.all(parts)).flat(); if (this._sc !== c) return this._segs(a, b);
+        const seen = new Set(c.s.map(g => Math.round(g[0] * 10))); for (const g of add) { const k = Math.round(g[0] * 10); if (!seen.has(k)) { seen.add(k); c.s.push(g); } }
+        c.s.sort((x, y) => x[0] - y[0]); c.a = Math.min(c.a, a); c.b = Math.max(c.b, fin(b)); }
+    } else { const s = (await get(a, b)).sort((x, y) => x[0] - y[0]); c = this._sc = { a, b: Math.max(a, fin(b)), s }; }
+    return c.s.filter(x => x[1] > a && x[0] < b); }   // the API may return segments outside the range
+  async _hours(from, to) {   // wide windows: whole hours with recordings from the summary instead of thousands of segments
+    const out = []; for (const d of await this._summary()) { const [y, m, dd] = String(d.day || '').split('-').map(Number); if (!y || !Array.isArray(d.hours)) return null;
+      for (const h of d.hours) { if (h.duration == null) return null; if (!(+h.duration > 0)) continue;   // block length = recorded time in that hour (1 h ≈ a few px here)
+        const a = new Date(y, m - 1, dd, +h.hour).getTime() / 1000; if (a + 3600 > from && a < to) out.push([a, a + Math.min(3600, Math.max(60, +h.duration))]); } }
+    return out.sort((x, y) => x[0] - y[0]); }
+  // events of the window; cached like the segments — a refresh asks only for new ones and for those still going on
+  async _evs(from, to) { from = Math.floor(from); to = Math.ceil(to);
+    const get = (x, y) => this.h.callWS({ type: 'frigate/events/get', instance_id: this.card.inst, cameras: [this.card.cam], after: x, before: y, limit: 300 }).then(fccJ).then(r => r || []);
+    let c = this._ec;
+    if (c && from >= c.a && from < c.b) {
+      const open = [...c.m.values()].filter(e => !e.end_time && e.start_time > to - 7200).map(e => e.start_time), x = Math.floor(Math.min(c.b - 60, ...open.map(o => o - 1)));
+      if (to > x) { const add = await get(x, to); if (this._ec !== c) return this._evs(from, to); for (const e of add) c.m.set(e.id, e); c.b = Math.max(c.b, to); }
+    } else { const r = await get(from, to); c = this._ec = { a: r.length >= 300 ? Math.max(from, Math.floor(Math.min(...r.map(e => e.start_time)))) : from, b: to, m: new Map(r.map(e => [e.id, e])) }; }
+    return [...c.m.values()].filter(e => e.start_time >= from - 1 && e.start_time < to); }
   async timeline(from, to) {
-    const [ranges, ev] = await Promise.all([this._segs(from, to).catch(() => []),
-      this.h.callWS({ type: 'frigate/events/get', instance_id: this.card.inst, cameras: [this.card.cam], after: Math.floor(from), before: Math.ceil(to), limit: 300 }).then(fccJ).catch(() => [])]);
+    const wide = to - from > 86400 * 1.5;
+    const [ranges, ev] = await Promise.all([(wide ? this._hours(from, to).then(h => h || this._segs(from, to)) : this._segs(from, to)).catch(() => []), this._evs(from, to).catch(() => [])]);
     return { ranges, events: (ev || []).map(e => ({ id: e.id, start: e.start_time, end: e.end_time, label: e.label, sub: Array.isArray(e.sub_label) ? e.sub_label[0] : e.sub_label || '',
       zones: e.zones || [], desc: e.data?.description || e.description || '', thumb: true })) }; }   // per event: who / where / how long + the GenAI description, shown when its mark is tapped
-  async playback(t, end) {
-    const segs = await this._segs(Math.floor(t) - 12, end).then(x => x.filter(g => g[1] > t)).catch(() => []);
+  // the VOD playlist is signed in parallel with the segment lookup (one round trip instead of two; a gap jump re-signs)
+  async playback(t, end, st) {
+    const path = s => `/api/frigate/${encodeURIComponent(this.card.inst)}/vod/${encodeURIComponent(this.card.cam)}/start/${s}/end/${Math.floor(end)}/index.m3u8`;
+    const sign = s => this.h.callWS({ type: 'auth/sign_path', path: path(s), expires: 3600 });
+    const p0 = sign(Math.floor(t)); p0.catch(() => {});
+    const segs = await this._segs(Math.floor(t) - 12, end).then(x => x.filter(g => g[1] > t)).catch(() => []); if (st) st.segs = performance.now();
     if (!segs.length) return null;
-    if (segs[0][0] > t + 1) t = segs[0][0];   // motion-only recording: jump over the gap to the next piece
+    const jump = segs[0][0] > t + 1; if (jump) t = segs[0][0];   // motion-only recording: jump over the gap to the next piece
     let acc = 0; const map = segs.map(([a, b]) => { const s0 = Math.max(a, Math.floor(t)), d = Math.max(0, b - s0), e = [s0, acc, d]; acc += d; return e; });
-    const r = await this.h.callWS({ type: 'auth/sign_path', path: `/api/frigate/${encodeURIComponent(this.card.inst)}/vod/${encodeURIComponent(this.card.cam)}/start/${Math.floor(t)}/end/${Math.floor(end)}/index.m3u8`, expires: 3600 });
+    const r = await (jump ? sign(Math.floor(t)) : p0); if (st) st.sign = performance.now();
     return { url: this.h.hassUrl(r.path), kind: 'hls', t, offset: 0, map }; }
   async events(limit) {
     const ev = fccJ(await this.h.callWS({ type: 'frigate/events/get', instance_id: this.card.inst, cameras: [this.card.cam], limit }));
@@ -1515,7 +1557,7 @@ class FastCameraCard extends HTMLElement {
     clearTimeout(this._tlZt); this._tlZt = setTimeout(() => this._tlLoad(), 350); }
   async _tlLoad() {
     if (!this.eng?.caps.timeline || this.base || !this.c.show_timeline) return;
-    this._archLoad();
+    this._archLoad(); if (this.eng instanceof FccEngineFrigate && !this.pbV.canPlayType('application/vnd.apple.mpegurl')) loadHls().catch(() => {});   // the player is ready before the first tap
     clearInterval(this._tlIv); this._tlIv = setInterval(() => this._tlLoad(), 60000);
     const [from, now] = this._tlSpan(), k = this._tlKey = {};
     let d = { ranges: [], events: [] }; try { d = await this.eng.timeline(from, now); } catch (e) { console.warn('fast-camera-card timeline', e); }
@@ -1566,7 +1608,7 @@ class FastCameraCard extends HTMLElement {
     trk.addEventListener('pointerup', lift, true); trk.addEventListener('pointercancel', lift, true);
     trk.addEventListener('wheel', e => { e.preventDefault(); this._showUi(); this._tlZoom(this._win * Math.pow(1.0015, e.deltaY), this._tlT(e.clientX)); }, { passive: false });
     ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'dblclick', 'click'].forEach(n => trk.addEventListener(n, e => e.stopPropagation()));
-    trk.addEventListener('pointerdown', e => { if (!this._tl || pts.size > 1) return; down = true; this._tapX = e.clientX; try { trk.setPointerCapture?.(e.pointerId); } catch (_) {} trk.classList.add('drag'); show(e.clientX); this._showUi(true); });
+    trk.addEventListener('pointerdown', e => { this._ptype = e.pointerType; if (!this._tl || pts.size > 1) return; down = true; this._tapX = e.clientX; try { trk.setPointerCapture?.(e.pointerId); } catch (_) {} trk.classList.add('drag'); show(e.clientX); this._showUi(true); });
     trk.addEventListener('pointermove', e => { if (!down || pz) return; const t = show(e.clientX); clearTimeout(this._scrubT);
       this._scrubT = setTimeout(() => { if (down && Date.now() / 1000 - t > 5) this._seek(t); }, 400); });   // preview the moment while still dragging
     const end = e => { if (!down) return; down = false; clearTimeout(this._scrubT); trk.classList.remove('drag'); const t = this._tlT(e.clientX); this._showUi();
@@ -1586,9 +1628,10 @@ class FastCameraCard extends HTMLElement {
     if (e.thumb && this.eng.media) this.eng.media(e, 'thumb').then(m => { if (m && c._ev === e) img.src = m.url; }).catch(() => {});
     c._ev = e; c.classList.add('on'); c.onclick = ev => { ev.stopPropagation(); c.classList.remove('on'); };
     clearTimeout(this._evcT); this._evcT = setTimeout(() => c.classList.remove('on'), e.desc ? 9000 : 5000); }
-  // the event mark nearest to a tap, within 14 px (22 px for a finger)
+  // the event mark nearest to a tap, within 6 px (11 px for a finger). It was 14 / 22 px: on a busy 1 h timeline that caught most taps,
+  // and the recording started at that event (up to ~3 min before the tapped moment) instead of where the user tapped
   _evOff() { if (!this._evOffS) { let a = []; try { a = JSON.parse(localStorage.getItem('fcc-evoff') || '[]'); } catch (_) {} this._evOffS = new Set(a); } return this._evOffS; }   // kinds hidden on the timeline
-  _evNear(clientX) { const tl = this._tl; if (!tl || !tl.ev.length) return null; const off = this._evOff(); const r = this.trk.getBoundingClientRect(); let best = null, bd = this._ptype === 'mouse' ? 15 : 23;
+  _evNear(clientX) { const tl = this._tl; if (!tl || !tl.ev.length) return null; const off = this._evOff(); const r = this.trk.getBoundingClientRect(); let best = null, bd = this._ptype === 'mouse' ? 7 : 12;
     for (const e of tl.ev) { if (off.has(fccKind(e.label))) continue; const x = r.left + this._tlX(+e.start) / 100 * r.width, d = Math.abs(x - clientX); if (d < bd) { bd = d; best = e; } } return best; }
   _tlDragging() { return !!this.trk?.classList.contains('drag'); }
   _dayStart(t) { const d = new Date(t * 1000); d.setHours(0, 0, 0, 0); return d.getTime() / 1000; }
@@ -1623,7 +1666,7 @@ class FastCameraCard extends HTMLElement {
     const now = Date.now() / 1000; if (t >= now - 5) return this._goLive();
     t = Math.max(t, now - 86400 * 30);
     { const m = this._mediaAt(t); if (m != null) { this.pbV.currentTime = m; this._tlHead(); this._showUi(this._tlDragging()); return; } }   // already loaded: just seek, no reload
-    const k = this._pbKey = {};
+    const k = this._pbKey = {}, st = this._pbSt = { k, t: Math.round(t), at: performance.now() };   // timings of this tap (fccTlPerf / localStorage fcc_debug)
     // keep a picture on screen instead of black while the next piece loads: the last recorded frame, or (coming from live) a dimmed live frame
     { const c = this.shadowRoot.querySelector('canvas.pbf'), pv = this.pbV;
       const draw = el => { const w = el.videoWidth || el.naturalWidth, h = el.videoHeight || el.naturalHeight; if (!w || !h) return false;
@@ -1637,7 +1680,7 @@ class FastCameraCard extends HTMLElement {
     const pbt = this.shadowRoot.querySelector('.pbt'); pbt.classList.remove('msg'); pbt.textContent = `${T('recLoad')} · ${fmt(t)}`;
     const end = Math.min(Math.floor(now), Math.floor(t) + 3600);
     const nx = this._pbNext; this._pbNext = null; const pre = nx && t >= nx.req - 30 && t <= nx.pb.t + 0.5 ? nx : null;   // nothing recorded between the asked time and the preloaded piece if (nx && !pre) this._pbDrop(nx);
-    let pb = null, bad = null; try { bad = await this.eng.check(); if (!bad) pb = pre ? pre.pb : await this.eng.playback(t, end); } catch (e) { console.warn('fast-camera-card playback', e); bad = `${T('error')}: ${e.message || e.code || e}`; }
+    let pb = null, bad = null; try { bad = await this.eng.check(); if (!bad) pb = pre ? pre.pb : await this.eng.playback(t, end, st); } catch (e) { console.warn('fast-camera-card playback', e); bad = `${T('error')}: ${e.message || e.code || e}`; }
     if (this._pbKey !== k) return;
     if (!pb) { this.box.classList.remove('pbfz', 'pbdim'); this._pbHls?.destroy(); this._pbHls = null; { const v = this.pbV; v.onended = v.ontimeupdate = v.onplaying = v.onloadedmetadata = null; v.removeAttribute('src'); v.load(); } pbt.classList.add('msg'); pbt.textContent = bad || `${T('noRec')} · ${fmt(t)}`; this.box.classList.remove('wait');
       return; }   // stay on the chosen time (history browsing); LIVE / another point on the timeline moves on
@@ -1647,13 +1690,17 @@ class FastCameraCard extends HTMLElement {
     if (pre && pre === nx && this._pbKey === k) {   // the next piece is already loaded in the background element: swap, no wait
       const old = this.pbV; old.onended = old.ontimeupdate = old.onplaying = old.onloadedmetadata = old.onpause = null; old.pause(); this._pbHls?.destroy(); this._pbHls = pre.hls;
       old.removeAttribute('src'); old.load(); old.classList.replace('pbv', 'pbq'); this.pbQ.classList.replace('pbq', 'pbv'); this.pbV = this.pbQ; this.pbQ = old;
-      const v = this.pbV; v.onplaying = null; return this._pbRun(k, v, endW, end); }
+      const v = this.pbV; v.onplaying = null; st.pre = true; return this._pbRun(k, v, endW, end); }
     if (pre) this._pbDrop(pre);
     const v = this.pbV; this._pbHls?.destroy(); this._pbHls = null;
     const Hls = pb.kind !== 'hls' || v.canPlayType('application/vnd.apple.mpegurl') ? null : await loadHls().catch(() => null);
     if (this._pbKey !== k) return;
-    if (Hls && Hls.isSupported()) { const hls = this._pbHls = new Hls({ maxBufferLength: 60 }); hls.loadSource(url); hls.attachMedia(v); } else v.src = url;
-    v.onloadedmetadata = () => { if (this._pbKey !== k) return;
+    st.pre = !!pre; st.hlsjs = !!Hls; st.mod = performance.now();
+    if (Hls && Hls.isSupported()) { const hls = this._pbHls = new Hls(FCC_HLS);
+      hls.on(Hls.Events.MANIFEST_LOADED, () => { st.manifest ??= performance.now(); });
+      hls.on(Hls.Events.FRAG_LOADED, (_, d) => { if (st.frag) return; st.frag = performance.now(); st.fragKB = Math.round((d.frag?.stats?.loaded || d.stats?.loaded || 0) / 1024); st.fragS = +(d.frag?.duration || 0).toFixed(1); });
+      hls.loadSource(url); hls.attachMedia(v); } else v.src = url;
+    v.onloadedmetadata = () => { st.meta ??= performance.now(); if (this._pbKey !== k) return;
       if (pb.map?.length === 1 && isFinite(v.duration) && v.duration > 0) pb.map[0][2] = v.duration;   // one file: its real length (names can lie)
       if (off > 0.5) v.currentTime = Math.min(off, Math.max(0, (v.duration || off) - 0.5)); };
     this._pbRun(k, v, endW, end); }
@@ -1661,7 +1708,7 @@ class FastCameraCard extends HTMLElement {
   _pbRun(k, v, endW, end) {
     this._audio(); v.playbackRate = this._rate || 1;
     v.onplaying = () => { if (this._pbKey !== k) return; v.playbackRate = this._rate || 1; this._ppIcon();
-      const shown = () => { if (this._pbKey === k) this.box.classList.remove('wait', 'pbfz', 'pbdim'); };
+      const shown = () => { if (this._pbKey !== k) return; this.box.classList.remove('wait', 'pbfz', 'pbdim'); this._pbStat(k); };
       if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => requestAnimationFrame(shown)); else { const t0 = v.currentTime, f = () => { if (v.currentTime > t0 + 0.05) { v.removeEventListener('timeupdate', f); shown(); } }; v.addEventListener('timeupdate', f); } };
     v.onpause = () => this._ppIcon();
     // the next piece is loaded only once this one is fully downloaded: a Reolink camera serves one recording at a time
@@ -1669,6 +1716,11 @@ class FastCameraCard extends HTMLElement {
     v.onended = () => { if (this._pbKey === k) this._seek(Math.max(this._pbNow() ?? this._pb.t0, endW ?? 0) + 1); };   // next piece / file, or live once we reach now
     v.play().catch(() => {});
   }
+  // one line per tap: tap → segments+signature → hls.js → playlist → first piece → first frame (ms)
+  _pbStat(k) { const st = this._pbSt; if (!st || st.k !== k || st.frame) return; st.frame = performance.now();
+    const d = x => x == null ? '-' : Math.round(x - st.at); const r = { t: st.t, segs: d(st.segs), sign: d(st.sign), mod: d(st.mod), manifest: d(st.manifest), frag: d(st.frag), fragKB: st.fragKB, fragS: st.fragS, meta: d(st.meta), frame: d(st.frame), pre: st.pre, hlsjs: st.hlsjs };
+    (this._pbLog ||= []).push(r); if (this._pbLog.length > 30) this._pbLog.shift();
+    let dbg = false; try { dbg = !!localStorage.getItem('fcc_debug'); } catch (_) {} if (dbg) console.info('fast-camera-card tap→frame', r); }
   async _pbPre(k, endW) {
     if (endW == null || this._pbNext || this._pbPreK === k) return; this._pbPreK = k;
     const req = Math.floor(Math.max(this._pbNow() ?? 0, endW)) + 1, now = Date.now() / 1000;
@@ -1678,7 +1730,7 @@ class FastCameraCard extends HTMLElement {
     const q = this.pbQ, off = Math.max(0, pb.offset || 0); q.muted = true; q.onpause = q.onended = q.ontimeupdate = null;
     const Hls = pb.kind !== 'hls' || q.canPlayType('application/vnd.apple.mpegurl') ? null : await loadHls().catch(() => null);
     if (this._pbKey !== k || this._pbNext) return;
-    let hls = null; if (Hls && Hls.isSupported()) { hls = new Hls({ maxBufferLength: 60 }); hls.loadSource(pb.url); hls.attachMedia(q); } else q.src = pb.url;
+    let hls = null; if (Hls && Hls.isSupported()) { hls = new Hls(FCC_HLS); hls.loadSource(pb.url); hls.attachMedia(q); } else q.src = pb.url;
     q.onloadedmetadata = () => { if (pb.map?.length === 1 && isFinite(q.duration) && q.duration > 0) pb.map[0][2] = q.duration; if (off > 0.5) q.currentTime = Math.min(off, Math.max(0, (q.duration || off) - 0.5)); };
     q.onplaying = () => q.pause(); q.play().catch(() => {});   // decode the first frames, then wait
     this._pbNext = { k, req, pb, hls }; }
