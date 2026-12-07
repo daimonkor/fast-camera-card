@@ -9,11 +9,14 @@ which Home Assistant and HACS show in the update dialog.
 
 ## 1.33.6 — 07.12.2026
 
-Back in the Home Assistant app, and the double-tap view on phones.
+Back in the Home Assistant app, and a double tap opens the pinch popup.
 
 ### Fixed
 - Back closes a popup every time, also one opened with a pinch right after closing the previous one with Back. Before, Back could send the Home Assistant app to the background.
-- The view opened by a double tap on a phone shows the whole picture: on phones with gesture navigation it was taller than the picture, so the sides were cut off (the camera name in the corner too).
+- The expanded view shows the whole picture: on phones with gesture navigation it was taller than the picture, so the sides were cut off (the camera name in the corner too).
+
+### Changed
+- A double tap opens the same popup as a pinch, with the timeline and the buttons.
 
 ## 1.33.5 — 07.12.2026
 

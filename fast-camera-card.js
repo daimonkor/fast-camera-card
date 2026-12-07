@@ -1182,7 +1182,7 @@ class FastCameraCard extends HTMLElement {
   _tbUpd() { const e = this.shadowRoot.querySelector('.tb'); if (e) e.textContent = (this._talkOn ? '🎙 ' : '') + (this.muted ? '🔇' : '🔊') + ' ' + (this._pb ? 'REC' : this._curVideo() === this.hdV ? 'HD' : 'SD'); }
   // double tap: a zoomed-in picture goes back to 1× first (animated); otherwise the double_tap action
   _dblTap() { if (this.z.s > 1.01) { const z = { s: 1, x: 0, y: 0 }; this._clamp(z); this._animTo(z, 250); } else this._dbl(); }
-  _dbl() { const d = this.c.double_tap; if (d === 'none') return; this._setMode(this.mode === 'tile' || !this.mode ? (d === 'fullscreen' ? 'full' : 'exp') : 'tile'); }   // double tap / double click
+  _dbl() { const d = this.c.double_tap; if (d === 'none') return; this._setMode(this.mode === 'tile' || !this.mode ? (d === 'fullscreen' ? 'full' : 'zoom') : 'tile'); }   // double tap / double click: the same popup a pinch opens (timeline and buttons in it)
   _onOrient(landscape, force) {
     if (!this.c.rotate_fullscreen) return;
     if (!force && !matchMedia('(pointer: coarse)').matches) return;          // phones / tablets only

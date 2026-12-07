@@ -211,7 +211,7 @@ Entities that report no state (a Reolink siren, buttons, scripts) are lit by the
 | `show_menu`, `show_expand`, `show_zoom`, `show_quality`, `show_events` | `true` | The ⋮ menu and its items; ⋮ hides itself when empty |
 | `show_name`, `show_status`, `show_timeline` | `true` | Camera name, HD / SD badge, timeline |
 | **Behaviour** | | |
-| `double_tap` | `expand` | `expand`, `fullscreen` or `none` |
+| `double_tap` | `expand` | `expand` (the popup a pinch opens, with the timeline), `fullscreen` or `none` |
 | `pinch_popup` | `true` | Pinch on the tile opens a zoom popup |
 | `rotate_fullscreen` | `true` | Turning the phone sideways makes an open view fullscreen |
 | `muted` | `true` | Start without sound (browsers allow sound only after a tap) |
