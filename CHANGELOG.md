@@ -18,6 +18,7 @@ Back in the Home Assistant app, and a double tap opens the pinch popup.
 - Recordings: Original chosen by hand is never switched to SD; it waits as long as the link needs. Only Auto adapts.
 - A quality picked by hand (live or recordings) lasts while the view is open; the next open starts in Auto again. Choices stored by older versions are dropped: a test choice from long ago kept recordings on Original.
 - Frigate recordings in Original play Frigate's own stream again, with nothing encoded on Home Assistant.
+- The small loading spinner over a picture sits at the bottom centre, no longer under the zoom buttons.
 - Recordings: the quality chip shows what really plays (no more "SD Original"), and the live status no longer stays on top of a recording.
 
 ### Changed

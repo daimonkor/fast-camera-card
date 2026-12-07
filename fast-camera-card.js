@@ -916,7 +916,7 @@ class FastCameraCard extends HTMLElement {
       canvas.pbf{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:3;display:none;pointer-events:none}.pbfz canvas.pbf{display:block}.pbdim canvas.pbf{filter:brightness(.4) blur(3px)}
       .pb .pbt{display:block}.pb:not(.wait) .pbt:not(.msg){display:none}
       .ld .sp{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;box-sizing:border-box;border-radius:50%;border:3px solid #ffffff26;border-top-color:#03a9f4;border-right-color:#03a9f4aa;animation:fcc-spin .8s linear infinite;filter:drop-shadow(0 0 8px #03a9f4aa)}
-      .hasimg .ld .sp{left:auto;top:auto;right:10px;bottom:10px;margin:0;width:20px;height:20px;border-width:2px}
+      .hasimg .ld .sp{left:50%;top:auto;bottom:12px;margin:0 0 0 -11px;width:22px;height:22px;border-width:2px}   /* bottom centre: the corners hold the zoom ± (right) and the PTZ pad (left) */
       .box:not(.wait) .ld .sp{display:none}
       .ld .pg{position:absolute;left:0;right:0;bottom:0;height:3px;overflow:hidden}
       .ld .pg::before{content:'';position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,transparent,#03a9f4,transparent);animation:fcc-bar 1.1s ease-in-out infinite}
