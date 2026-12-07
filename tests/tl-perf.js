@@ -51,7 +51,7 @@ window.fccTlPerf = async ({ tag = 'fast-camera-card-dev', index = 0, taps = 4, i
       const live = !!(c.sub?.live || c.hd?.live || c.sub?.pc || c.hd?.pc || c.sub?.ws || c.hd?.ws || c.sub?.cur || c.hd?.cur);   // any live connection left during the recording
       await sleep(200); const ph = (c._pbLog || []).length > n0 ? c._pbLog[c._pbLog.length - 1] : null;
       out.taps.push({ ago: Math.round((now - t) / 60) + ' min', ms, live, off: c._pbNow() != null ? Math.round(c._pbNow() - t) : null, ph, ws: wsSum(ws), vodKB: vodKB(since) });
-      await sleep(2500);   // let it play a moment (as a user would)
+      await sleep(6000);   // let it play a moment (as a user would) — past the 4 s starter piece and the swap to the rest of the hour
     }
     // 4. seeks inside the loaded hour
     out.inPiece = [];
@@ -71,6 +71,6 @@ window.fccTlPerfText = r => r.error ? r.error : [
   `обновление (60 с)  ${r.refresh.ms} мс   ${Object.entries(r.refresh.ws).map(([k, v]) => `${k} ×${v.n} ${v.kb} КБ`).join(', ')}`,
   `hls.js             ${r.hlsjs ? `${r.hlsjs.ms} мс ${r.hlsjs.kb} КБ (${r.hlsjs.file})` : 'нативный HLS / не грузился'}`,
   `тап → кадр (новый кусок), медиана ${r.summary.tapMs} мс:`,
-  ...r.taps.map(x => `  ${x.ago} назад: ${x.ms} мс, сдвиг ${x.off} с, видео ${x.vodKB} КБ${x.live ? ', ЖИВОЙ ПОТОК НЕ ОСТАНОВЛЕН' : ''}` + (x.ph ? ` · сегм ${x.ph.segs} подп ${x.ph.sign} hls ${x.ph.mod} плейл ${x.ph.manifest} 1-й кусок ${x.ph.frag} (${x.ph.fragKB} КБ, ${x.ph.fragS} с) кадр ${x.ph.frame}` : '')),
+  ...r.taps.map(x => `  ${x.ago} назад: ${x.ms} мс, сдвиг ${x.off} с, видео ${x.vodKB} КБ${x.live ? ', ЖИВОЙ ПОТОК НЕ ОСТАНОВЛЕН' : ''}` + (x.ph ? ` · сегм ${x.ph.segs} подп ${x.ph.sign} hls ${x.ph.mod} плейл ${x.ph.manifest} 1-й кусок ${x.ph.frag} (${x.ph.fragKB} КБ, ${x.ph.fragS} с) кадр ${x.ph.frame}${x.ph.short ? ' (короткий кусок 4 с)' : ''}` : '')),
   `перемотка внутри часа, медиана ${r.summary.inPieceMs} мс: ${r.inPiece.map(x => `${x.ms} мс/${x.vodKB} КБ`).join(', ')}`,
 ].join('\n');
