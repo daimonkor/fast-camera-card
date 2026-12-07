@@ -7,6 +7,14 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.33.5 — 07.12.2026
+
+Reolink cameras on mobile data, and Back in the Home Assistant app.
+
+### Fixed
+- A camera that is not in Frigate (for example a Reolink camera) no longer hangs on "No signal" over mobile data. The card tries WebRTC, then Home Assistant's HLS stream, then the light copy Home Assistant encodes, and remembers for 10 minutes which way worked for that camera. This also covers two cards showing the same camera.
+- Back in the Home Assistant app closes the popup every time, also when it is opened again a few seconds after closing. Before, Back sometimes sent the app to the background.
+
 ## 1.33.4 — 07.12.2026
 
 Back gesture and live video on a mobile link.
