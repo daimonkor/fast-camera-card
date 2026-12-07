@@ -1,5 +1,6 @@
 name: Release
 # Пуш в ветку release (после тестов) → релиз vX.Y.Z из FCC_VERSION с fast_camera.zip (интеграция + карточка) → HACS видит обновление
+# Текст релиза — раздел этой версии из CHANGELOG.md (нет раздела — релиз не создаётся)
 on:
   push:
     branches: [release]
@@ -19,6 +20,8 @@ jobs:
           # the card and its integration ship together: one version everywhere
           grep -q "\"version\": \"$V\"" custom_components/fast_camera/manifest.json || { echo "manifest.json version != $V"; exit 1; }
           grep -q "VERSION = \"$V\"" custom_components/fast_camera/const.py || { echo "const.py VERSION != $V"; exit 1; }
+          # release notes = this version's section of CHANGELOG.md (HA and HACS show them in the update dialog)
+          python3 tools/changelog.py notes "$V" > /tmp/notes.md
       - name: Skip if tag exists
         id: t
         run: |
@@ -32,4 +35,4 @@ jobs:
           mkdir -p custom_components/fast_camera/www && cp fast-camera-card.js custom_components/fast_camera/www/
           (cd custom_components/fast_camera && rm -rf __pycache__ && zip -r ../../fast_camera.zip .)
           gh release create "v${{ steps.v.outputs.version }}" fast_camera.zip fast-camera-card.js \
-            --target "${{ github.sha }}" --title "v${{ steps.v.outputs.version }}" --generate-notes
+            --target "${{ github.sha }}" --title "v${{ steps.v.outputs.version }}" --notes-file /tmp/notes.md

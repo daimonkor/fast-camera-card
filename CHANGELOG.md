@@ -1,0 +1,100 @@
+# Fast Camera Card — what's new
+
+Every change a user can notice goes here: a new version is a new section at the top,
+`## <version> — <date>`, then one plain sentence about the release and
+"Added / Fixed / Changed" in plain words. The section becomes the GitHub release notes,
+which Home Assistant and HACS show in the update dialog.
+`python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
+`python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
+
+## 1.33.3 — 07.12.2026
+
+Integration icon.
+
+### Added
+- Fast Camera Card has its own icon and logo in Settings → Updates, the integrations list and HACS (Home Assistant 2026.3 or newer).
+
+## 1.33.2 — 07.12.2026
+
+Version bump to check the update flow through HACS.
+
+### Changed
+- No changes to the card or the integration.
+
+## 1.33.1 — 07.12.2026
+
+Steadier quality on slow links.
+
+### Fixed
+- HD that does not start within 5 seconds falls back to SD from the tapped moment, whatever the measured speed (it could hang for 37 seconds).
+- HD never shows "Compressing": nothing is compressed in HD.
+- In Auto on a very slow link the picture no longer jumps between qualities: it goes up only with 10 seconds of video buffered, not in the first 10 seconds after a tap and not for 20 seconds after a step down.
+
+## 1.33.0 — 07.12.2026
+
+One install for the card and its server: a HACS integration.
+
+### Changed
+- The card now ships inside the Fast Camera integration. HACS installs and updates both in one step, and the integration loads the card on every dashboard: no dashboard resource to add.
+- Moving from the old "Dashboard" install: remove the old card and its resource, then install the integration (see the README).
+
+### Fixed
+- A leftover old resource no longer loads the card twice.
+
+## 1.32.0 — 07.12.2026
+
+Recordings play like YouTube, even on 4G.
+
+### Added
+- Light recording stream for slow links: Home Assistant re-encodes Frigate recordings on the fly (360p / 540p / 720p) and the card switches quality inside one player, without grey frames or flicker.
+- Auto / HD / SD button. Auto starts light and goes up to HD as the link allows; SD stays light.
+- A still picture of the tapped moment appears at once, then the video.
+- The card says why a recording is slow: the camera is searching its card, Home Assistant is compressing, or the video is downloading at N KB/s.
+- Gaps in the recording are skipped to the next recording; with nothing recorded after the tap the card goes live.
+- Light stream for Reolink recordings and for cameras with a single stream.
+- The timeline shows a loading sweep while it switches between 1 h, 6 h, 24 h and the whole archive.
+
+### Changed
+- A new tap on the timeline stops the load still on its way: the older request can no longer finish later and win.
+- Home Assistant encodes only the quality being watched, at low priority; nothing is encoded while you watch HD.
+- Switching to HD keeps the current picture playing until HD is ready, with no black screen.
+- If HD cannot start within 5 seconds, the card falls back to SD and says so; the quality button brings HD back.
+- Fast playback slows to 1× while the buffer is thin instead of stalling.
+
+### Fixed
+- The loading label no longer flickers.
+- A tap lands on the exact moment, and taps into another hour work.
+- The window button keeps its label and wraps from the whole archive back to 1 h.
+- A failed recordings lookup shows an error instead of jumping to live.
+
+## 1.31.0 — 07.12.2026
+
+Faster timeline on 4G.
+
+### Changed
+- Recordings start with a short piece first and load the rest behind it, sized to the measured link speed.
+- Recordings play through hls.js wherever the browser supports it (Android with the built-in player could hang).
+- While one card plays a recording, the other cards on the page pause their live video and resume afterwards.
+- Timeline segments and events are cached, so the timeline opens faster.
+
+### Fixed
+- A tap no longer snaps to an event mark far from where you tapped (it could start 20–170 seconds early).
+
+## 1.30.1 — 07.12.2026
+
+Fixes for pinch-to-zoom.
+
+### Fixed
+- Rotating the phone while zoomed keeps the page layout.
+- A fling or spring-back animation stops when the popup closes.
+- Zoom limits follow the recording during archive playback.
+- A trackpad pinch on a tile only opens the popup, like a touch pinch.
+
+## 1.30.0 — 07.12.2026
+
+Pinch-to-zoom like the Reolink app.
+
+### Added
+- The popup is a fixed player: the picture stays under your fingers, two fingers pan while zooming, zoom fills the black bands first, pinching under 1× springs back, double tap returns to 1×.
+- A pinch on a tile opens the popup at 1×; the next pinch zooms.
+- Optical zoom and PTZ buttons turn light over a dark picture.
