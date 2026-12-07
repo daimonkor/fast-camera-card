@@ -676,6 +676,8 @@ class FastCameraCard extends HTMLElement {
       .pop.on{display:flex}.ui.on .pop.on{pointer-events:auto}.pop .pi{--mdc-icon-size:20px;flex:none}
       .pop input{flex:1;min-width:0;height:28px;margin:0;accent-color:#ffb300;touch-action:none}
       .pop.busy .pv{opacity:.55}.pop.busy .pi{animation:fcc-talk 1s infinite}.pop .pv{font:600 12px system-ui;min-width:40px;text-align:right;font-variant-numeric:tabular-nums}.pop button{flex:none;background:#ffffff1f}
+      /* archive playback: no camera controls (PTZ, optical zoom, controls: buttons, talk) — they act on the live camera */
+      .pb :is(.ctls,.mctl,.pad,.oz),.pb .bar [data-a=talk]{display:none!important}
       .ctls,.mctl{display:contents}.ctls [hidden],.mctl [hidden],.pop [hidden],.notalk .bar [data-a=talk]{display:none!important}
       .bar [data-c].on{background:color-mix(in srgb,var(--cc) 82%,transparent);filter:none}.menu [data-c].on ha-icon{color:var(--cc)}
       .tiny .ui,.tiny .name,.tiny .st,.tiny .toast,.tiny .pbt,.tiny .ld,.tiny .menu,.tiny .off-ov button{display:none!important}
@@ -1628,7 +1630,7 @@ class FastCameraCard extends HTMLElement {
       if (this._pb) { if (pv.readyState >= 2 && draw(pv)) this.box.classList.remove('pbdim'); this.box.classList.add('pbfz'); }   // no new frame → keep the previous freeze
       else { const ok = [this.hdV, this.subV, this.img].some(el => (el.tagName !== 'VIDEO' || el.readyState >= 2) && draw(el));
         this.box.classList.toggle('pbfz', ok); this.box.classList.toggle('pbdim', ok); } }
-    if (!this._pb) { this._stopAll(); this.box.classList.add('pb'); this._setOff(false); }
+    if (!this._pb) { this._stopAll(); this.box.classList.add('pb'); this._setOff(false); if (this._popK) this._pop(null); }
     this._pb = { t0: Math.floor(t) }; this._audio(); this._tlHead(); this.box.classList.add('wait'); this._showUi(this._tlDragging());   // pinned only while a finger is on the timeline
     const fmt = x => new Date(x * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + (new Date(x * 1000).toDateString() !== new Date().toDateString() ? ' · ' + fullDate(x) : '');
     const pbt = this.shadowRoot.querySelector('.pbt'); pbt.classList.remove('msg'); pbt.textContent = `${T('recLoad')} · ${fmt(t)}`;
