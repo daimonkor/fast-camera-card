@@ -7,6 +7,15 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.33.7 — 07.12.2026
+
+Recordings start faster and keep Home Assistant's CPU low.
+
+### Fixed
+- Other cameras stop their live video again while a recording plays. Since 1.33.6 they kept streaming, and the server's live copies took the CPU and the link from the recording.
+- Auto picks the original for recordings only when the link has been fast for several downloads in the last 2 minutes, not after a single fast burst. Otherwise it starts at the lightest level and steps up.
+- When the player steps down to a lighter level, the server stops encoding the heavier one at once (two levels at a time kept Home Assistant's CPU at 70–88%).
+
 ## 1.33.6 — 07.12.2026
 
 Back in the Home Assistant app, a double tap opens the pinch popup, and recordings start faster on slow links with far less load on Home Assistant.
