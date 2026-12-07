@@ -240,12 +240,15 @@ The repository also has a small Home Assistant integration, `custom_components/f
 
 - **A tap on the timeline** shows a still of that moment at once (~0.2–0.4 s), then the video starts in 540p (~2–3 s on 1 Mbit/s).
 - **Quality button** while a recording plays: **Auto** (starts light, goes up to HD when the measured connection allows, down when it stalls), **HD** (always the original, waits on a slow link), **SD** (always the light stream). Remembered on the device; `nvr: { quality: auto | hd | sd }` sets the default.
+- **Frigate: one player per hour of recording, like YouTube.** The quality changes inside the same buffer, with no pause and no grey frames. All light levels are encoded by one ffmpeg at once, so a switch never waits for an encoder.
+- **When loading takes longer than a second**, the still shows what it is waiting for: "The camera is looking for the recording on its card…" (Reolink), "Compressing for a slow connection…" or "The camera is sending the video · 350 KB/s".
+- **Gaps are skipped.** A tap where nothing was recorded plays the next recording. With nothing recorded after that moment, the card goes live.
 - **Frigate** recordings and **Reolink** recordings (SD card / NVR through the HA Reolink integration).
 - **A camera with one stream only** (plain RTSP, no sub-stream): the tile plays a light 540p copy, HD stays the camera's own stream (`sd_mode: light` forces it, another `sd_mode` turns it off).
 
 Install: copy `custom_components/fast_camera` to `/config/custom_components/`, restart Home Assistant, then Settings → Devices & services → Add integration → **Fast Camera Card**. Nothing to configure. Without it the card works as before.
 
-Load: one viewer at 540p takes about one CPU core of the HA host while the piece is being encoded (several times faster than real time). At most 3 recording streams and 2 live streams run at once; a stream nobody watches stops after 30 s.
+Load: one viewer of a Frigate recording takes about one to two CPU cores of the HA host (all levels at once, several times faster than real time); the encoder stops once it is 40 s ahead of the viewer. At most 3 recording streams and 2 live streams run at once; a stream nobody watches stops after 30 s.
 
 ## Frigate: how the card talks to it, and safe setup
 
