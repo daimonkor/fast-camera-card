@@ -195,7 +195,7 @@ Entities that report no state (a Reolink siren, buttons, scripts) are lit by the
 | **Video** | | |
 | `sd` | Frigate: `<camera>_sub`; otherwise `entity` | Source for the tile |
 | `hd` | Frigate: the entity; otherwise its `*_clear` / `*_main` sibling, else `entity` | Source for expanded / fullscreen / HD |
-| `quality` | `auto` | `auto`, `hd` (shown as Original: the camera's own full quality), `720` (a 720p copy encoded by the Fast Camera server, for cameras not in Frigate) or `sd`; the ⋮ menu choice overrides it on that device. A quality chosen by hand is kept, with no automatic fallback |
+| `quality` | `auto` | `auto`, `hd` (shown as Original: the camera's own full quality), `720` (a 720p copy encoded by the Fast Camera server, for cameras not in Frigate) or `sd`; the ⋮ menu choice overrides it until the app or browser tab is closed, then the card starts in this quality again. A quality chosen by hand is kept, with no automatic fallback |
 | `slow_link` | `true` | In `auto`, drop HD to SD when the connection can't keep up (retries after 2 minutes) |
 | `snapshot` / `snapshot_height` | `true` / `360` | Show a still picture before live video; its height in px (`0` = full size) |
 | `sd_mode` / `hd_mode` | `auto` | Transport for camera entities: `auto`, `webrtc`, `mse`, `hls` |

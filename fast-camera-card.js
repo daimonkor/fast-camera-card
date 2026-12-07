@@ -187,6 +187,9 @@ const loadHls = () => HLSJS ||= (window.Hls?.isSupported ? Promise.resolve(windo
 const FCC_HLS = { maxBufferLength: 20, maxMaxBufferLength: 40, backBufferLength: 30, startFragPrefetch: true, testBandwidth: false };
 // recordings over a slow link (4G): the server part (custom_components/fast_camera) re-encodes Frigate's recording to a light
 // stream on the fly. Levels: typical kbit/s with sound (motion peaks go higher, up to the server's cap); 'hd' = the original (~3.2 Mbit/s)
+// qualities picked by hand are kept for this app / browser session only (until the app is closed); the old stored ones are dropped —
+// a choice from a test long ago kept the recordings on Original for good while the user never picked it
+try { localStorage.removeItem('fcc_q'); for (const k of Object.keys(localStorage)) if (k.startsWith('fcc-quality:')) localStorage.removeItem(k); } catch (_) {}
 const FCC_LV = { 360: 400, 540: 700, 720: 1100, hd: 3600, sub: 500 }, FCC_LVS = ['360', '540', '720', 'hd'];
 // link estimate shared by the cards of the page, from the recording pieces they download (bit/s, kept 10 min)
 let FCC_BW = null; try { const b = JSON.parse(localStorage.getItem('fcc_bw') || 'null'); if (b && Date.now() - b.at < 600000) FCC_BW = b; } catch (_) {}
@@ -835,7 +838,7 @@ class FastCameraCard extends HTMLElement {
     this._sdSpec = sd; this._hdSpec = hd;
     this._qInit();
   }
-  _qInit() { let q = null; try { q = localStorage.getItem(this._qKey()); } catch (_) {} this._q = ['auto', 'hd', '720', 'sd'].includes(q) ? q : ['auto', 'hd', '720', 'sd'].includes(this.c.quality) ? this.c.quality : 'auto'; this._qUi(); }
+  _qInit() { let q = null; try { q = sessionStorage.getItem(this._qKey()); } catch (_) {} this._q = ['auto', 'hd', '720', 'sd'].includes(q) ? q : ['auto', 'hd', '720', 'sd'].includes(this.c.quality) ? this.c.quality : 'auto'; this._qUi(); }
   async _wsUrl(src) {
     if (this.base) return `${this.base.ws}/live/mse/api/ws?src=${encodeURIComponent(src)}`;
     const r = await this._hass.callWS({ type: 'auth/sign_path', path: `/api/frigate/${this.inst}/mse/api/ws?src=${encodeURIComponent(src)}`, expires: 60 });
@@ -1654,7 +1657,7 @@ class FastCameraCard extends HTMLElement {
   _qKey() { return 'fcc-quality:' + (this.c.entity || this.c.sd || this.c.rtsp || ''); }
   _qUi() { const r = this.shadowRoot; r.querySelectorAll('.mq [data-a]').forEach(b => b.classList.toggle('on', b.dataset.a === 'q' + this._qual));
     this.box.classList.toggle('nohd', !this.hd || this._hdSpec === this._sdSpec); this.box.classList.toggle('no720', !(this.hd instanceof ChainStream)); this._menuVis(); }
-  _setQ(q) { this._q = q; try { localStorage.setItem(this._qKey(), q); } catch (_) {} this._qUi();
+  _setQ(q) { this._q = q; try { sessionStorage.setItem(this._qKey(), q); } catch (_) {} this._qUi();
     if (this._pb) return;   // recording on screen: applies when back to live
     if (this._wantHd()) { this._hdSlowUntil = 0; this.hd?.stop(); this._startHd(); }   // the chosen quality may need another way (original / our 720p copy)
     else { if (this.shadowRoot.pictureInPictureElement === this.hdV) { this._pipSwap = true; Promise.resolve(this.subV.requestPictureInPicture()).catch(() => {}).finally(() => { this._pipSwap = false; this.hd?.stop(); }); }   // SD: the PiP window moves to the sub-stream first (stop() would blank it)
@@ -1849,10 +1852,10 @@ class FastCameraCard extends HTMLElement {
       if (m0 && t < m0[0]) { const prev = (this._tl?.ranges || []).filter(r => r[1] <= m0[0] + 0.5).pop(); if (prev && t > prev[1]) t = Math.max(prev[0], prev[1] - 10); }
       this._seek(t); }
     else if (a === 'fwd') this._pb && this._seek(cur + 10);
-    else if (a === 'pq') { const m = ['auto', 'hd', 'sd'], n = m[(m.indexOf(this._qMode()) + 1) % m.length]; this._qOver = null; try { localStorage.setItem('fcc_q', n); } catch (_) {}   // remembered on this device
+    else if (a === 'pq') { const m = ['auto', 'hd', 'sd'], n = m[(m.indexOf(this._qMode()) + 1) % m.length]; this._qOver = null; try { sessionStorage.setItem('fcc_q', n); } catch (_) {}   // remembered on this device
       if (this._pb && (!this._pbSt?.frame || this.box.classList.contains('wait'))) { this._pqUi(); return this._seek((this._pbSt?.frame ? this._pbNow() : this._pbSt?.t) ?? this._pb.t0, true); }   // still loading / stalled: start again in the new quality at once (no waiting for what was asked before)
-      if (this._pbCur?.abr) { this._abrApply(); this._pqUi(); return; }   // the same player, no reload
-      const lv = this._lvFor(); this._pqUi(lv); if (this._pb && lv !== (this._pbCur?.lv || 'hd')) this._qSwap(lv); }   // the other quality loads beside, the current one plays on
+      if (this._pbCur?.abr && n !== 'hd') { this._abrApply(); this._pqUi(); return; }   // the same player, no reload
+      const lv = this._lvFor(); if (this._pb && (lv === 'abr' || this._pbCur?.abr)) { this._pqUi(); return this._seek(this._pbNow() ?? this._pb.t0, true); }   /* to / from the multi-quality player: restart at the playhead */ this._pqUi(lv); if (this._pb && lv !== (this._pbCur?.lv || 'hd')) this._qSwap(lv); }   // the other quality loads beside, the current one plays on
     else if (a === 'rate') { const r = [1, 2, 4, 8], n = r[(r.indexOf(this._rate || 1) + 1) % r.length]; this._rate = n; this.pbV.playbackRate = n;
       this.shadowRoot.querySelector('[data-t=rate]').textContent = n + '×'; }
     else if (a === 'win') { const w = [3600, 21600, 86400, this._archSpan()].filter((x, i, l) => i < 3 || x > l[2]); this._tlFix = null; this._tlZoom(w.find(x => x > this._win * 1.01 + 60) || w[0]); }   // (the archive span grows with the clock: a tolerance, or it would match itself again)
@@ -1863,7 +1866,7 @@ class FastCameraCard extends HTMLElement {
   }
   // play recordings from time t (Frigate VOD = HLS through the HA Frigate proxy); within 5 s of now → live
   // what to ask the engine for: 'abr' (one player, all qualities — the engine and the server part can) or one level
-  _lvFor() { if (this._tcLv && this.eng?.abr) return 'abr'; const l = fccLvPick(this._qMode(), this._tcLv);
+  _lvFor() { if (this._tcLv && this.eng?.abr && this._qMode() !== 'hd') return 'abr'; const l = fccLvPick(this._qMode(), this._tcLv);   // Original: the recorder's own stream as it is — no multi-quality player, nothing encoded
     return l === 'hd' && this._qMode() === 'auto' && this.eng instanceof FccEngineReolink && this._tcLv?.length ? this._tcLv[this._tcLv.length - 1] : l; }   // Reolink Auto: light from the tapped moment (the camera's SD card is the bottleneck, not the link); HD only when chosen
   // the multi-quality player follows the button: Auto = its own choice by the link, HD = the original only, SD = light levels only
   // the multi-quality player: HA encodes only the level being watched, so the player never steps onto a level HA has not started —
@@ -1891,7 +1894,7 @@ class FastCameraCard extends HTMLElement {
     const go = () => { if (h.autoLevelCapping === cap) { h.autoLevelCapping = nx; h.nextLoadLevel = nx; } };
     if (L[nx] === 'hd') return go();   // Frigate's original: nothing to encode
     this._abrWarm(L[nx], Math.floor(end / 2), go); }
-  _qMode() { if (this._qOver) return this._qOver; let m = null; try { m = localStorage.getItem('fcc_q'); } catch (_) {} m ||= this.c.rec_quality; return ['hd', 'sd'].includes(m) ? m : 'auto'; }
+  _qMode() { if (this._qOver) return this._qOver; let m = null; try { m = sessionStorage.getItem('fcc_q'); } catch (_) {} m ||= this.c.rec_quality; return ['hd', 'sd'].includes(m) ? m : 'auto'; }
   // the recording quality button: Auto 540p / HD / SD 360p — only with the server part (the light stream)
   _pqUi(lv) { const b = this.shadowRoot?.querySelector('[data-t=pq]'); if (!b) return; b.hidden = !this._tcLv; if (!this._tcLv) return;
     const m = this._qMode(); lv ||= this._pb ? (this._pbCur?.abr ? this._abrName : this._pbCur?.lv) || 'hd' : fccLvPick(m, this._tcLv); if (lv === 'abr') lv = this._abrName || '540'; const l = lv === 'hd' ? T('qorig') : lv === 'sub' ? 'SD' : lv + 'p';
