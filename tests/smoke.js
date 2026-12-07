@@ -136,7 +136,9 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
     if (c.mode && c.mode !== 'tile') c._setMode('tile');
     const prevented = we(-100, false); ok('plain wheel on a tile scrolls the page', (c.mode || 'tile') === 'tile' && !prevented, c.mode);
     for (let i = 0; i < 5; i++) we(-3, true);
-    ok('small trackpad pinch → small zoom', c.mode === 'zoom' && c.z.s > 1.05 && c.z.s < 1.4, c.mode + ' z=' + c.z.s.toFixed(2));
+    ok('trackpad pinch on a tile only opens the popup (whole frame at 1×)', c.mode === 'zoom' && c.z.s === 1, c.mode + ' z=' + c.z.s.toFixed(2));
+    await sleep(400); for (let i = 0; i < 5; i++) we(-3, true);
+    ok('next small trackpad pinch → small zoom', c.mode === 'zoom' && c.z.s > 1.05 && c.z.s < 1.4, c.mode + ' z=' + c.z.s.toFixed(2));
     for (let i = 0; i < 40 && c.mode === 'zoom'; i++) we(10, true);
     ok('pinch back with the trackpad → 1×, popup stays', c.mode === 'zoom' && c.z.s === 1, c.mode + ' z=' + c.z.s.toFixed(2)); c._setMode('tile'); }
 

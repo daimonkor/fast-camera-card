@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.30.0';
+const FCC_VERSION = '1.30.1';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -1469,15 +1469,16 @@ class FastCameraCard extends HTMLElement {
   _histClose() { if (!this._hist) return; const mine = !this._histPend && history.state?.fcc === this._hist; this._hist = null; this._histPend = false;
     if (mine) { this._popIgnore = true; history.back(); } else if (!this._popIgnore) removeEventListener('popstate', this._onPop); }
   _setMode(m) {
-    const prev = this.mode || 'tile'; if (m === prev) return; this.mode = m; this._openedAt = Date.now();
-    if (m === 'zoom') { const r = this.box.getBoundingClientRect();      // picture keeps the tile geometry, the popup grows around it from the tile's place
-      this.card.style.minHeight = (this.card.getBoundingClientRect().height || r.height) + 'px';      // the tile keeps its place in the page
-      this._zoomBox(); }
+    const prev = this.mode || 'tile'; if (m === prev) return; this._stopAnim(); this._zOpen = false;
+    if (prev === 'tile') this._tileHt = this.card.getBoundingClientRect().height || this.box.getBoundingClientRect().height;   // before the box leaves the page flow
+    this.mode = m; this._openedAt = Date.now();
+    if (m === 'zoom') { this.card.style.minHeight = (this._tileHt || 0) + 'px'; this._zoomBox(); }   // the tile keeps its place in the page (also after zoom → full → zoom on rotation)
     if (prev === 'zoom') { Object.assign(this.box.style, { left: '', top: '', height: '', width: '' }); this.card.style.minHeight = ''; }
     this._hold(m === 'exp' || m === 'zoom');
     if (m === 'tile') this._histClose(); else if (prev === 'tile') this._histOpen();
     if (m === 'exp') this._arUpd();
     this.box.classList.toggle('full', m === 'full'); this.box.classList.toggle('exp', m === 'exp'); this.box.classList.toggle('zoom', m === 'zoom'); this.backEl.classList.toggle('on', m === 'exp' || m === 'zoom');
+    if (m === 'zoom') this._zoomBox();   // again with the controls panel laid out (its real height)
     const r = this.shadowRoot;
     r.querySelector('[data-a=full] ha-icon').setAttribute('icon', m === 'full' ? 'mdi:fullscreen-exit' : 'mdi:fullscreen');
     r.querySelector('[data-a=exp] ha-icon').setAttribute('icon', m === 'exp' ? 'mdi:arrow-collapse' : 'mdi:arrow-expand'); r.querySelector('[data-a=exp] span').textContent = T(m === 'exp' ? 'collapse' : 'exp');
@@ -1756,15 +1757,17 @@ class FastCameraCard extends HTMLElement {
   _clamp(z = this.z) { const w = this.box.clientWidth, h = this.mode === 'exp' || this.mode === 'zoom' ? this.box.clientHeight - this._pnl() : this.box.clientHeight;
     if (this.mode !== 'full' && this.mode !== 'zoom') { if (z.s < 1) { z.x = (w - w * z.s) / 2; z.y = (h - h * z.s) / 2; return; }   // pinched below 1× (rubber band): centred
       z.x = Math.min(0, Math.max(w - w * z.s, z.x)); z.y = Math.min(0, Math.max(h - h * z.s, z.y)); return; }
-    const v = this.hd?.live ? this.hdV : this.sub?.live ? this.subV : null;
-    const ar = (v && v.videoWidth && v.videoHeight) ? v.videoWidth / v.videoHeight : (this.img.naturalWidth ? this.img.naturalWidth / this.img.naturalHeight : 4 / 3);
+    const ar = this._ar(4 / 3);
     const cw = Math.min(w, h * ar), ch = cw / ar, ox = (w - cw) / 2, oy = (h - ch) / 2;
     const fit = (pos, o, c, size) => c * z.s <= size ? (size - c * z.s) / 2 - o * z.s : Math.min(-o * z.s, Math.max(size - (o + c) * z.s, pos));
     z.x = fit(z.x, ox, cw, w); z.y = fit(z.y, oy, ch, h); }
   // pinch popup = a player over the page, like the Reolink app: the whole width on a phone, most of the screen elsewhere; the picture is
   // letterboxed in it at 1× and zooming in fills the black bands (above / below on a phone) before it crops
+  // aspect of the picture on screen: the playing video (recording / HD / sub), else the snapshot
+  _ar(dflt) { const v = [this._pb ? this.pbV : null, this.hd?.live ? this.hdV : null, this.sub?.live ? this.subV : null, this.hdV, this.subV].find(x => x?.videoWidth && x.videoHeight);
+    return v ? v.videoWidth / v.videoHeight : this.img.naturalWidth ? this.img.naturalWidth / this.img.naturalHeight : dflt; }
   _zoomBox() { const vv = window.visualViewport, vw = vv?.width || innerWidth, vh = vv?.height || innerHeight, pn = this._pnl();
-    const v = [this.hdV, this.subV].find(x => x.videoWidth), ar = v ? v.videoWidth / v.videoHeight : (this.img.naturalWidth ? this.img.naturalWidth / this.img.naturalHeight : 16 / 9);
+    const ar = this._ar(16 / 9);
     // phone: the whole screen, like the Reolink player; desktop / tablet: a window over the page (≤ 70% wide, 1000 px, 80% high) at the picture's aspect
     const phone = vw <= 600 && vh > vw, W = Math.round(phone ? vw : Math.min(vw * 0.7, 1000, (vh * 0.8 - pn) * ar)), H = Math.round(phone ? vh : W / ar + pn);
     Object.assign(this.box.style, { left: Math.round((vw - W) / 2) + 'px', top: Math.round((vh - H) / 2) + 'px', width: W + 'px', height: H + 'px' }); }
@@ -1782,7 +1785,7 @@ class FastCameraCard extends HTMLElement {
       if (k < 1) this._zAf = requestAnimationFrame(step); else { this._zAf = 0; this._clamp(); this._apply(); done?.(); } };
     this._zAf = requestAnimationFrame(step); }
   // after a gesture: scale back into 1…8 (around the box centre) and the picture back inside its edges
-  _settle(ms) { const z = { ...this.z }, w = this.box.clientWidth, h = this.box.clientHeight, s = Math.min(8, Math.max(1, z.s));
+  _settle(ms) { const z = { ...this.z }, w = this.box.clientWidth, h = this.box.clientHeight - (this.mode === 'exp' || this.mode === 'zoom' ? this._pnl() : 0), s = Math.min(8, Math.max(1, z.s));
     if (s !== z.s) { const k = s / z.s; z.x = w / 2 - (w / 2 - z.x) * k; z.y = h / 2 - (h / 2 - z.y) * k; z.s = s; }
     this._clamp(z); if (Math.abs(z.x - this.z.x) + Math.abs(z.y - this.z.y) + Math.abs(z.s - this.z.s) < 0.5) { this.z = z; this._apply(); return; }
     this._animTo(z, ms); }
@@ -1855,7 +1858,8 @@ class FastCameraCard extends HTMLElement {
       if (onTile && (!pinch || !this.c.pinch_popup)) return;
       e.preventDefault(); this._stopAnim();
       const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
-      if (onTile) { if (dy >= 0) return; this._setMode('zoom'); }
+      if (onTile) { if (dy < 0) { this._setMode('zoom'); this._wGate = true; clearTimeout(this._wgT); this._wgT = setTimeout(() => this._wGate = false, 300); } return; }
+      if (this._wGate) { clearTimeout(this._wgT); this._wgT = setTimeout(() => this._wGate = false, 300); return; }   // the rest of the gesture that opened the popup
       const s = Math.min(8, Math.max(1, this.z.s * Math.exp(-dy * (pinch ? 0.01 : 0.002))));
       const p = L(P(e)); this._zoomTo(s, p.x, p.y); }, { passive: false });
   }
