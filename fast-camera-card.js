@@ -1224,12 +1224,15 @@ class FastCameraCard extends HTMLElement {
     if (!this.hd || this._noFrigate || this._pb || fccOther(this)) return;   // a recording is on screen: live stays off (it would eat the link the recording needs)
     if (this._qual === 'sd') { this._st(this.isFull ? 'SD' : ''); this._ld(); return; }
     if (this._qual === 'auto' && this.c.slow_link && this._hdSlowUntil > Date.now()) { this._st('SD'); this._ld(); return; }
+    // a camera reached through HA (no Frigate): HD waits for the SD picture — both at once overload HA and the link, and SD took 30 s
+    if (this.hd instanceof ChainStream && this._qual === 'auto' && this.sub && !this.sub.live) { this._hdAfterSub = true; this._ld(); return; }
+    this._hdAfterSub = false;
     if (!this.sub?.live) this._snapshot(true);
-    this._st(T('qorig') + '…'); this.hdV.muted = this.muted; this.hd.start(this.hdSrc, () => { clearTimeout(this._hdFirst); this._st(this._hdLbl()); }, this._qual === 'hd' ? 'full' : this._qual === '720' ? 'copy' : null);   // HD chosen = the original, never a copy; 720p chosen = our server's copy this._ld();
+    this._st(T('qorig') + '…'); this.hdV.muted = this.muted; this.hd.start(this.hdSrc, () => { clearTimeout(this._hdFirst); this._st(this._hdLbl()); }, this._qual === '720' ? 'copy' : 'full');   // Auto and Original: the original (WebRTC → HLS); the server's 720p copy only when chosen — on HA's 2 cores it does not keep up with a 2560×1920 main stream   // HD chosen = the original, never a copy; 720p chosen = our server's copy this._ld();
     // Auto: HD that shows no frame in 12 s (a heavy main stream over 4G: WebRTC finds no route, HLS of 2560×1920 does not get
     // through) is dropped for 2 min — the picture stays SD, the loading bar goes, a toast says why; the quality button forces HD
     clearTimeout(this._hdFirst); const hd = this.hd;
-    const wait = hd instanceof ChainStream ? 40000 : 12000;   // a chain tries its own steps first (WebRTC 6 s, HLS 8 s, the 720p copy 20 s)
+    const wait = 12000;   // the whole HD budget in Auto, counted from the SD picture (HD starts only once SD shows)
     if (this._qual === 'auto' && this.c.slow_link) this._hdFirst = setTimeout(() => { if (this.hd !== hd || hd.live || !this._wantHd() || !this.sub?.live) return; this._hdGiveUp(`no picture in ${wait / 1000} s`); }, wait);
     clearInterval(this._hdChk); let bad = 0;
     this._hdChk = setInterval(() => {
@@ -1244,7 +1247,7 @@ class FastCameraCard extends HTMLElement {
   }
   // live HD status: the original with its size when known (Original 2560×1920), or 720p for our server's copy
   _hdLbl() { if (this.hd?.kind?.startsWith('light')) return '720p'; const v = this.hdV; return T('qorig') + (v.videoWidth ? ` ${v.videoWidth}×${v.videoHeight}` : ''); }
-  _hdGiveUp(why) { clearTimeout(this._hdFirst); console.info(`[fcc] HD: ${why} — staying on SD for 2 min`); this._hdSlowUntil = Date.now() + 120000; this.hd?.stop(); clearInterval(this._hdChk); this._st('SD'); this._ld(); this._toast(T('hdSlow'), 5000); }
+  _hdGiveUp(why) { clearTimeout(this._hdFirst); console.info(`[fcc] HD: ${why} — staying on SD for 2 min`); this._hdSlowUntil = Date.now() + 120000; this.hd?.stop(); clearInterval(this._hdChk); this._st('SD'); this._ld(); }   // Auto: quietly SD (the status says it); the quality menu forces Original
   _startSub() { if (this._pb || fccOther(this)) return; if (this._noFrigate) { this._setOff(true, T('noFrigateHint')); this.shadowRoot.querySelector('.off-ov .t1').textContent = T('noFrigate'); return; }
     this._st(''); this.box.classList.add('wait'); clearTimeout(this._offT);
     this._offT = setTimeout(() => { if (!this.sub?.live) this._setOff(true, T('conn')); }, (this.c.offline_after ?? 9) * 1000);     // no picture after 9 s → "no signal" screen
@@ -1252,7 +1255,8 @@ class FastCameraCard extends HTMLElement {
     this._ffT = setTimeout(() => { if (this.sub !== sub || sub.live || this._pb) return;   // a chain of transports has its own steps (6 + 10 + 15 s) console.warn('fast-camera-card: no picture in 20 s —', this.subSrc, sub.kind || '');
       if (sub instanceof LightStream && sub.cur === sub) LightStream.badUntil = Date.now() + 600000;   // the light copy never started here: the camera's own stream for 10 min
       sub.stop(); this._subFailed(); }, sub instanceof ChainStream ? 40000 : 20000);
-    this.sub.start(this.subSrc, () => { clearTimeout(this._ffT); this._st(''); this._fails = 0; this._setOff(false); }); }
+    this.sub.start(this.subSrc, () => { clearTimeout(this._ffT); this._st(''); this._fails = 0; this._setOff(false);
+      if (this._hdAfterSub) { this._hdAfterSub = false; if (this._wantHd() && !this.hd?.live) this._startHd(); } }); }
   // sub-stream dropped / failed: retry with back-off (0.5, 1, 2, 4, 8, 15 s…); from the 3rd failure in a row show the "no signal" screen
   _subFailed() { if ((document.visibilityState !== 'visible' && !this._inPip()) || !this.isConnected) return;
     const n = this._fails = (this._fails || 0) + 1, ms = Math.min(15000, 500 * 2 ** (n - 1));
@@ -1268,7 +1272,7 @@ class FastCameraCard extends HTMLElement {
   _stopAll() { clearTimeout(this._hdFirst); if (this._talkOn) this._talk(false); clearTimeout(this._rt); clearTimeout(this._offT); clearTimeout(this._ffT); clearInterval(this._cd); clearInterval(this._offSnap); this.sub && this.sub.stop(); this.hd && this.hd.stop(); }
   // loading state: .wait = no live video yet (spinner + progress bar over the snapshot / skeleton), .hdwait = live sub, HD still loading
   _ld() { if (!this.box) return; const live = this.sub?.live || this.hd?.live;
-    this.box.classList.toggle('wait', !live); this.box.classList.toggle('hdwait', !!(live && this._wantHd() && !this.hd?.live && !(this._hdSlowUntil > Date.now()))); }   // always a boolean: toggle(x, undefined) would flip
+    this.box.classList.toggle('wait', !live); this.box.classList.toggle('hdwait', false); }   // HD loading over a live SD picture: only the status text ("Original…"), no progress bar over a picture that plays   // always a boolean: toggle(x, undefined) would flip
   _st(t) { this.st.textContent = t; this.st.style.display = t ? '' : 'none'; }
   _snapshot(full) {
     if (!full && !this.c.snapshot) return;   // snapshot: false → live video only
