@@ -3,11 +3,12 @@
 DOMAIN = "fast_camera"
 VERSION = "1.32.0"
 
-# light stream levels: height (px), video bitrate (kbit/s). The original recording ("hd") is played by the card directly.
-LEVELS: dict[str, tuple[int, int]] = {
-    "360": (360, 300),
-    "540": (540, 600),
-    "720": (720, 1000),
+# light stream levels: height (px), quality (x264 CRF), video bitrate cap (kbit/s). The original recording ("hd") is played by the card
+# directly. CRF + a cap: a still yard costs ~0.3 Mbit/s, motion / snow / night noise gets up to the cap instead of turning into blocks.
+LEVELS: dict[str, tuple[int, int, int]] = {
+    "360": (360, 25, 500),
+    "540": (540, 24, 900),
+    "720": (720, 23, 1500),
 }
 
 MAX_SPAN = 3600          # s of recording one stream may cover

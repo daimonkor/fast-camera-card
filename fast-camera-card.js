@@ -183,8 +183,8 @@ const loadHls = () => HLSJS ||= (window.Hls?.isSupported ? Promise.resolve(windo
 // the buffer competes with a seek's first piece on 4G), drop what was watched long ago
 const FCC_HLS = { maxBufferLength: 20, maxMaxBufferLength: 40, backBufferLength: 30, startFragPrefetch: true, testBandwidth: false };
 // recordings over a slow link (4G): the server part (custom_components/fast_camera) re-encodes Frigate's recording to a light
-// stream on the fly. Levels in kbit/s with sound; 'hd' = the original recording (Frigate main stream, ~3.2 Mbit/s)
-const FCC_LV = { 360: 350, 540: 650, 720: 1050, hd: 3600 }, FCC_LVS = ['360', '540', '720', 'hd'];
+// stream on the fly. Levels: typical kbit/s with sound (motion peaks go higher, up to the server's cap); 'hd' = the original (~3.2 Mbit/s)
+const FCC_LV = { 360: 400, 540: 700, 720: 1100, hd: 3600 }, FCC_LVS = ['360', '540', '720', 'hd'];
 // link estimate shared by the cards of the page, from the recording pieces they download (bit/s, kept 10 min)
 let FCC_BW = null; try { const b = JSON.parse(localStorage.getItem('fcc_bw') || 'null'); if (b && Date.now() - b.at < 600000) FCC_BW = b; } catch (_) {}
 const fccBwSet = bps => { FCC_BW = { bps: Math.round(bps), at: Date.now() }; try { localStorage.setItem('fcc_bw', JSON.stringify(FCC_BW)); } catch (_) {} };

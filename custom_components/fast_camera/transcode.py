@@ -41,7 +41,7 @@ def input_args(src: str, seek: float = 0) -> list[str]:
 def ffmpeg_args(binary: str, src: str, level: str, out: str, seek: float = 0, live: bool = False) -> list[str]:
     """ffmpeg command: src → out/index.m3u8 + init.mp4 + seg00000.m4s… (a recording: an EVENT playlist that grows to its end;
     live: a sliding window of 6 segments)"""
-    height, kbit = LEVELS[level]
+    height, crf, kbit = LEVELS[level]
     hls = (["-hls_list_size", "6", "-hls_flags", "delete_segments+temp_file+independent_segments"] if live else
            ["-hls_list_size", "0", "-hls_playlist_type", "event", "-hls_flags", "temp_file+independent_segments"])
     return [
@@ -49,9 +49,11 @@ def ffmpeg_args(binary: str, src: str, level: str, out: str, seek: float = 0, li
         "-dts_delta_threshold", "1000",   # the HLS input with sound: ffmpeg took segment joins for jumps and added 10 s gaps
         *input_args(src, seek),
         "-map", "0:v:0", "-map", "0:a:0?",
-        "-vf", f"scale=-2:'min({height},ih)'",
+        # light denoise after scaling: camera noise (night, snow) otherwise eats the bits and shows as crawling blocks
+        "-vf", f"scale=-2:'min({height},ih)',hqdn3d=1.5:1.5:6:6",
         "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "main", "-pix_fmt", "yuv420p",
-        "-b:v", f"{kbit}k", "-maxrate", f"{kbit}k", "-bufsize", f"{kbit * 2}k",
+        "-bf", "0",   # no B-frames (the cameras send none): a player joining a segment or a piece never waits on a later frame — no grey / green smear
+        "-crf", str(crf), "-maxrate", f"{kbit}k", "-bufsize", f"{kbit * 2}k",
         "-force_key_frames", f"expr:gte(t,n_forced*{SEG_TIME})", "-sc_threshold", "0",
         "-fps_mode", "passthrough", "-threads", "2",   # keep the recording's frame times (cfr duplicated ~15 % of frames)
         "-c:a", "aac", "-b:a", "48k", "-ac", "1",
