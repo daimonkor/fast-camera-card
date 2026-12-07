@@ -1773,7 +1773,8 @@ class FastCameraCard extends HTMLElement {
   }
   // play recordings from time t (Frigate VOD = HLS through the HA Frigate proxy); within 5 s of now → live
   // what to ask the engine for: 'abr' (one player, all qualities — the engine and the server part can) or one level
-  _lvFor() { return this._tcLv && this.eng?.abr ? 'abr' : fccLvPick(this._qMode(), this._tcLv); }
+  _lvFor() { if (this._tcLv && this.eng?.abr) return 'abr'; const l = fccLvPick(this._qMode(), this._tcLv);
+    return l === 'hd' && this._qMode() === 'auto' && this.eng instanceof FccEngineReolink && this._tcLv?.length ? this._tcLv[this._tcLv.length - 1] : l; }   // Reolink Auto: light from the tapped moment (the camera's SD card is the bottleneck, not the link); HD only when chosen
   // the multi-quality player follows the button: Auto = its own choice by the link, HD = the original only, SD = light levels only
   _abrApply(first) { const h = this._pbHls, p = this._pbCur; if (!h || !p?.abr || !h.levels?.length) return; const m = this._qMode(), L = p.levels, hd = L.indexOf('hd');
     const top = m === 'sd' && hd > 0 ? hd - 1 : -1; h.autoLevelCapping = top;
@@ -1788,7 +1789,8 @@ class FastCameraCard extends HTMLElement {
   async _seek(t, force) { this._pbUserPaused = false;
     const now = Date.now() / 1000; if (t >= now - 5) return this._goLive();
     t = Math.max(t, now - 86400 * 30);
-    if (!force) { const m = this._mediaAt(t); if (m != null) { this.pbV.currentTime = m; this._tlHead(); this._showUi(this._tlDragging()); return; } }   // already loaded: just seek, no reload
+    const pend = !!this._pb && !!this._pbSt && !this._pbSt.frame && this._pbSt.k === this._pbKey;   // a load still on its way
+    if (!force && !pend) { const m = this._mediaAt(t); if (m != null) { this.pbV.currentTime = m; this._tlHead(); this._showUi(this._tlDragging()); return; } }   // already loaded: just seek, no reload
     const k = this._pbKey = {}, st = this._pbSt = { k, t: Math.round(t), at: performance.now() };   // timings of this tap (fccTlPerf / localStorage fcc_debug)
     const nx = this._pbNext; this._pbNext = null; const pre = nx && t >= nx.req - 30 && t <= nx.pb.t + 1.5 ? nx : null;   // nothing recorded between the asked time and the preloaded piece
     if (nx && !pre) this._pbDrop(nx);   // a preload for another moment: stop it (it would keep downloading next to this one)
@@ -1796,7 +1798,15 @@ class FastCameraCard extends HTMLElement {
     // keep a picture on screen while the next piece loads. Playing already: the current video stays on screen (paused) until the next one
     // shows its first frame (Android hands back a grey / empty image when a video is copied to a canvas — that was the grey flash).
     // Coming from live: a dimmed live frame on the canvas, then the still of the moment
-    if (was) { if (!pre) { this.pbV.pause(); this.box.classList.remove('pbfz', 'pbdim'); } }
+    const rl1 = this.eng instanceof FccEngineReolink;
+    if (was && !pre && (pend || rl1)) {   // a new tap aborts what is still loading: the camera (Reolink: one recording at a time) and the link go to the new moment at once
+      const c = this.shadowRoot.querySelector('canvas.pbf'), src = [this._pbOld?.el, this.pbV].find(el => el && el.readyState >= 2 && el.videoWidth);
+      let ok = false; if (src) try { c.width = src.videoWidth; c.height = src.videoHeight; c.getContext('2d').drawImage(src, 0, 0); ok = true; } catch (_) {}   // the last picture stays (as a still)
+      this.box.classList.toggle('pbfz', ok); this.box.classList.remove('pbdim');
+      this._pbOldDone(); this._pbHls?.destroy(); this._pbHls = null; clearTimeout(this._stallT);
+      { const v = this.pbV; v.onended = v.ontimeupdate = v.onplaying = v.onloadedmetadata = v.onwaiting = v.onerror = v.onprogress = null; v.pause(); v.removeAttribute('src'); v.load(); }
+      if (this._pbCur) { this.eng.drop(this._pbCur); this._pbCur = null; } }   // its HA encoder stops too
+    else if (was) { if (!pre) { this.pbV.pause(); this.box.classList.remove('pbfz', 'pbdim'); } }
     else { const c = this.shadowRoot.querySelector('canvas.pbf'), pv = this.pbV;
       const draw = el => { const w = el.videoWidth || el.naturalWidth, h = el.videoHeight || el.naturalHeight; if (!w || !h) return false;
         try { c.width = w; c.height = h; c.getContext('2d').drawImage(el, 0, 0); return true; } catch (_) { return false; } };
@@ -1815,7 +1825,7 @@ class FastCameraCard extends HTMLElement {
         c.getContext('2d').drawImage(i, 0, 0); this.box.classList.add('pbfz'); this.box.classList.remove('pbdim'); st.still = performance.now(); }; i.src = src; }, () => {});   // the light stream: no short starter (its first 2 s come in ~1 s), 30 s pieces (a level change at each)
     // why it is slow, after 1 s without a picture: which stage the wait is in (the camera searching its card / sending / HA compressing) and the speed
     const rl = this.eng instanceof FccEngineReolink, stage = x => { st.stage = x; tick(); }, tick = () => { if (this._pbKey !== k || st.frame || pre) return clearInterval(st.tk);
-      if (performance.now() - st.at < 1000 || pbt.classList.contains('msg') || !st.stage) return; const f = st.fl, n = performance.now();
+      if (performance.now() - st.at < (rl ? 0 : 1000) || pbt.classList.contains('msg') || !st.stage) return; const f = st.fl, n = performance.now();   // Reolink: at once (its waits are long)
       const kb = f && f.stats.loaded > 0 && n - f.stats.loading.start > 400 ? Math.round(f.stats.loaded / (n - f.stats.loading.start)) : st.kb || 0; st.kb = kb;   // bytes/ms = KB/s (the last one kept between pieces: no flicker)
       pbt.textContent = T(st.stage === 'find' ? (rl ? 'stFindR' : 'stFind') : st.stage === 'enc' && !kb ? 'stEnc' : rl ? 'stSendR' : 'stSend') + (st.stage !== 'find' && kb ? ` · ${kb} ${T('kbs')}` : st.stage === 'find' ? '' : '…'); };
     if (!pre) st.tk = setInterval(tick, 500); stage('find');
@@ -1869,7 +1879,10 @@ class FastCameraCard extends HTMLElement {
       if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => requestAnimationFrame(shown)); else { const t0 = v.currentTime, f = () => { if (v.currentTime > t0 + 0.05) { v.removeEventListener('timeupdate', f); shown(); } }; v.addEventListener('timeupdate', f); } };
     v.onpause = () => this._ppIcon();
     // the next piece is loaded only once this one is fully downloaded: a Reolink camera serves one recording at a time
-    v.ontimeupdate = () => { if (this._pbKey !== k) return; this._tlHead(); { const a = this._pbAt, b = v.buffered;   // link speed in "seconds of recording per second" from this piece's download
+    v.ontimeupdate = () => { if (this._pbKey !== k) return; this._tlHead();
+      if ((this._rate || 1) > 1) { const b = v.buffered, ct = v.currentTime; let ah = 0; for (let i = 0; i < b.length; i++) if (ct >= b.start(i) - 0.1 && ct <= b.end(i)) ah = b.end(i) - ct;   // fast playback: as fast as the download keeps up —
+        const r = ah < 3 && !(v.duration - ct < 3) ? 1 : ah > 8 || v.duration - ct < 3 ? this._rate : v.playbackRate; if (v.playbackRate !== r) v.playbackRate = r; }   // 1× while the buffer is thin, back up once it has 8 s (no 5 s stalls)
+      { const a = this._pbAt, b = v.buffered;   // link speed in "seconds of recording per second" from this piece's download
         if (a && a.k === k && !a.r && !this._pbCur?.live && v.duration > 0 && isFinite(v.duration) && b.length && b.end(b.length - 1) >= v.duration - 0.3) { a.r = v.duration / Math.max(0.2, ((a.done || performance.now()) - a.at) / 1000); this._pbR = a.r; } }   // (light stream: its download waits for the encoder — the link is measured per segment instead)
       const b = v.buffered, cp = this._pbCur, len = cp?.map?.reduce((x, m) => x + m[2], 0) || 0;
       if (!this._pbNext && v.duration > 0 && b.length && b.end(b.length - 1) >= v.duration - 0.3 && (!cp?.live || cp.fin || v.currentTime > len - 15)) this._pbPre(k, endW()); };   // light stream: once HA has encoded it all
