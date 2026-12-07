@@ -7,6 +7,16 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.33.8 — 07.12.2026
+
+The Fast Camera server works with any recording, not only Frigate.
+
+### Added
+- The multi-quality player (one player, quality changes without a pause) now works for any recording Home Assistant can play, not only Frigate. A Reolink file without the camera's light copy gets it too.
+
+### Changed
+- The card decides by what a recording source can do (its own light copy, one recording at a time, a slow search on the camera's card), not by its brand. A new recording source gets every feature without changes in the card.
+
 ## 1.33.7 — 07.12.2026
 
 Recordings start faster and keep Home Assistant's CPU low.

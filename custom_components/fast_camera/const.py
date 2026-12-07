@@ -1,7 +1,7 @@
 """Constants of the Fast Camera Card server part."""
 
 DOMAIN = "fast_camera"
-VERSION = "1.33.7"
+VERSION = "1.33.8"
 
 # light stream levels: height (px), quality (x264 CRF), video bitrate cap (kbit/s). The original recording ("hd") is played by the card
 # directly. CRF + a cap: a still yard costs ~0.3 Mbit/s, motion / snow / night noise gets up to the cap instead of turning into blocks.
