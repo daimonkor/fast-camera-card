@@ -18,7 +18,7 @@ Back in the Home Assistant app, and a double tap opens the pinch popup.
 
 ### Changed
 - A double tap opens the same popup as a pinch, with the timeline and the buttons.
-- The quality menu has a choice for each way: Auto, Original (the camera's own full quality; the status shows its size, e.g. Original 2560×1920), 720p (the copy made by the Fast Camera server, for cameras not in Frigate) and SD. A quality chosen by hand is kept, with no automatic fallback. Auto goes back to the original on every new open after 2 minutes, so on Wi-Fi it shows full quality.
+- The quality menu has a choice for each way: Auto, Original (the camera's own full quality; the status shows its size, e.g. Original 2560×1920), 720p (the copy made by the Fast Camera server, for cameras not in Frigate) and SD. A quality chosen by hand is kept, with no automatic fallback. The recording quality button on the timeline also says Original instead of HD. Auto goes back to the original on every new open after 2 minutes, so on Wi-Fi it shows full quality.
 
 ## 1.33.5 — 07.12.2026
 
