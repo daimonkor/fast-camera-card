@@ -234,6 +234,19 @@ flat `ptz:` / `timeline:` / `events:` = the same keys in `nvr:`. `stream` is the
 
 More: [docs/configuration.md](docs/configuration.md) · [docs/setup.md](docs/setup.md) · [docs/troubleshooting.md](docs/troubleshooting.md)
 
+## Slow connection (4G, weak Wi-Fi): light stream from Home Assistant
+
+The repository also has a small Home Assistant integration, `custom_components/fast_camera`. With it, Home Assistant re-encodes recordings to a light stream on the fly with its own ffmpeg (360p / 540p / 720p, 0.3–1 Mbit/s instead of ~3 Mbit/s of the original):
+
+- **A tap on the timeline** shows a still of that moment at once (~0.2–0.4 s), then the video starts in 540p (~2–3 s on 1 Mbit/s).
+- **Quality button** while a recording plays: **Auto** (starts light, goes up to HD when the measured connection allows, down when it stalls), **HD** (always the original, waits on a slow link), **SD** (always the light stream). Remembered on the device; `nvr: { quality: auto | hd | sd }` sets the default.
+- **Frigate** recordings and **Reolink** recordings (SD card / NVR through the HA Reolink integration).
+- **A camera with one stream only** (plain RTSP, no sub-stream): the tile plays a light 540p copy, HD stays the camera's own stream (`sd_mode: light` forces it, another `sd_mode` turns it off).
+
+Install: copy `custom_components/fast_camera` to `/config/custom_components/`, restart Home Assistant, then Settings → Devices & services → Add integration → **Fast Camera Card**. Nothing to configure. Without it the card works as before.
+
+Load: one viewer at 540p takes about one CPU core of the HA host while the piece is being encoded (several times faster than real time). At most 3 recording streams and 2 live streams run at once; a stream nobody watches stops after 30 s.
+
 ## Frigate: how the card talks to it, and safe setup
 
 The card never talks to Frigate itself and holds **no Frigate password**. It asks Home Assistant as the logged-in user,

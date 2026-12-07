@@ -11,6 +11,7 @@ LEVELS: dict[str, tuple[int, int]] = {
 }
 
 MAX_SPAN = 3600          # s of recording one stream may cover
+MAX_LIVE = 2             # live light streams (cameras without a sub-stream) at once: ~0.5–1 core each
 MAX_RUNNING = 3          # ffmpeg processes at once (one viewer: the playing piece + the preloaded next one + a spare)
 IDLE_KILL = 30           # s without a request from the player → stop ffmpeg
 IDLE_DROP = 120          # s without a request → delete the stream's files

@@ -7,8 +7,11 @@ asked for (camera name + time span), never an arbitrary URL.
 
 from __future__ import annotations
 
+import asyncio
+import base64
 import logging
 import re
+from datetime import timedelta
 from typing import Any
 
 import voluptuous as vol
@@ -20,7 +23,6 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 
 from .const import DOMAIN, LEVELS, MAX_SPAN, VERSION
-import base64
 
 from .transcode import Transcoder, grab_frame
 
@@ -78,61 +80,100 @@ def _tc(hass: HomeAssistant) -> Transcoder | None:
 @websocket_api.websocket_command({vol.Required("type"): "fast_camera/info"})
 @callback
 def ws_info(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    connection.send_result(msg["id"], {"version": VERSION, "transcode": _tc(hass) is not None, "frame": _tc(hass) is not None, "levels": list(LEVELS)})
+    connection.send_result(msg["id"], {"version": VERSION, "transcode": _tc(hass) is not None, "frame": _tc(hass) is not None, "live": _tc(hass) is not None, "levels": list(LEVELS)})
 
 
-@websocket_api.websocket_command({
-    vol.Required("type"): "fast_camera/transcode",
+# what to encode — one of: a Frigate recording (camera + start/end), an HA media-source recording (media_id, e.g. Reolink's
+# SD card / NVR files, seek s into it), or a camera entity's live stream (entity_id: an RTSP camera without a sub-stream)
+SOURCE = {
     vol.Optional("instance_id"): str,
-    vol.Required("camera"): str,
-    vol.Required("start"): vol.Coerce(float),
-    vol.Required("end"): vol.Coerce(float),
-    vol.Required("level"): vol.In(list(LEVELS)),
-})
+    vol.Optional("camera"): str,
+    vol.Optional("start"): vol.Coerce(float),
+    vol.Optional("end"): vol.Coerce(float),
+    vol.Optional("media_id"): vol.All(str, vol.Match(r"^media-source://")),
+    vol.Optional("seek", default=0): vol.All(vol.Coerce(float), vol.Range(min=0, max=86400)),
+    vol.Optional("entity_id"): vol.All(str, vol.Match(r"^camera\.[a-z0-9_]+$")),
+}
+
+
+def _local_base(hass: HomeAssistant) -> str:
+    api = hass.config.api
+    return f"{'https' if api and api.use_ssl else 'http'}://127.0.0.1:{api.port if api else 8123}"
+
+
+async def _source(hass: HomeAssistant, msg: dict[str, Any], frame: float | None = None) -> tuple[str, float, bool]:
+    """(input URL, seek s, live) for a request; ValueError if it names nothing usable. frame = the moment of a still."""
+    if "media_id" in msg:
+        from homeassistant.components.http.auth import async_sign_path
+        from homeassistant.components.media_source import async_resolve_media
+
+        media = await async_resolve_media(hass, msg["media_id"], None)
+        url = media.url
+        if url.startswith("/"):   # an HA path (e.g. /api/reolink/video/…): ffmpeg fetches it from HA itself, signed
+            url = _local_base(hass) + async_sign_path(hass, url, timedelta(hours=2), use_content_user=True)
+        return url, msg["seek"], False
+    if "entity_id" in msg:
+        from homeassistant.components.camera import async_get_stream_source
+
+        src = await async_get_stream_source(hass, msg["entity_id"])
+        if not src:
+            raise ValueError("this camera has no stream source")
+        return src, 0, True
+    cam = msg.get("camera", "")
+    if not CAMERA_RE.match(cam):
+        raise ValueError("bad camera")
+    base = _frigate_url(hass, msg.get("instance_id"))
+    if not base:
+        raise ValueError("Frigate instance not found")
+    if frame is not None:
+        return f"{base}/vod/{cam}/start/{frame:.2f}/end/{frame + 3:.2f}/index.m3u8", 0, False
+    start, end = msg.get("start"), msg.get("end")
+    if start is None or end is None or not 0 < end - start <= MAX_SPAN or start < 1e9:
+        raise ValueError("bad time span")
+    return f"{base}/vod/{cam}/start/{start:.2f}/end/{end:.2f}/index.m3u8", 0, False
+
+
+@websocket_api.websocket_command({vol.Required("type"): "fast_camera/transcode", vol.Required("level"): vol.In(list(LEVELS)), **SOURCE})
 @websocket_api.async_response
 async def ws_transcode(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     tc = _tc(hass)
     if tc is None:
         connection.send_error(msg["id"], "not_loaded", "Fast Camera Card integration is not set up")
         return
-    cam, start, end = msg["camera"], msg["start"], msg["end"]
-    if not CAMERA_RE.match(cam) or not 0 < end - start <= MAX_SPAN or start < 1e9:
-        connection.send_error(msg["id"], "invalid", "bad camera or time span")
+    if "entity_id" in msg and not connection.user.permissions.check_entity(msg["entity_id"], "read"):
+        connection.send_error(msg["id"], "unauthorized", "no access to this camera")
         return
-    base = _frigate_url(hass, msg.get("instance_id"))
-    if not base:
-        connection.send_error(msg["id"], "no_frigate", "Frigate instance not found")
-        return
-    src = f"{base}/vod/{cam}/start/{start:.2f}/end/{end:.2f}/index.m3u8"
     try:
-        st = await tc.start(src, msg["level"])
+        src, seek, live = await _source(hass, msg)
+        st = await tc.start(src, msg["level"], seek, live)
     except Exception as err:  # noqa: BLE001
-        _LOGGER.warning("could not start ffmpeg: %s", err)
-        connection.send_error(msg["id"], "ffmpeg", str(err))
+        connection.send_error(msg["id"], "invalid" if isinstance(err, ValueError) else "ffmpeg", str(err))
         return
-    connection.send_result(msg["id"], {"sid": st.sid, "url": f"/api/fast_camera/tc/{st.sid}/index.m3u8"})
+    connection.send_result(msg["id"], {"sid": st.sid, "url": f"/api/fast_camera/tc/{st.sid}/index.m3u8", "live": live})
 
 
 @websocket_api.websocket_command({
     vol.Required("type"): "fast_camera/frame",
-    vol.Optional("instance_id"): str,
-    vol.Required("camera"): str,
-    vol.Required("time"): vol.Coerce(float),
+    vol.Optional("time"): vol.Coerce(float),
     vol.Optional("height", default=540): vol.All(vol.Coerce(int), vol.Range(min=120, max=1080)),
+    **SOURCE,
 })
 @websocket_api.async_response
 async def ws_frame(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """A still of the recording at a moment, right after a tap on the timeline (one round trip, ~40 KB): shown while the stream starts."""
+    """A still of the recording at a moment, right after a tap on the timeline (one round trip, ~20–40 KB): shown while the stream starts.
+    At most 2 at once (fast scrubbing would start one ffmpeg per tap): the rest wait, a stale one is answered busy."""
     tc = _tc(hass)
-    cam, t = msg["camera"], msg["time"]
-    base = _frigate_url(hass, msg.get("instance_id"))
-    if tc is None or not base or not CAMERA_RE.match(cam) or t < 1e9:
-        connection.send_error(msg["id"], "invalid", "no Frigate instance or bad camera / time")
+    if tc is None or "entity_id" in msg or ("media_id" not in msg and msg.get("time", 0) < 1e9):
+        connection.send_error(msg["id"], "invalid", "a Frigate camera + time or a media_id")
         return
     try:
-        jpg = await grab_frame(tc.binary, f"{base}/vod/{cam}/start/{t:.2f}/end/{t + 3:.2f}/index.m3u8", msg["height"])
+        src, seek, _ = await _source(hass, msg, None if "media_id" in msg else msg["time"])
+        sem = hass.data.setdefault(f"{DOMAIN}_frames", asyncio.Semaphore(2))
+        async with asyncio.timeout(8):
+            async with sem:
+                jpg = await grab_frame(tc.binary, src, msg["height"], seek=seek)
     except Exception as err:  # noqa: BLE001
-        connection.send_error(msg["id"], "no_frame", str(err) or "timeout")
+        connection.send_error(msg["id"], "no_frame", str(err) or "busy / timeout")
         return
     connection.send_result(msg["id"], {"jpeg": base64.b64encode(jpg).decode()})
 

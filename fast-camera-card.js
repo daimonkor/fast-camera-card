@@ -279,7 +279,8 @@ class HlsStream {
   async start(entity, onFirst) {
     this.stop(); const v = this.v, h = this.getHass(); this.src = entity; this.live = false; const tok = this.tok = {};
     if (!h) return;
-    let url; try { url = h.hassUrl((await h.callWS({ type: 'camera/stream', entity_id: entity, format: 'hls' })).url); } catch (e) { console.warn('fast-camera-card hls', entity, e.message || e); }
+    let url = this._preUrl; this._preUrl = null;
+    if (!url) try { url = h.hassUrl((await h.callWS({ type: 'camera/stream', entity_id: entity, format: 'hls' })).url); } catch (e) { console.warn('fast-camera-card hls', entity, e.message || e); }
     if (this.tok !== tok) return;
     if (!url) { setTimeout(() => this.tok === tok && this._stalled(), 3000); return; }
     const Hls = v.canPlayType('application/vnd.apple.mpegurl') ? null : await loadHls().catch(() => null);
@@ -307,6 +308,26 @@ class HlsStream {
 // WebRTC first, fallback stream if WebRTC gives no picture: no first frame within FIRST_MS or it fails before the first frame.
 // Once WebRTC has failed in this browser the page goes straight to the fallback (retried after 10 min).
 const FIRST_MS = 6000;
+// a camera with one stream only (plain RTSP: no sub-stream to show in the tile): the tile plays a light 540p copy that HA
+// encodes on the fly (custom_components/fast_camera), HD stays the camera's own stream. Without the server part, or when it is
+// busy (2 at most), the camera's own stream (fb) plays as before.
+let FCC_TCINFO = null; const fccTcInfo = h => FCC_TCINFO ||= h.callWS({ type: 'fast_camera/info' }).catch(() => null);
+class LightStream extends HlsStream {
+  constructor(video, getHass, fb, fbSrc) { super(video, getHass, null); this.fb = fb; this.fbSrc = fbSrc;
+    fb.onStall = s => { if (this.cur === fb) this.onStall?.(s); }; fb.onChange = () => this.onChange?.(); }
+  get live() { return this.cur === this.fb ? !!this.fb.live : !!this._live; } set live(x) { this._live = x; }
+  get pc() { return this.cur === this.fb ? this.fb.pc : null; }
+  get kind() { return this.cur === this.fb ? this.fb.kind || 'fallback' : 'light'; }
+  rate() { return this.cur === this.fb ? this.fb.rate?.() ?? null : null; }
+  async start(entity, onFirst) {
+    this.stop(); const tok = this.ltok = {}, h = this.getHass(); const i = h && await fccTcInfo(h); if (this.ltok !== tok) return;
+    let r = null; if (i?.live) try { r = await h.callWS({ type: 'fast_camera/transcode', entity_id: entity, level: '540' }); } catch (e) { console.warn('fast-camera-card: light live stream', entity, e.message || e); }
+    if (this.ltok !== tok) { if (r) h.callWS({ type: 'fast_camera/transcode/stop', sid: r.sid }).catch(() => {}); return; }
+    if (!r) { this.cur = this.fb; return this.fb.start(this.fbSrc, onFirst); }
+    this.cur = this; this._preUrl = h.hassUrl(r.url); const p = super.start(entity, onFirst); this.sid = r.sid; return p; }
+  stop() { if (this.sid) { const h = this.getHass(); h?.callWS({ type: 'fast_camera/transcode/stop', sid: this.sid }).catch(() => {}); this.sid = null; }
+    super.stop(); this.fb?.stop(); }
+}
 class AutoStream {
   constructor(prim, primSrc, fb, fbSrc, onStall) {
     Object.assign(this, { prim, primSrc, fb, fbSrc, onStall });
@@ -339,7 +360,7 @@ const FCC_DEFAULTS = {
   backend: 'auto',          // recorder engine: auto (by the camera's integration) | frigate | reolink | ha (live only)
   quality: 'auto',          // auto | hd | sd — auto: SD on the tile, HD when opened
   slow_link: true,          // quality auto: drop HD to SD when the link delivers < 0.85× real time (retry after 2 min)
-  sd_mode: 'auto',          // transport when sd / hd is a camera entity: auto (WebRTC → fallback) | webrtc | mse | hls
+  sd_mode: 'auto',          // transport when sd / hd is a camera entity: auto (WebRTC → fallback; a camera with one stream only: the light copy from the fast_camera integration first) | webrtc | mse | hls | light
   hd_mode: 'auto',
   snapshot: true,           // a fresh still picture before live video
   snapshot_height: 360,     // px of that still picture (0 = full size)
@@ -431,7 +452,11 @@ class FccEngineHA {   // live only
   async archiveFrom() { return null; }
   async timeline() { return { ranges: [], events: [] }; }
   async playback() { return null; }
-  drop() {}
+  // the server part (fast_camera integration): light-stream levels it can encode to, null = not installed (asked again after 5 min)
+  tcLevels() { const c = this._tcl; if (c && (c.ok || Date.now() - c.at < 300000)) return c.p;
+    const p = this.h.callWS({ type: 'fast_camera/info' }).then(r => r?.transcode && r.levels?.length ? r.levels : null, () => null);
+    this._tcl = { at: Date.now(), p }; p.then(v => { if (this._tcl?.p === p) this._tcl.ok = !!v; }); return p; }
+  drop(pb) { if (pb?.sid) this.h.callWS({ type: 'fast_camera/transcode/stop', sid: pb.sid }).catch(() => {}); }
   async events() { return []; }
   async media() { return null; }
   async ptzCaps() { return { pt: false, zoom: false }; }
@@ -484,13 +509,8 @@ class FccEngineFrigate extends FccEngineHA {
     return { ranges, events: (ev || []).map(e => ({ id: e.id, start: e.start_time, end: e.end_time, label: e.label, sub: Array.isArray(e.sub_label) ? e.sub_label[0] : e.sub_label || '',
       zones: e.zones || [], desc: e.data?.description || e.description || '', thumb: true })) }; }   // per event: who / where / how long + the GenAI description, shown when its mark is tapped
   // the VOD playlist is signed in parallel with the segment lookup (one round trip instead of two; a gap jump re-signs)
-  // the server part (fast_camera integration): levels it can re-encode to, null = not installed (asked again after 5 min)
-  tcLevels() { const c = this._tcl; if (c && (c.ok || Date.now() - c.at < 300000)) return c.p;
-    const p = this.h.callWS({ type: 'fast_camera/info' }).then(r => r?.transcode && r.levels?.length ? r.levels : null, () => null);
-    this._tcl = { at: Date.now(), p }; p.then(v => { if (this._tcl?.p === p) this._tcl.ok = !!v; }); return p; }
   // a still of the moment (540p JPEG, ~20–40 KB, one round trip): on screen right after a tap, while the stream starts
   async frame(t) { const r = await this.h.callWS({ type: 'fast_camera/frame', instance_id: this.card.inst, camera: this.card.cam, time: Math.round(t * 100) / 100 }); return `data:image/jpeg;base64,${r.jpeg}`; }
-  drop(pb) { if (pb?.sid) this.h.callWS({ type: 'fast_camera/transcode/stop', sid: pb.sid }).catch(() => {}); }
   async playback(t, end, st, lv) {
     let tc = !!lv && lv !== 'hd';
     t = Math.round(t * 100) / 100; end = Math.round(end * 100) / 100;   // exact times (Frigate takes fractions): pieces of a chain must meet
@@ -558,10 +578,16 @@ class FccEngineReolink extends FccEngineHA {
   async archiveFrom() { return (await this._days())[0]?.t ?? null; }
   async timeline(from, to) { const f = await this._range(from, to);
     return { ranges: f.map(x => [x.start, x.end]), events: f.filter(x => x.tag && x.tag !== 'motion' && x.tag !== 'timer').map(x => ({ id: x.id, start: x.start, label: x.tag })) }; }
-  async playback(t) {   // the file that holds t, else the next one (files are motion clips)
+  // a still of the moment from the file that holds it (the light stream's server part)
+  async frame(t) { const x = (await this._range(t - 600, t + 600)).find(f => f.end > t); if (!x) throw new Error('no file');
+    const r = await this.h.callWS({ type: 'fast_camera/frame', media_id: x.id, seek: Math.max(0, t - x.start) }); return `data:image/jpeg;base64,${r.jpeg}`; }
+  async playback(t, end, st, lv) {   // the file that holds t, else the next one (files are motion clips); lv = a light-stream level: HA re-encodes the file from t
     const f = await this._range(t - 300, t + 86400); const x = f.find(y => y.end > t); if (!x) return null;
+    const s = Math.max(t, x.start);
+    if (lv && lv !== 'hd') try { const q = await this.h.callWS({ type: 'fast_camera/transcode', media_id: x.id, seek: s - x.start, level: lv });
+      return { url: this.h.hassUrl(q.url), kind: 'hls', t: s, offset: 0, map: [[s, 0, x.end - s]], lv, sid: q.sid, live: true }; } catch (e) { console.warn('fast-camera-card: light stream failed, original file', e); }
     const r = await this.h.callWS({ type: 'media_source/resolve_media', media_content_id: x.id });   // signed by HA
-    const s = Math.max(t, x.start); return { url: this.h.hassUrl(r.url), kind: /\.m3u8/.test(r.url) ? 'hls' : 'mp4', t: s, offset: s - x.start, map: [[x.start, 0, x.end - x.start]] }; }
+    return { url: this.h.hassUrl(r.url), kind: /\.m3u8/.test(r.url) ? 'hls' : 'mp4', t: s, offset: s - x.start, map: [[x.start, 0, x.end - x.start]], lv: 'hd' }; }
   async events(limit) { const days = (await this._days()).slice().reverse(); let out = [];
     for (const d of days) { out = out.concat((await this._files(d)).slice().reverse()); if (out.length >= limit) break; }
     return out.slice(0, limit).map(x => ({ id: x.id, start: x.start, label: x.label || 'motion', sub: '', clip: true, thumb: false })); }
@@ -731,6 +757,8 @@ class FastCameraCard extends HTMLElement {
       const s1 = mode === 'webrtc' ? rtc : mode === 'mse' && fr || mode === 'hls' && !fr ? fb
         : mode === 'auto' && (!fr || this.base == null) ? new AutoStream(rtc, spec, fb, fbSrc, onStall) : fb;
       if (!(s1 instanceof AutoStream)) s1.onStall = onStall;
+      // one stream only (no sub-stream): the tile gets a light copy encoded by HA (sd_mode: light forces it, another sd_mode turns it off)
+      if (video === this.subV && !fr && (mode === 'light' || mode === 'auto' && spec === hd)) { const l = new LightStream(video, g, s1, s1 === rtc ? spec : fbSrc); l.onStall = onStall; return { s: l, src: spec }; }
       return { s: s1, src: s1 === rtc ? spec : fbSrc };
     };
     [this.sub, this.hd].forEach(x => x && x.stop());
@@ -2035,7 +2063,7 @@ class FastCameraCardEditor extends HTMLElement {
         return T('edh_' + x.name) + (auto && v ? ` · ${T('auto_is')}${v}` : ''); };
       this._f.addEventListener('value-changed', e => this._changed(e.detail.value)); }
     const sel = (...o) => ({ select: { mode: 'dropdown', options: o.map(([value, label]) => ({ value, label })) } });
-    const tri = sel(['auto', T('o_auto')], ['on', T('o_on')], ['off', T('o_off')]), tr = sel(['auto', 'Auto'], ['webrtc', 'WebRTC'], ['mse', 'MSE'], ['hls', 'HLS']);
+    const tri = sel(['auto', T('o_auto')], ['on', T('o_on')], ['off', T('o_off')]), tr = sel(['auto', 'Auto'], ['webrtc', 'WebRTC'], ['mse', 'MSE'], ['hls', 'HLS']), trs = sel(['auto', 'Auto'], ['webrtc', 'WebRTC'], ['mse', 'MSE'], ['hls', 'HLS'], ['light', 'Light (HA, 540p)']);
     const bool = { boolean: {} }, num = (min, max, step = 1) => ({ number: { min, max, step, mode: 'box' } }), txt = { text: {} };
     const sec = (title, schema, expanded) => ({ type: 'expandable', name: '', flatten: true, title: T(title), expanded, schema });
     const engN = this._engine(), fr = engN !== 'ha', can = (() => { try { return new FCC_ENGINES[engN]({ c: {} }).caps; } catch (_) { return { ptz: { pt: true, zoom: true } }; } })();
@@ -2047,7 +2075,7 @@ class FastCameraCardEditor extends HTMLElement {
         { name: 'sd', selector: txt }, { name: 'hd', selector: txt },
         { name: 'quality', selector: sel(['auto', T('qauto')], ['hd', 'HD'], ['sd', 'SD']) },
         { name: 'slow_link', selector: bool }, { name: 'snapshot', selector: bool }, { name: 'snapshot_height', selector: num(0, 2160, 10) },
-        { type: 'grid', name: '', schema: [{ name: 'sd_mode', selector: tr }, { name: 'hd_mode', selector: tr }] }], true),
+        { type: 'grid', name: '', schema: [{ name: 'sd_mode', selector: trs }, { name: 'hd_mode', selector: tr }] }], true),
       // recorder options, in one place — stored as the `nvr:` block
       { type: 'expandable', name: 'nvr', title: T(fr ? 'sec_frigate' : 'sec_frigate_off'), expanded: fr, schema: [
         { name: 'timeline', selector: bool, disabled: !fr },

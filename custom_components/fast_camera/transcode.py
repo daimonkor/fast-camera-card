@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 
 from aiohttp import web
 
-from .const import IDLE_DROP, IDLE_KILL, LEVELS, MAX_RUNNING, SEG_TIME
+from .const import IDLE_DROP, IDLE_KILL, LEVELS, MAX_LIVE, MAX_RUNNING, SEG_TIME
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -31,14 +31,23 @@ WAIT_PLAYLIST = 20.0     # s: first segment (source download + encode of 2 s)
 WAIT_SEGMENT = 30.0      # s: a segment ahead of the encoder
 
 
-def ffmpeg_args(binary: str, src: str, level: str, out: str) -> list[str]:
-    """ffmpeg command: src (HLS URL) → out/index.m3u8 + init.mp4 + seg00000.m4s…"""
+def input_args(src: str, seek: float = 0) -> list[str]:
+    """Input options: a recording over HTTP (Frigate VOD playlist, an HA media file — seek s into it) or a live RTSP camera."""
+    if src.startswith(("rtsp://", "rtsps://")):
+        return ["-rtsp_transport", "tcp", "-timeout", "10000000", "-i", src]
+    return [*(["-ss", f"{seek:.2f}"] if seek > 0.05 else []), "-rw_timeout", "15000000", "-i", src]
+
+
+def ffmpeg_args(binary: str, src: str, level: str, out: str, seek: float = 0, live: bool = False) -> list[str]:
+    """ffmpeg command: src → out/index.m3u8 + init.mp4 + seg00000.m4s… (a recording: an EVENT playlist that grows to its end;
+    live: a sliding window of 6 segments)"""
     height, kbit = LEVELS[level]
+    hls = (["-hls_list_size", "6", "-hls_flags", "delete_segments+temp_file+independent_segments"] if live else
+           ["-hls_list_size", "0", "-hls_playlist_type", "event", "-hls_flags", "temp_file+independent_segments"])
     return [
         binary, "-hide_banner", "-nostdin", "-loglevel", "error",
-        "-rw_timeout", "15000000",
         "-dts_delta_threshold", "1000",   # the HLS input with sound: ffmpeg took segment joins for jumps and added 10 s gaps
-        "-i", src,
+        *input_args(src, seek),
         "-map", "0:v:0", "-map", "0:a:0?",
         "-vf", f"scale=-2:'min({height},ih)'",
         "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "main", "-pix_fmt", "yuv420p",
@@ -46,19 +55,17 @@ def ffmpeg_args(binary: str, src: str, level: str, out: str) -> list[str]:
         "-force_key_frames", f"expr:gte(t,n_forced*{SEG_TIME})", "-sc_threshold", "0",
         "-fps_mode", "passthrough", "-threads", "2",   # keep the recording's frame times (cfr duplicated ~15 % of frames)
         "-c:a", "aac", "-b:a", "48k", "-ac", "1",
-        "-f", "hls", "-hls_time", str(SEG_TIME), "-hls_list_size", "0",
-        "-hls_playlist_type", "event", "-hls_segment_type", "fmp4",
+        "-f", "hls", "-hls_time", str(SEG_TIME), *hls, "-hls_segment_type", "fmp4",
         "-hls_fmp4_init_filename", "init.mp4",
         "-hls_segment_filename", os.path.join(out, "seg%05d.m4s"),
-        "-hls_flags", "temp_file+independent_segments",
         os.path.join(out, "index.m3u8"),
     ]
 
 
-async def grab_frame(binary: str, src: str, height: int = 540, timeout: float = 15) -> bytes:
-    """One JPEG of the first frame of src (a recording cut at the moment asked: it starts at the key frame there)."""
+async def grab_frame(binary: str, src: str, height: int = 540, timeout: float = 15, seek: float = 0) -> bytes:
+    """One JPEG of the first frame of src (a Frigate recording cut at the moment asked starts at the key frame there; a file: seek s in)."""
     proc = await asyncio.create_subprocess_exec(
-        binary, "-hide_banner", "-nostdin", "-loglevel", "error", "-rw_timeout", "10000000", "-i", src,
+        binary, "-hide_banner", "-nostdin", "-loglevel", "error", *input_args(src, seek),
         "-map", "0:v:0", "-frames:v", "1", "-vf", f"scale=-2:'min({height},ih)'", "-q:v", "6", "-f", "image2", "-c:v", "mjpeg", "pipe:1",
         stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
     try:
@@ -78,6 +85,7 @@ class Stream:
     src: str
     level: str
     dir: str
+    live: bool = False
     created: float = field(default_factory=time.monotonic)
     hit: float = field(default_factory=time.monotonic)
     proc: asyncio.subprocess.Process | None = None
@@ -97,22 +105,24 @@ class Transcoder:
         self.streams: dict[str, Stream] = {}
         self._gc: asyncio.Task | None = None
 
-    async def start(self, src: str, level: str) -> Stream:
+    async def start(self, src: str, level: str, seek: float = 0, live: bool = False) -> Stream:
         if level not in LEVELS:
             raise ValueError(f"unknown level {level}")
-        running = sorted((s for s in self.streams.values() if s.running), key=lambda s: s.hit)
+        if live and sum(1 for s in self.streams.values() if s.live and s.running) >= MAX_LIVE:
+            raise RuntimeError("busy: too many live light streams")   # the card falls back to the camera's own stream
+        running = sorted((s for s in self.streams.values() if s.running and not s.live), key=lambda s: s.hit)
         for old in running[: max(0, len(running) - MAX_RUNNING + 1)]:   # oldest first: a seek leaves the previous stream behind
             await self._kill(old)
         sid = secrets.token_urlsafe(18)
-        st = Stream(sid=sid, src=src, level=level, dir=tempfile.mkdtemp(prefix="fcc-tc-"))
+        st = Stream(sid=sid, src=src, level=level, live=live, dir=tempfile.mkdtemp(prefix="fcc-tc-"))
         self.streams[sid] = st
-        args = ffmpeg_args(self.binary, src, level, st.dir)
+        args = ffmpeg_args(self.binary, src, level, st.dir, seek, live)
         st.proc = await asyncio.create_subprocess_exec(*args, stdin=asyncio.subprocess.DEVNULL,
                                                        stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
         asyncio.get_running_loop().create_task(self._wait(st))
         if self._gc is None or self._gc.done():
             self._gc = asyncio.get_running_loop().create_task(self._collect())
-        _LOGGER.debug("stream %s: %s @ %sp", sid[:6], src, level)
+        _LOGGER.debug("stream %s: %s @ %sp", sid[:6], re.sub(r"//[^/@]*@", "//***@", src.split("?")[0]), level)
         return st
 
     async def _wait(self, st: Stream) -> None:
@@ -121,7 +131,7 @@ class Transcoder:
         if st.proc.returncode not in (0, None) and not st.err:
             st.err = (err or b"").decode(errors="replace").strip()[-500:] or f"ffmpeg exit {st.proc.returncode}"
             if st.proc.returncode > 0:
-                _LOGGER.warning("ffmpeg failed for %s: %s", st.src, st.err)
+                _LOGGER.warning("ffmpeg failed for %s: %s", re.sub(r"//[^/@]*@", "//***@", st.src), st.err)   # no camera password in the log
         st.done.set()
 
     async def _kill(self, st: Stream) -> None:
