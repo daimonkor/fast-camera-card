@@ -375,7 +375,11 @@ function fccAuto(h, c) {
 //   check()             → null if usable, else a message for the user (integration missing, camera not found…)
 //   archiveFrom()       → oldest moment with recordings (or null)
 //   timeline(from, to)  → { ranges: [[start, end]…], events: [{ id, start, label }…] }
-//   playback(t, end)    → null (nothing at/after t) | { url, kind: 'hls'|'mp4', t (real start), offset (s into the media), map: [[wall, media, len]…] }
+//   playback(t, end, stat?) → null (nothing at/after t) | { url, kind: 'hls'|'mp4', t (real start), offset (s into the media), map: [[wall, media, len]…] }
+//                         stat (optional): the engine stamps stat.segs / stat.sign = performance.now() for the tap timing log
+//   starter             → seconds of the first piece after a tap (0 = the engine serves whole files / pieces as they are).
+//                         > 0 means the recorder cuts a piece at any [t, end] (to key frames): the card plays a short piece first,
+//                         then chains the next ones from the media end, each as long as the measured link allows (_pbPre)
 //   events(limit)       → [{ id, start, label, sub, clip: bool, thumb: bool, raw }] newest first
 //   media(ev, kind)     → url for 'thumb' | 'clip' | 'snapshot'  (+ kind of the clip: hls / mp4)
 //   ptzCaps()           → { pt, zoom } ;  ptz(action, arg) — only the engine's own services
@@ -392,6 +396,7 @@ class FccEngineHA {   // live only
   constructor(card) { this.card = card; }
   get h() { return this.card._hass; }
   get caps() { return { timeline: false, events: false, ptz: { pt: false, zoom: false } }; }
+  get starter() { return 0; }
   async check() { return null; }
   async archiveFrom() { return null; }
   async timeline() { return { ranges: [], events: [] }; }
