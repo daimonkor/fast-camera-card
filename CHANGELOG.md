@@ -9,7 +9,7 @@ which Home Assistant and HACS show in the update dialog.
 
 ## 1.33.6 — 07.12.2026
 
-Back in the Home Assistant app, and a double tap opens the pinch popup.
+Back in the Home Assistant app, a double tap opens the pinch popup, and recordings start faster on slow links with far less load on Home Assistant.
 
 ### Fixed
 - Back closes a popup every time, also one opened with a pinch right after closing the previous one with Back. Before, Back could send the Home Assistant app to the background.
