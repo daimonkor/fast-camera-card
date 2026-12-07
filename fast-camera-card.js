@@ -194,7 +194,9 @@ const FCC_LV = { 360: 400, 540: 700, 720: 1100, hd: 3600, sub: 500 }, FCC_LVS = 
 // link estimate shared by the cards of the page, from the recording pieces they download (bit/s, kept 10 min)
 let FCC_BW = null; try { const b = JSON.parse(localStorage.getItem('fcc_bw') || 'null'); if (b && Date.now() - b.at < 600000) FCC_BW = b; } catch (_) {}
 const fccBwSet = bps => { FCC_BW = { bps: Math.round(bps), at: Date.now() }; try { localStorage.setItem('fcc_bw', JSON.stringify(FCC_BW)); } catch (_) {} };
-const fccBwAdd = (bytes, ms) => { if (!(bytes > 60000) || !(ms > 20)) return; const x = bytes * 8000 / ms, o = FCC_BW && Date.now() - FCC_BW.at < 600000 ? FCC_BW.bps : x; fccBwSet(o * 0.5 + x * 0.5); };
+// fccBwSure: the median of the last samples (3 or more in 2 min) — one fast burst (a piece from a cache) is not the link
+let FCC_BWS = []; const fccBwSure = () => { const n = Date.now(), a = FCC_BWS.filter(x => n - x.at < 120000).map(x => x.bps).sort((p, q) => p - q); return a.length >= 3 ? a[a.length >> 1] : null; };
+const fccBwAdd = (bytes, ms) => { if (!(bytes > 60000) || !(ms > 20)) return; const x = bytes * 8000 / ms; FCC_BWS.push({ bps: x, at: Date.now() }); if (FCC_BWS.length > 7) FCC_BWS.shift(); const o = FCC_BW && Date.now() - FCC_BW.at < 600000 ? FCC_BW.bps : x; fccBwSet(o * 0.5 + x * 0.5); };
 const fccFragBw = d => { const s = d.frag?.stats || d.stats, l = s?.loading; if (l) fccBwAdd(s.loaded, l.end - (l.first || l.start)); };
 // the link to plan with: measured, else what the phone says (Android: cellular + its downlink estimate), else unknown (null)
 const fccBw = () => { if (FCC_BW && Date.now() - FCC_BW.at < 600000) return FCC_BW.bps; const n = navigator.connection;
@@ -1869,7 +1871,7 @@ class FastCameraCard extends HTMLElement {
   }
   // play recordings from time t (Frigate VOD = HLS through the HA Frigate proxy); within 5 s of now → live
   // what to ask the engine for: 'abr' (one player, all qualities — the engine and the server part can) or one level
-  _lvFor() { if (this._tcLv && this.eng?.abr && this._qMode() !== 'hd') { const bw = fccBw(); if (this._qMode() === 'auto' && bw && bw >= FCC_LV.hd * 1500 && FCC_BW && Date.now() - FCC_BW.at < 120000) return 'hd';   /* only on a fresh measurement (a VPN / relay link changes: Tailscale) */ return 'abr'; }   /* Auto on a link that carries the original with room (Wi-Fi): the recorder's own stream, nothing encoded on HA's 2 cores */ const l = fccLvPick(this._qMode(), this._tcLv);   // Original: the recorder's own stream as it is — no multi-quality player, nothing encoded
+  _lvFor() { if (this._tcLv && this.eng?.abr && this._qMode() !== 'hd') { const bw = fccBw(); const sure = fccBwSure(); if (this._qMode() === 'auto' && sure && sure >= FCC_LV.hd * 1500) return 'hd';   /* only on a steady fresh measurement (a VPN / relay link changes: Tailscale; one burst is not the link) */ return 'abr'; }   /* Auto on a link that carries the original with room (Wi-Fi): the recorder's own stream, nothing encoded on HA's 2 cores */ const l = fccLvPick(this._qMode(), this._tcLv);   // Original: the recorder's own stream as it is — no multi-quality player, nothing encoded
     return l === 'hd' && this._qMode() === 'auto' && this.eng instanceof FccEngineReolink && this._tcLv?.length ? this._tcLv[this._tcLv.length - 1] : l; }   // Reolink Auto: light from the tapped moment (the camera's SD card is the bottleneck, not the link); HD only when chosen
   // the multi-quality player follows the button: Auto = its own choice by the link, HD = the original only, SD = light levels only
   // the multi-quality player: HA encodes only the level being watched, so the player never steps onto a level HA has not started —
@@ -1985,7 +1987,7 @@ class FastCameraCard extends HTMLElement {
       st.swapped = why; console.warn(`fast-camera-card: recording — ${why}, switching to ${nat ? 'hls.js' : 'the built-in player'}`); FCC_PLAYER = nat ? 'hlsjs' : 'native'; v.onerror = null; this._seek(st.t); };
     const nopic = () => { if (this._pbKey !== k || st.frame) return; if (st.frag || this._fl?.stats.loaded > 0 || v.buffered.length) return void setTimeout(nopic, 12000);   // data is coming (a slow link): let it, no restart
       other('no picture in 12 s'); }; setTimeout(nopic, 12000); v.onerror = () => { st.err ||= 'media ' + (v.error?.code || ''); other(st.err); };
-    const abrCfg = () => { const L = pb.levels, m = this._qMode(), lo = L.slice(0, this._abrMax(L, m) + 1).filter(x => x !== 'hd'), pk = fccBw() == null && m === 'auto' ? lo[0] : fccLvPick(m === 'sd' ? 'sd' : 'auto', lo), i = Math.max(0, L.indexOf(m === 'hd' ? 'hd' : pk === 'hd' ? lo[lo.length - 1] : pk));   // Auto starts at 720p at most (the first 2 s come fast), HD follows a segment later
+    const abrCfg = () => { const L = pb.levels, m = this._qMode(), lo = L.slice(0, this._abrMax(L, m) + 1).filter(x => x !== 'hd'), pk = fccBwSure() == null && m === 'auto' ? lo[0] : fccLvPick(m === 'sd' ? 'sd' : 'auto', lo), i = Math.max(0, L.indexOf(m === 'hd' ? 'hd' : pk === 'hd' ? lo[lo.length - 1] : pk));   // Auto starts at 720p at most (the first 2 s come fast), HD follows a segment later
       return { ...FCC_HLS, startLevel: i, startPosition: off, testBandwidth: false, abrEwmaDefaultEstimate: fccBw() || 5e5, abrBandWidthFactor: 0.8, abrBandWidthUpFactor: 0.6, abrEwmaFastVoD: 2, abrEwmaSlowVoD: 5, maxBufferLength: 20 }; };   // start light, up as the buffer allows
     if (Hls && Hls.isSupported()) { const hls = this._pbHls = new Hls(pb.abr ? abrCfg() : pb.live ? { ...FCC_HLS, startPosition: 0 } : FCC_HLS);   // a growing (EVENT) playlist: from its start, not its end
       if (pb.abr) { hls.on(Hls.Events.MANIFEST_PARSED, () => this._abrApply(true));

@@ -103,6 +103,12 @@ class Stream:
 class Transcoder:
     """Streams being encoded / served."""
 
+    def diag(self) -> list[dict]:
+        """Running streams for fast_camera/info (no source: it can hold a camera's password)."""
+        now = time.monotonic()
+        return [{"sid": x.sid[:6], "level": x.level, "live": x.live, "running": x.running, "age_s": round(now - x.created, 1),
+                 "idle_s": round(now - x.hit, 1)} for x in self.streams.values()]
+
     def __init__(self, binary: str = "ffmpeg") -> None:
         self.binary = binary
         self.streams: dict[str, Stream] = {}

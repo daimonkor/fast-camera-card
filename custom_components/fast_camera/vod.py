@@ -279,7 +279,9 @@ class Vod:
         light = [l for l in s.levels if l != "hd"]
         name = name if name in light else light[-1]
         now = time.monotonic()
-        keep = [l for l in s.enc.levels if l != name and s.enc.running and now - s.lv[l].hit < 6]
+        # only a LOWER level keeps going beside it (a step up: it plays until the new one is ready); a step down drops the higher one
+        # at once — that pair (360 + 720) held HA's 2 cores at 70–88%
+        keep = [l for l in s.enc.levels if l != name and s.enc.running and now - s.lv[l].hit < 6 and LEVELS[l][0] < LEVELS[name][0]]
         return [name] + keep[:1]
 
     async def _run(self, s: VodSession, n: int, name: str) -> None:
