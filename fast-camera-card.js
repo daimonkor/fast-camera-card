@@ -358,6 +358,30 @@ class AutoStream {
   stop() { clearTimeout(this.to); this.tok = null; this.prim.stop(); this.fb.stop(); this.cur = null; }
 }
 
+// a camera entity that is not a Frigate camera, transport auto: WebRTC through HA → HA's own HLS → the light copy HA encodes
+// (fast_camera, plain HTTP like HLS but from a 540p copy, works where the other two do not: a phone on mobile data whose
+// WebRTC finds no route and whose HA stream of the camera does not start). Each step has its time for the first frame; a step
+// that gives no picture passes to the next. The step that worked is remembered per camera for 10 min and tried first.
+class ChainStream {
+  constructor(steps, onStall) { this.steps = steps; this.onStall = onStall;   // steps: [{ s: stream, src, ms: first-frame timeout }]
+    for (const st of steps) { st.s.onStall = () => { if (this.cur !== st) return; if (this.got) this.onStall?.(); else this._next('failed'); }; st.s.onChange = () => this.onChange?.(); } }
+  get live() { return !!this.cur?.s.live; }
+  get pc() { return this.cur?.s.pc; }
+  get kind() { return this.cur ? this.cur.kind : ''; }
+  rate() { return this.cur?.s.rate?.() ?? null; }
+  start(_, onFirst) { this.stop(); this.tok = {}; this.onFirst = onFirst; this.got = false; this.tried = 0;
+    const k = this.steps[0].src, b = ChainStream.ok[k]; this.i = b && b.until > Date.now() ? b.i : 0; this._go(); }
+  _go() { const tok = this.tok, i = this.i, st = this.cur = this.steps[i]; this.tried++;
+    st.s.start(st.src, () => { if (this.tok !== tok || this.cur !== st) return; clearTimeout(this.to); this.got = true;
+      ChainStream.ok[this.steps[0].src] = { i, until: Date.now() + 600000 }; this.onFirst?.(); });
+    clearTimeout(this.to); this.to = setTimeout(() => this.tok === tok && this.cur === st && !this.got && this._next(`no picture in ${st.ms / 1000} s`), st.ms); }
+  _next(why) { clearTimeout(this.to); const from = this.cur; from?.s.stop();
+    if (this.tried >= this.steps.length) { delete ChainStream.ok[this.steps[0].src]; this.cur = null; return this.onStall?.(); }   // every way failed: the card retries with back-off
+    this.i = (this.i + 1) % this.steps.length; console.warn(`fast-camera-card: ${from?.kind} ${from?.src} — ${why}, trying ${this.steps[this.i].kind}`); this._go(); }
+  stop() { clearTimeout(this.to); this.tok = null; for (const st of this.steps) st.s.stop(); this.cur = null; }
+}
+ChainStream.ok = {};
+
 // every option with its default — nothing else is decided silently
 const FCC_DEFAULTS = {
   backend: 'auto',          // recorder engine: auto (by the camera's integration) | frigate | reolink | ha (live only)
@@ -770,9 +794,12 @@ class FastCameraCard extends HTMLElement {
       const fr = spec === ent ? live : isFrig(spec);
       const fbSrc = fr ? (spec === ent ? c.stream || this.cam : h.states[spec]?.attributes?.camera_name || spec.split('.')[1]) : spec;
       const fb = fr ? mse(video) : new HlsStream(video, g, null), rtc = new WebRtcStream(video, g, null);
+      const chain = mode === 'auto' && !fr && window.RTCPeerConnection;
       const s1 = mode === 'webrtc' ? rtc : mode === 'mse' && fr || mode === 'hls' && !fr ? fb
+        : chain ? new ChainStream([{ s: rtc, src: spec, ms: FIRST_MS, kind: 'webrtc' }, { s: fb, src: spec, ms: 10000, kind: 'hls' },   // the light copy only for the tile picture: HD from a 540p copy is no HD, and HA has 2 encoders at most
+          ...video === this.subV ? [{ s: new LightStream(video, g, new HlsStream(video, g, null), spec), src: spec, ms: 15000, kind: 'light' }] : []], onStall)
         : mode === 'auto' && (!fr || this.base == null) ? new AutoStream(rtc, spec, fb, fbSrc, onStall) : fb;
-      if (!(s1 instanceof AutoStream)) s1.onStall = onStall;
+      if (!(s1 instanceof AutoStream) && !(s1 instanceof ChainStream)) s1.onStall = onStall;
       // one stream only (no sub-stream): the tile gets a light copy encoded by HA (sd_mode: light forces it, another sd_mode turns it off)
       if (video === this.subV && !fr && (mode === 'light' || mode === 'auto' && spec === hd)) { const l = new LightStream(video, g, s1, s1 === rtc ? spec : fbSrc); l.onStall = onStall; return { s: l, src: spec }; }
       return { s: s1, src: s1 === rtc ? spec : fbSrc };
@@ -1196,9 +1223,9 @@ class FastCameraCard extends HTMLElement {
     this._st(''); this.box.classList.add('wait'); clearTimeout(this._offT);
     this._offT = setTimeout(() => { if (!this.sub?.live) this._setOff(true, T('conn')); }, (this.c.offline_after ?? 9) * 1000);     // no picture after 9 s → "no signal" screen
     clearTimeout(this._ffT); const sub = this.sub;   // still no picture after 20 s (a transport that never starts on this link): restart, next try may take another transport
-    this._ffT = setTimeout(() => { if (this.sub !== sub || sub.live || this._pb) return; console.warn('fast-camera-card: no picture in 20 s —', this.subSrc, sub.kind || '');
+    this._ffT = setTimeout(() => { if (this.sub !== sub || sub.live || this._pb) return;   // a chain of transports has its own steps (6 + 10 + 15 s) console.warn('fast-camera-card: no picture in 20 s —', this.subSrc, sub.kind || '');
       if (sub instanceof LightStream && sub.cur === sub) LightStream.badUntil = Date.now() + 600000;   // the light copy never started here: the camera's own stream for 10 min
-      sub.stop(); this._subFailed(); }, 20000);
+      sub.stop(); this._subFailed(); }, sub instanceof ChainStream ? 40000 : 20000);
     this.sub.start(this.subSrc, () => { clearTimeout(this._ffT); this._st(''); this._fails = 0; this._setOff(false); }); }
   // sub-stream dropped / failed: retry with back-off (0.5, 1, 2, 4, 8, 15 s…); from the 3rd failure in a row show the "no signal" screen
   _subFailed() { if ((document.visibilityState !== 'visible' && !this._inPip()) || !this.isConnected) return;
