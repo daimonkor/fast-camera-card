@@ -375,7 +375,7 @@ class ChainStream {
     const k = this.steps[0].src, b = ChainStream.ok[k]; this.i = b && b.until > Date.now() ? b.i : 0; this._go(); }
   _go() { const tok = this.tok, i = this.i, st = this.cur = this.steps[i]; this.tried++;
     st.s.start(st.src, () => { if (this.tok !== tok || this.cur !== st) return; clearTimeout(this.to); this.got = true;
-      ChainStream.ok[this.steps[0].src] = { i, until: Date.now() + 600000 }; this.onFirst?.(); });
+      ChainStream.ok[this.steps[0].src] = { i, until: Date.now() + 600000 }; console.info(`[fcc] ${st.src}: picture via ${st.kind}${this.tried > 1 ? ` (try ${this.tried})` : ''}`); this.onFirst?.(); });
     clearTimeout(this.to); this.to = setTimeout(() => this.tok === tok && this.cur === st && !this.got && this._next(`no picture in ${st.ms / 1000} s`), st.ms); }
   _next(why) { clearTimeout(this.to); const from = this.cur; from?.s.stop();
     if (this.tried >= this.steps.length) { delete ChainStream.ok[this.steps[0].src]; this.cur = null; return this.onStall?.(); }   // every way failed: the card retries with back-off
