@@ -1970,7 +1970,7 @@ class FastCameraCard extends HTMLElement {
   // HD chosen but the link can't carry the original: after 5 s of waiting, the light stream from here (until the quality button is pressed)
   _hdCheck(k, since) { if (this._pbKey !== k || this._qOver || this._qMode() !== 'hd' || !this._tcLv?.length || performance.now() - since < 5000) return;
     const bw = this._kbLast ? this._kbLast * 8000 : fccBw(); if (!bw || bw >= FCC_LV.hd * 1000) return;
-    this._qOver = 'sd'; this._toast(T('hdSlow'), 5000); this._seek(this._pbNow() ?? this._pbSt?.t ?? this._pb?.t0, true); }
+    this._qOver = 'sd'; this._abrName = null; this._pqUi(); this._toast(T('hdSlow'), 5000); this._seek(this._pbNow() ?? this._pbSt?.t ?? this._pb?.t0, true); }   // in memory only: the saved choice stays HD (fast Wi-Fi later gets HD)
   // one line per tap: tap → segments+signature → hls.js → playlist → first piece → first frame (ms)
   _pbStat(k) { const st = this._pbSt; if (!st || st.k !== k || st.frame) return; st.frame = performance.now();
     const d = x => x == null ? '-' : Math.round(x - st.at); const r = { t: st.t, lv: st.lv, still: d(st.still), segs: d(st.segs), sign: d(st.sign), mod: d(st.mod), manifest: d(st.manifest), frag: d(st.frag), fragKB: st.fragKB, fragS: st.fragS, meta: d(st.meta), frame: d(st.frame), pre: st.pre, hlsjs: st.hlsjs, short: st.short, err: st.err, swapped: st.swapped };
