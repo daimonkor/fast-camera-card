@@ -1944,6 +1944,10 @@ class FastCameraCard extends HTMLElement {
     // Reolink, Original: the main file crawls off the camera's card (25 s on 4G) — the sub-stream file of the same moment plays first,
     // the original loads beside it and takes over at the playhead (_qSwap: "Original is loading — the current quality plays meanwhile")
     if (!pre && lv === 'hd' && this._qMode() === 'hd' && this.eng instanceof FccEngineReolink) { lv = '540'; st.orig = true; }
+    // Auto chose the original from the link estimate: no first frame in 4 s = the estimate was wrong (a slow proxy, a busy Wi-Fi) —
+    // the estimate drops below the original's bitrate and the moment restarts in the light player. A quality picked by hand waits
+    if (!pre && lv === 'hd' && this._qMode() === 'auto' && this._tcLv && this.eng?.abr) setTimeout(() => { if (this._pbKey !== k || st.frame || this._qMode() !== 'auto') return;
+      console.info('[fcc] recording: Auto, the original gave no frame in 4 s — light stream'); fccBwSet(Math.min(fccBw() ?? Infinity, FCC_LV.hd * 1000) * 0.4); this._seek(st.t, true); }, 4000);
     if (!pre && this._tcLv && this.eng.frame) this.eng.frame(t).then(src => { if (this._pbKey !== k || st.frame) return; const i = new Image();   // the still first, whatever the link
       i.onload = () => { if (this._pbKey !== k || st.frame) return; const c = this.shadowRoot.querySelector('canvas.pbf'); c.width = i.naturalWidth; c.height = i.naturalHeight;
         c.getContext('2d').drawImage(i, 0, 0); this.box.classList.add('pbfz'); this.box.classList.remove('pbdim'); st.still = performance.now(); }; i.src = src; }, () => {});   // the light stream: no short starter (its first 2 s come in ~1 s), 30 s pieces (a level change at each)
@@ -2016,7 +2020,7 @@ class FastCameraCard extends HTMLElement {
     v.onwaiting = () => { if (this._pbKey !== k) return; clearTimeout(this._wT); this._wT = setTimeout(() => this._stallLbl(k, v), 1000);   // a stall over 1 s: spinner + why (whatever caused it: a quality switch, the link, the camera)
       if (!this._pbSt?.frame || !this._tcLv || this._qMode() === 'hd' || this._pbCur?.abr) return; clearTimeout(this._stallT);   // (the multi-quality player steps down itself)
       this._stallT = setTimeout(() => { if (this._pbKey !== k || v.readyState >= 3 || v.paused || v.ended) return; const cur = this._pbCur?.lv || 'hd'; if (cur === 'sub') return;   // the camera's sub-stream file: nothing lighter to step down to
-        fccBwSet(Math.min(fccBw() ?? Infinity, FCC_LV[cur] * 1000) * 0.4); if (fccLvPick(this._qMode(), this._tcLv) !== cur) { this._pqUi(); this._seek(this._pbNow() ?? this._pb.t0, true); } }, 2000); };
+        fccBwSet(Math.min(fccBw() ?? Infinity, FCC_LV[cur] * 1000) * 0.4); if (this._lvFor() !== cur) { this._pqUi(); this._seek(this._pbNow() ?? this._pb.t0, true); } }, 2000); };
     v.onended = () => { if (this._pbKey === k) this._seek(Math.max(this._pbNow() ?? this._pb.t0, endW() ?? 0) + (this.eng?.starter ? 0 : 1)); };   // Frigate pieces are cut exactly: no 1 s step   // next piece / file, or live once we reach now
     v.play().catch(() => {});
   }

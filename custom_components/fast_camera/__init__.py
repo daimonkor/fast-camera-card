@@ -102,7 +102,8 @@ def _tc(hass: HomeAssistant) -> Transcoder | None:
 @websocket_api.websocket_command({vol.Required("type"): "fast_camera/info"})
 @callback
 def ws_info(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    connection.send_result(msg["id"], {"version": VERSION, "transcode": _tc(hass) is not None, "frame": _tc(hass) is not None, "live": _tc(hass) is not None, "vod": _tc(hass) is not None, "levels": list(LEVELS)})
+    connection.send_result(msg["id"], {"version": VERSION, "transcode": _tc(hass) is not None, "frame": _tc(hass) is not None, "live": _tc(hass) is not None, "vod": _tc(hass) is not None, "levels": list(LEVELS),
+                                          "paced": getattr(getattr(_tc(hass), "vod", None), "_burst", None)})   # ffmpeg reads at 2× real time (None: not asked yet)
 
 
 # what to encode — one of: a Frigate recording (camera + start/end), an HA media-source recording (media_id, e.g. Reolink's

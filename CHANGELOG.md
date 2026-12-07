@@ -30,6 +30,7 @@ Back in the Home Assistant app, and a double tap opens the pinch popup.
 - A double tap opens the same popup as a pinch, with the timeline and the buttons.
 - The quality menu has a choice for each way: Auto, Original (the camera's own full quality; the status shows its size, e.g. Original 2560×1920), 720p (the copy made by the Fast Camera server, for cameras not in Frigate) and SD. A quality chosen by hand is kept, with no automatic fallback. The recording quality button on the timeline also says Original instead of HD. Auto shows the original when the link carries it (Wi-Fi) and SD otherwise; the 720p copy is used only when chosen, because encoding a 2560×1920 camera keeps Home Assistant's 2 cores busy.
 - Frigate recordings in Auto on a fast link play Frigate's own stream, so Home Assistant encodes nothing; the multi-quality copy is made only on a slow link, and it now uses far less CPU: the server reads the recording at twice real time instead of flat out and decodes it lighter.
+- Recordings in Auto: when the original gives no picture within 4 seconds, or stalls, the card switches to the light stream at the same moment (the link estimate can be wrong on a busy Wi-Fi). A quality picked by hand still waits.
 
 ## 1.33.5 — 07.12.2026
 
