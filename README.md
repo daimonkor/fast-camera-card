@@ -47,7 +47,7 @@ Needs Home Assistant **2024.11** or newer.
 - Snapshot → live → HD, with automatic reconnect when the tab comes back or a stream stalls; a "no signal" screen with Retry.
 - HD over WebRTC through Home Assistant (about 1 s), falling back to MSE / HLS by itself.
 - **Quality** in the ⋮ menu: Auto (live on the tile, HD when opened, SD on a slow link), HD or SD. Remembered per camera on each device.
-- Digital zoom 1× / 2× / 4×, pinch, mouse wheel, drag to pan. The pinch works like in phone camera apps (Reolink): the picture stays under your fingers, two fingers pan while zooming, it springs back at the edges, a swipe glides on, a double tap on a zoomed picture returns to 1×. A pinch on the tile opens a zoom popup over the page (or zooms in the tile itself with `pinch: inline`).
+- Digital zoom 1× / 2× / 4×, pinch, mouse wheel, drag to pan. The pinch works like in phone camera apps (Reolink): the picture stays under your fingers, two fingers pan while zooming, it springs back at the edges, a swipe glides on, a double tap on a zoomed picture returns to 1×. A pinch on the tile opens a player popup over the page and keeps zooming in the same gesture; the picture is letterboxed in it and zooming fills the black bands first, like the Reolink app.
 - **Save photo** of the current frame in full resolution, as `Camera_YYYY-MM-DD_HH-MM-SS.jpg`.
 - **Picture in picture**. On an HTTPS dashboard in desktop Chrome / Edge / Firefox it gets its own window with Auto / HD / SD, sound, microphone, the `controls:` buttons (floodlight, siren… — ones that ask for confirmation need a second tap) and photo. Opening it keeps the sound on. Over plain http browsers only give their bare video window. In Chrome on Android the PiP window has pause (stops the stream, no traffic) and microphone. In the Home Assistant app the mini window shows the sound / quality state; the app does not let a page add buttons there.
 - **Phone fullscreen** keeps the buttons clear of the camera cutout (portrait and landscape).
@@ -208,7 +208,7 @@ Entities that report no state (a Reolink siren, buttons, scripts) are lit by the
 | `show_name`, `show_status`, `show_timeline` | `true` | Camera name, HD / SD badge, timeline |
 | **Behaviour** | | |
 | `double_tap` | `expand` | `expand`, `fullscreen` or `none` |
-| `pinch` | `popup` | Pinch on the tile: `popup` opens a zoom popup, `inline` zooms in the tile itself (HD while zoomed in), `none` (old `pinch_popup: true / false` still works) |
+| `pinch_popup` | `true` | Pinch on the tile opens a zoom popup |
 | `rotate_fullscreen` | `true` | Turning the phone sideways makes an open view fullscreen |
 | `muted` | `true` | Start without sound (browsers allow sound only after a tap) |
 | `ui_timeout` | `6` | Seconds until the buttons hide (`0` = never) |
