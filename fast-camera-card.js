@@ -183,6 +183,12 @@ const loadHls = () => HLSJS ||= (window.Hls?.isSupported ? Promise.resolve(windo
 // the buffer competes with a seek's first piece on 4G), drop what was watched long ago
 const FCC_HLS = { maxBufferLength: 20, maxMaxBufferLength: 40, backBufferLength: 30, startFragPrefetch: true, testBandwidth: false };
 // a piece's map (wall time ↔ media time) stretched to the media's real length
+// one recording at a time gets the link: while a card plays a recording, the other cards on the page stop their live video
+// (a still stays) and resume when it goes back to live — on 4G eight sub-streams took ~1.8 Mbit/s from the recording
+let FCC_BUSY = null;
+const fccOther = c => !!FCC_BUSY && FCC_BUSY !== c && FCC_BUSY.isConnected;
+const fccBusy = (c, on) => { if (on) FCC_BUSY = c; else if (FCC_BUSY === c) FCC_BUSY = null; else return;
+  window.dispatchEvent(new CustomEvent('fcc-busy', { detail: { card: c, on } })); };
 const fccFitMap = (m, dur) => { if (!m?.length || !(dur > 0) || !isFinite(dur)) return; const l = m[m.length - 1];
   if (m.length === 1) l[2] = dur; else if (dur > l[1] + l[2]) l[2] += dur - (l[1] + l[2]); };
 // recordings: the browser's own HLS player where it has one (Safari, iPhone, Android, new desktop Chrome — the pieces are short now, it
@@ -1042,7 +1048,9 @@ class FastCameraCard extends HTMLElement {
       else { const g = (this.c.hide_grace ?? 2.5) * 1000; const stop = () => { this._hidStop = true; this._stopAll(); }; g ? this._hideT = setTimeout(stop, g) : stop(); } };
   }
 
-  connectedCallback() { document.addEventListener('visibilitychange', this._vis); this._start(); clearInterval(this._ozIv); this._ozIv = setInterval(() => this._ozTone(), 700);
+  connectedCallback() { this._busy ||= e => { const { card, on } = e.detail; if (card === this || this._pb) return;
+      if (on) { this._busyStop = true; this._stopAll(); clearInterval(this._hdChk); this._snapshot(false); this.box.classList.remove('wait', 'hdwait'); } else if (this._busyStop) { this._busyStop = false; if (document.visibilityState === 'visible') this._start(); } };
+    window.addEventListener('fcc-busy', this._busy); document.addEventListener('visibilitychange', this._vis); this._start(); clearInterval(this._ozIv); this._ozIv = setInterval(() => this._ozTone(), 700);
     // phone rotation (like YouTube): an open view (expanded / pinch popup) goes fullscreen in landscape and comes back in portrait;
     // any viewport change re-fits the popup
     this._mq = this._mq || matchMedia('(orientation: landscape)');
@@ -1079,14 +1087,14 @@ class FastCameraCard extends HTMLElement {
           for (let i = 0; i < d.length; i += 4) t += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
           lum = t / (36 * 255) * ((x1 - x0) * (y1 - y0)) / (o.width * o.height); } } catch (_) { lum = 0.5; }   // unreadable frame: keep the dark pill
       el.classList.toggle('lt', lum < 0.22); } }
-  disconnectedCallback() { clearInterval(this._ozIv); if (this._hist) { this._hist = null; removeEventListener('popstate', this._onPop); } document.removeEventListener('visibilitychange', this._vis); this._mq?.removeEventListener?.('change', this._orient); removeEventListener('resize', this._refit); window.visualViewport?.removeEventListener('resize', this._refit); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._vvKey = null; this._vvHls?.destroy(); this._vvHls = null; this._stopAll(); }
+  disconnectedCallback() { if (FCC_BUSY === this) fccBusy(this, false); window.removeEventListener('fcc-busy', this._busy); clearInterval(this._ozIv); if (this._hist) { this._hist = null; removeEventListener('popstate', this._onPop); } document.removeEventListener('visibilitychange', this._vis); this._mq?.removeEventListener?.('change', this._orient); removeEventListener('resize', this._refit); window.visualViewport?.removeEventListener('resize', this._refit); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._vvKey = null; this._vvHls?.destroy(); this._vvHls = null; this._stopAll(); }
 
   _start() { if (!this.c || !this._hass || document.visibilityState !== 'visible') return; if (!this._kind) { this._resolve(); if (this.c.muted === false && this.muted) this._act('mute'); }
     this._snapshot(false); this._startSub(); if (this._wantHd()) this._startHd(); }
   // HD only when the link can carry it: if media arrives slower than real time, stay on the sub-stream
   // (otherwise HD plays in slow motion, stalls and restarts). Retried after 2 minutes.
   _startHd() {
-    if (!this.hd || this._noFrigate || this._pb) return;   // a recording is on screen: live stays off (it would eat the link the recording needs)
+    if (!this.hd || this._noFrigate || this._pb || fccOther(this)) return;   // a recording is on screen: live stays off (it would eat the link the recording needs)
     if (this._qual === 'sd') { this._st(this.isFull ? 'SD' : ''); this._ld(); return; }
     if (this._qual === 'auto' && this.c.slow_link && this._hdSlowUntil > Date.now()) { this._st('SD'); this._ld(); return; }
     if (!this.sub?.live) this._snapshot(true);
@@ -1102,7 +1110,7 @@ class FastCameraCard extends HTMLElement {
         this.hd.stop(); this._st('SD'); this._ld(); }
     }, 1000);
   }
-  _startSub() { if (this._pb) return; if (this._noFrigate) { this._setOff(true, T('noFrigateHint')); this.shadowRoot.querySelector('.off-ov .t1').textContent = T('noFrigate'); return; }
+  _startSub() { if (this._pb || fccOther(this)) return; if (this._noFrigate) { this._setOff(true, T('noFrigateHint')); this.shadowRoot.querySelector('.off-ov .t1').textContent = T('noFrigate'); return; }
     this._st(''); this.box.classList.add('wait'); clearTimeout(this._offT);
     this._offT = setTimeout(() => { if (!this.sub?.live) this._setOff(true, T('conn')); }, (this.c.offline_after ?? 9) * 1000);     // no picture after 9 s → "no signal" screen
     this.sub.start(this.subSrc, () => { this._st(''); this._fails = 0; this._setOff(false); }); }
@@ -1696,7 +1704,7 @@ class FastCameraCard extends HTMLElement {
       if (this._pb) { if (pv.readyState >= 2 && draw(pv)) this.box.classList.remove('pbdim'); this.box.classList.add('pbfz'); }   // no new frame → keep the previous freeze
       else { const ok = [this.hdV, this.subV, this.img].some(el => (el.tagName !== 'VIDEO' || el.readyState >= 2) && draw(el));
         this.box.classList.toggle('pbfz', ok); this.box.classList.toggle('pbdim', ok); } }
-    if (!this._pb) { this._stopAll(); clearInterval(this._hdChk); if (this._snapI) { const i = this._snapI; this._snapI = null; i.onload = null; i.src = ''; }   // a full-size picture still downloading competes with the recording
+    if (!this._pb) { this._stopAll(); clearInterval(this._hdChk); fccBusy(this, true); if (this._snapI) { const i = this._snapI; this._snapI = null; i.onload = null; i.src = ''; }   // a full-size picture still downloading competes with the recording
       this.box.classList.add('pb'); this._setOff(false); if (this._popK) this._pop(null); }
     this._pb = { t0: this.eng?.starter ? t : Math.floor(t) }; this._audio(); this._tlHead(); this.box.classList.add('wait'); this._showUi(this._tlDragging());   // pinned only while a finger is on the timeline
     const fmt = x => new Date(x * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + (new Date(x * 1000).toDateString() !== new Date().toDateString() ? ' · ' + fullDate(x) : '');
@@ -1782,7 +1790,7 @@ class FastCameraCard extends HTMLElement {
   _goLive(quiet) {
     this.shadowRoot.querySelector('.evc')?.classList.remove('on');
     this._pbKey = null; if (this._pbNext) this._pbDrop(this._pbNext); this._pbHls?.destroy(); this._pbHls = null; const v = this.pbV; v.onended = v.ontimeupdate = v.onplaying = v.onloadedmetadata = null; v.removeAttribute('src'); v.load();
-    const was = !!this._pb; this._pb = null; this.box.classList.remove('pb', 'pbfz', 'pbdim'); this._tlHead(); this._audio();
+    const was = !!this._pb; this._pb = null; if (was) fccBusy(this, false); this.box.classList.remove('pb', 'pbfz', 'pbdim'); this._tlHead(); this._audio();
     this._rate = 1; v.playbackRate = 1; { const rb = this.shadowRoot.querySelector('[data-t=rate]'); if (rb) rb.textContent = '1×'; }   // back to live → playback speed resets to 1×
     if (was && !quiet) { this._start(); this._showUi(); } else if (was) { this._snapshot(false); this._startSub(); this.ui.classList.remove('on'); clearTimeout(this._uit); }   // quiet = closing: don't leave controls pinned
   }
