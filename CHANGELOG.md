@@ -15,7 +15,6 @@ Back in the Home Assistant app, and a double tap opens the pinch popup.
 - Back closes a popup every time, also one opened with a pinch right after closing the previous one with Back. Before, Back could send the Home Assistant app to the background.
 - Live HD of a camera that is not in Frigate (a Reolink main stream over mobile data) no longer keeps a loading bar over a picture that already plays. In Auto it starts once the SD picture is up and gets 12 seconds; if the original does not come, the popup quietly stays on SD for 2 minutes (the status says SD). Choose Original or 720p in the quality menu to force either.
 - The expanded view shows the whole picture: on phones with gesture navigation it was taller than the picture, so the sides were cut off (the camera name in the corner too).
-
 - Recordings: Original chosen by hand is never switched to SD; it waits as long as the link needs. Only Auto adapts.
 - Recordings: the quality chip shows what really plays (no more "SD Original"), and the live status no longer stays on top of a recording.
 
