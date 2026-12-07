@@ -181,7 +181,11 @@ const loadHls = () => HLSJS ||= (window.Hls?.isSupported ? Promise.resolve(windo
   .catch(() => import('https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.mjs').then(m => m.default)).catch(e => { HLSJS = null; throw e; });
 // recordings: start fast on a slow link — fetch the first piece while the video element is still being set up, keep 30 s ahead (not 60:
 // the buffer competes with a seek's first piece on 4G), drop what was watched long ago
-const FCC_HLS = { maxBufferLength: 30, maxMaxBufferLength: 60, backBufferLength: 30, startFragPrefetch: true, testBandwidth: false };
+const FCC_HLS = { maxBufferLength: 30, maxMaxBufferLength: 60, backBufferLength: 30, startFragPrefetch: true, testBandwidth: false,
+  progressive: true };   // stream each piece into the player as it arrives: the first frame shows after its first key frame, not after the whole 10 s piece (~4 MB of main stream)
+// recordings go through hls.js wherever the browser has MediaSource — also where it could play HLS itself (new desktop Chrome, Android):
+// the built-in player downloads whole pieces (two, often) before the first frame. Built-in HLS only without MediaSource (iPhone, HA app WebView on Apple)
+const fccNativeHls = v => !window.MediaSource && !!v.canPlayType('application/vnd.apple.mpegurl');
 // two-way audio: browser microphone → go2rtc → camera speaker (RTSP backchannel / ONVIF / Tapo / …).
 // route: a go2rtc stream (Frigate proxy or direct url) with go2rtc's WebSocket signalling, or a camera entity through HA's WebRTC (built-in go2rtc)
 class TalkStream {
@@ -1066,7 +1070,7 @@ class FastCameraCard extends HTMLElement {
   // HD only when the link can carry it: if media arrives slower than real time, stay on the sub-stream
   // (otherwise HD plays in slow motion, stalls and restarts). Retried after 2 minutes.
   _startHd() {
-    if (!this.hd || this._noFrigate) return;
+    if (!this.hd || this._noFrigate || this._pb) return;   // a recording is on screen: live stays off (it would eat the link the recording needs)
     if (this._qual === 'sd') { this._st(this.isFull ? 'SD' : ''); this._ld(); return; }
     if (this._qual === 'auto' && this.c.slow_link && this._hdSlowUntil > Date.now()) { this._st('SD'); this._ld(); return; }
     if (!this.sub?.live) this._snapshot(true);
@@ -1082,7 +1086,7 @@ class FastCameraCard extends HTMLElement {
         this.hd.stop(); this._st('SD'); this._ld(); }
     }, 1000);
   }
-  _startSub() { if (this._noFrigate) { this._setOff(true, T('noFrigateHint')); this.shadowRoot.querySelector('.off-ov .t1').textContent = T('noFrigate'); return; }
+  _startSub() { if (this._pb) return; if (this._noFrigate) { this._setOff(true, T('noFrigateHint')); this.shadowRoot.querySelector('.off-ov .t1').textContent = T('noFrigate'); return; }
     this._st(''); this.box.classList.add('wait'); clearTimeout(this._offT);
     this._offT = setTimeout(() => { if (!this.sub?.live) this._setOff(true, T('conn')); }, (this.c.offline_after ?? 9) * 1000);     // no picture after 9 s → "no signal" screen
     this.sub.start(this.subSrc, () => { this._st(''); this._fails = 0; this._setOff(false); }); }
@@ -1106,7 +1110,7 @@ class FastCameraCard extends HTMLElement {
   _snapshot(full) {
     if (!full && !this.c.snapshot) return;   // snapshot: false → live video only
     const H = this.c.snapshot_height ? `height=${this.c.snapshot_height}&` : '';
-    const i = new Image(); i.onload = () => { this.img.src = i.src; this.box.classList.add('hasimg'); };
+    const i = this._snapI = new Image(); i.onload = () => { if (this._snapI === i) this._snapI = null; this.img.src = i.src; this.box.classList.add('hasimg'); };
     if (this.base) i.src = `${this.base.http}/api/${this.cam}/latest.jpg?${full ? '' : H}quality=${full ? 85 : 70}&t=${Date.now()}`;
     else { const p = this._hass.states[this.c.entity]?.attributes?.entity_picture; if (!p) return;      // camera_proxy with a rotating token
       i.src = this._hass.hassUrl(`${p}${p.includes('?') ? '&' : '?'}${full ? '' : H}t=${Date.now()}`); }
@@ -1557,7 +1561,7 @@ class FastCameraCard extends HTMLElement {
     clearTimeout(this._tlZt); this._tlZt = setTimeout(() => this._tlLoad(), 350); }
   async _tlLoad() {
     if (!this.eng?.caps.timeline || this.base || !this.c.show_timeline) return;
-    this._archLoad(); if (this.eng instanceof FccEngineFrigate && !this.pbV.canPlayType('application/vnd.apple.mpegurl')) loadHls().catch(() => {});   // the player is ready before the first tap
+    this._archLoad(); if (this.eng instanceof FccEngineFrigate && !fccNativeHls(this.pbV)) loadHls().catch(() => {});   // the player is ready before the first tap
     clearInterval(this._tlIv); this._tlIv = setInterval(() => this._tlLoad(), 60000);
     const [from, now] = this._tlSpan(), k = this._tlKey = {};
     let d = { ranges: [], events: [] }; try { d = await this.eng.timeline(from, now); } catch (e) { console.warn('fast-camera-card timeline', e); }
@@ -1674,7 +1678,8 @@ class FastCameraCard extends HTMLElement {
       if (this._pb) { if (pv.readyState >= 2 && draw(pv)) this.box.classList.remove('pbdim'); this.box.classList.add('pbfz'); }   // no new frame → keep the previous freeze
       else { const ok = [this.hdV, this.subV, this.img].some(el => (el.tagName !== 'VIDEO' || el.readyState >= 2) && draw(el));
         this.box.classList.toggle('pbfz', ok); this.box.classList.toggle('pbdim', ok); } }
-    if (!this._pb) { this._stopAll(); this.box.classList.add('pb'); this._setOff(false); if (this._popK) this._pop(null); }
+    if (!this._pb) { this._stopAll(); clearInterval(this._hdChk); if (this._snapI) { const i = this._snapI; this._snapI = null; i.onload = null; i.src = ''; }   // a full-size picture still downloading competes with the recording
+      this.box.classList.add('pb'); this._setOff(false); if (this._popK) this._pop(null); }
     this._pb = { t0: Math.floor(t) }; this._audio(); this._tlHead(); this.box.classList.add('wait'); this._showUi(this._tlDragging());   // pinned only while a finger is on the timeline
     const fmt = x => new Date(x * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + (new Date(x * 1000).toDateString() !== new Date().toDateString() ? ' · ' + fullDate(x) : '');
     const pbt = this.shadowRoot.querySelector('.pbt'); pbt.classList.remove('msg'); pbt.textContent = `${T('recLoad')} · ${fmt(t)}`;
@@ -1693,7 +1698,7 @@ class FastCameraCard extends HTMLElement {
       const v = this.pbV; v.onplaying = null; st.pre = true; return this._pbRun(k, v, endW, end); }
     if (pre) this._pbDrop(pre);
     const v = this.pbV; this._pbHls?.destroy(); this._pbHls = null;
-    const Hls = pb.kind !== 'hls' || v.canPlayType('application/vnd.apple.mpegurl') ? null : await loadHls().catch(() => null);
+    const Hls = pb.kind !== 'hls' || fccNativeHls(v) ? null : await loadHls().catch(() => null);
     if (this._pbKey !== k) return;
     st.pre = !!pre; st.hlsjs = !!Hls; st.mod = performance.now();
     if (Hls && Hls.isSupported()) { const hls = this._pbHls = new Hls(FCC_HLS);
@@ -1728,7 +1733,7 @@ class FastCameraCard extends HTMLElement {
     let pb = null; try { pb = await this.eng.playback(req, Math.min(Math.floor(now), req + 3600)); } catch (_) {}
     if (!pb || this._pbKey !== k || this._pbNext) return;
     const q = this.pbQ, off = Math.max(0, pb.offset || 0); q.muted = true; q.onpause = q.onended = q.ontimeupdate = null;
-    const Hls = pb.kind !== 'hls' || q.canPlayType('application/vnd.apple.mpegurl') ? null : await loadHls().catch(() => null);
+    const Hls = pb.kind !== 'hls' || fccNativeHls(q) ? null : await loadHls().catch(() => null);
     if (this._pbKey !== k || this._pbNext) return;
     let hls = null; if (Hls && Hls.isSupported()) { hls = new Hls(FCC_HLS); hls.loadSource(pb.url); hls.attachMedia(q); } else q.src = pb.url;
     q.onloadedmetadata = () => { if (pb.map?.length === 1 && isFinite(q.duration) && q.duration > 0) pb.map[0][2] = q.duration; if (off > 0.5) q.currentTime = Math.min(off, Math.max(0, (q.duration || off) - 0.5)); };
