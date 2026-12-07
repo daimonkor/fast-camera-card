@@ -317,7 +317,9 @@ const FIRST_MS = 6000;
 // when the last gesture and the last back entry happened (see _histPush)
 // A gesture counts only if it came after the last entry push and the last Back (popstate): the touchend / click that follow
 // the pointerup which pushed belong to the same lift and are ignored (150 ms), and a Back spends the gesture too.
-const FCC_HIST = { act: 0, push: 0, pop: 0 };
+const FCC_HIST = { act: 0, push: 0, pop: 0, down: new Set() };   // down: touch / pen pointers on the screen
+addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') FCC_HIST.down.add(e.pointerId); }, true);
+for (const e of ['pointerup', 'pointercancel']) addEventListener(e, x => FCC_HIST.down.delete(x.pointerId), true);
 for (const e of ['pointerup', 'touchend', 'mousedown', 'keydown', 'click']) addEventListener(e, () => { const t = performance.now(); if (t - Math.max(FCC_HIST.push, FCC_HIST.pop) > 150) FCC_HIST.act = t; }, true);
 addEventListener('popstate', () => { FCC_HIST.pop = performance.now(); }, true);
 let FCC_TCINFO = null; const fccTcInfo = h => FCC_TCINFO ||= h.callWS({ type: 'fast_camera/info' }).catch(() => null);
@@ -1657,13 +1659,16 @@ class FastCameraCard extends HTMLElement {
   // Chrome / Android WebView skip a history entry pushed without a user gesture: Back then left the page (the HA app went to the
   // background) with the popup still open. A pinch opens the popup from touchmove, which is no gesture — push on the fingers' lift.
   _histUnwait() { const f = this._histAct; if (!f) return; this._histAct = null; for (const e of ['touchend', 'pointerup', 'keydown']) removeEventListener(e, f, true); }
-  _histPush() { const h = this._hist, go = e => { if (e && (navigator.userActivation?.isActive === false || FCC_HIST.act < performance.now() - 50)) return;   // not a gesture either (a scroll's lift): wait for the next one
+  // a pinch (or wheel) opens the popup in the middle of a gesture that is not a user activation: its entry waits for the lift of
+  // the LAST finger (no other event of that gesture counts); a tap, a double tap or a button opens it on a fresh gesture
+  _histPush() { const lift = this._histLift; this._histLift = false;
+    const h = this._hist, go = e => { if (e && (navigator.userActivation?.isActive === false || FCC_HIST.act < performance.now() - 50 || FCC_HIST.down.size || e.touches?.length)) return;   // not a gesture either (a scroll's lift): wait for the next one
       this._histUnwait();
       if (this._hist !== h || history.state?.fcc === h) return; const st = { ...(history.state || {}), fcc: h }; delete st.dialog; history.pushState(st, ''); FCC_HIST.push = performance.now();
       console.info(`[fcc] back entry pushed (${e ? e.type : 'at open'}, gesture ${navigator.userActivation?.isActive}, history ${history.length})`); };
     // one gesture covers one entry: a push spends it, so a popup reopened within the same 5 s (the gesture still "active") needs a new one
-    if (navigator.userActivation?.isActive !== false && FCC_HIST.act > Math.max(FCC_HIST.push, FCC_HIST.pop) && performance.now() - FCC_HIST.act < 1500) return go();   // the gesture that opened it (a tap, a click, a key)
-    console.info('[fcc] popup opened without a fresh gesture: the back entry waits for the next one');
+    if (!lift && navigator.userActivation?.isActive !== false && FCC_HIST.act > Math.max(FCC_HIST.push, FCC_HIST.pop) && performance.now() - FCC_HIST.act < 1500) return go();   // the gesture that opened it (a tap, a click, a key)
+    console.info(`[fcc] popup opened ${lift ? 'by a pinch' : 'without a fresh gesture'}: the back entry waits for the ${lift ? 'fingers\' lift' : 'next gesture'}`);
     if (this._histAct) return; this._histAct = go; addEventListener('touchend', go, true); addEventListener('pointerup', go, true); addEventListener('keydown', go, true); }
   _histClose() { if (!this._hist) return; this._histUnwait(); const mine = !this._histPend && history.state?.fcc === this._hist; this._hist = null; this._histPend = false;
     if (mine) { this._popIgnore = true; history.back(); } else if (!this._popIgnore) removeEventListener('popstate', this._onPop); }
@@ -2191,7 +2196,7 @@ class FastCameraCard extends HTMLElement {
         const d0 = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), d1 = Math.hypot(b[0].x - b[1].x, b[0].y - b[1].y);
         // pinch-out on a tile: open the zoom view (all available height, HD starts loading) and keep zooming from there
         // the pinch that opens the popup only opens it: the whole frame at 1×; zooming starts with the next pinch
-        if (tile()) { if (d1 / d0 > 1.1 && this.c.pinch_popup) { this._setMode('zoom'); this._zOpen = true; rebase(); } return; }   // no zoom on the tile itself
+        if (tile()) { if (d1 / d0 > 1.1 && this.c.pinch_popup) { this._histLift = true; this._setMode('zoom'); this._histLift = false; this._zOpen = true; rebase(); } return; }   // no zoom on the tile itself
         if (this._zOpen) return;
         // the picture stays under the fingers: the point between them at the start follows the point between them now,
         // so moving both fingers pans while they pinch (Reolink / phone galleries). Past 8× / under 1× it gives like rubber.
@@ -2228,7 +2233,7 @@ class FastCameraCard extends HTMLElement {
       if (onTile && (!pinch || !this.c.pinch_popup)) return;
       e.preventDefault(); this._stopAnim();
       const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
-      if (onTile) { if (dy < 0) { this._setMode('zoom'); this._wGate = true; clearTimeout(this._wgT); this._wgT = setTimeout(() => this._wGate = false, 300); } return; }
+      if (onTile) { if (dy < 0) { this._histLift = true; this._setMode('zoom'); this._histLift = false; this._wGate = true; clearTimeout(this._wgT); this._wgT = setTimeout(() => this._wGate = false, 300); } return; }
       if (this._wGate) { clearTimeout(this._wgT); this._wgT = setTimeout(() => this._wGate = false, 300); return; }   // the rest of the gesture that opened the popup
       const s = Math.min(8, Math.max(1, this.z.s * Math.exp(-dy * (pinch ? 0.01 : 0.002))));
       const p = L(P(e)); this._zoomTo(s, p.x, p.y); }, { passive: false });
