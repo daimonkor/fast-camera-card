@@ -761,7 +761,10 @@ class FastCameraCard extends HTMLElement {
       .oz{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;background:#000a;border-radius:20px;overflow:hidden;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 1px 4px #0006}
       .oz button{background:transparent;border-radius:0;width:40px;min-width:40px;height:40px;padding:0}
       .oz button+button{border-top:1px solid #ffffff2e}
-      .oz button:active{background:#ffffff26}
+      .oz button:active{background:#ffffff26}.oz,.pad button{transition:background-color .25s,color .25s}
+      /* over a dark part of the picture (night, the popup's black bands) the dark pill would vanish: it turns light (_ozTone samples what is under it) */
+      .oz.lt{background:#ffffffd9;box-shadow:0 1px 6px #0009}.oz.lt button{color:#111}.oz.lt button+button{border-top-color:#0000001f}.oz.lt button:active{background:#0000001a}
+      .pad.lt button{background:#ffffffd9;color:#111;box-shadow:0 1px 4px #0008}
       .oz ha-icon{--mdc-icon-size:22px}
       .pad button{min-width:38px;height:38px;padding:0;border-radius:50%}
       .zoomv{position:absolute;left:8px;bottom:8px;display:flex;flex-direction:column;gap:6px}
@@ -975,7 +978,7 @@ class FastCameraCard extends HTMLElement {
       else { const g = (this.c.hide_grace ?? 2.5) * 1000; const stop = () => { this._hidStop = true; this._stopAll(); }; g ? this._hideT = setTimeout(stop, g) : stop(); } };
   }
 
-  connectedCallback() { document.addEventListener('visibilitychange', this._vis); this._start();
+  connectedCallback() { document.addEventListener('visibilitychange', this._vis); this._start(); clearInterval(this._ozIv); this._ozIv = setInterval(() => this._ozTone(), 700);
     // phone rotation (like YouTube): an open view (expanded / pinch popup) goes fullscreen in landscape and comes back in portrait;
     // any viewport change re-fits the popup
     this._mq = this._mq || matchMedia('(orientation: landscape)');
@@ -999,7 +1002,20 @@ class FastCameraCard extends HTMLElement {
       this._setMode(back); }
     else if (!landscape) this._autoFull = null;
   }
-  disconnectedCallback() { if (this._hist) { this._hist = null; removeEventListener('popstate', this._onPop); } document.removeEventListener('visibilitychange', this._vis); this._mq?.removeEventListener?.('change', this._orient); removeEventListener('resize', this._refit); window.visualViewport?.removeEventListener('resize', this._refit); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._vvKey = null; this._vvHls?.destroy(); this._vvHls = null; this._stopAll(); }
+  // optical zoom pill / PTZ pad: light when what is under it is dark (luminance of the picture under it; the letterbox bands count as black)
+  _ozTone() { if (document.visibilityState !== 'visible' || !this.ui?.classList.contains('on')) return;
+    const v = this._curVideo(), src = v?.videoWidth && v.classList.contains('live') || (this._pb && v?.videoWidth) ? v : this.img?.naturalWidth ? this.img : null;
+    for (const el of this.shadowRoot.querySelectorAll('.oz,.pad')) { if (!el.offsetWidth) continue; const o = el.getBoundingClientRect(); let lum = 0;
+      if (src) try { const sw = src.videoWidth || src.naturalWidth, sh = src.videoHeight || src.naturalHeight, r = src.getBoundingClientRect();
+        const k = getComputedStyle(src).objectFit === 'cover' ? Math.max(r.width / sw, r.height / sh) : Math.min(r.width / sw, r.height / sh);
+        const cx = r.left + (r.width - sw * k) / 2, cy = r.top + (r.height - sh * k) / 2;
+        const x0 = Math.max(o.left, cx), x1 = Math.min(o.right, cx + sw * k), y0 = Math.max(o.top, cy), y1 = Math.min(o.bottom, cy + sh * k);
+        if (x1 > x0 && y1 > y0) { const c = this._ozc ||= Object.assign(document.createElement('canvas'), { width: 6, height: 6 }), g = c.getContext('2d', { willReadFrequently: true });
+          g.drawImage(src, (x0 - cx) / k, (y0 - cy) / k, (x1 - x0) / k, (y1 - y0) / k, 0, 0, 6, 6); const d = g.getImageData(0, 0, 6, 6).data; let t = 0;
+          for (let i = 0; i < d.length; i += 4) t += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+          lum = t / (36 * 255) * ((x1 - x0) * (y1 - y0)) / (o.width * o.height); } } catch (_) { lum = 0.5; }   // unreadable frame: keep the dark pill
+      el.classList.toggle('lt', lum < 0.22); } }
+  disconnectedCallback() { clearInterval(this._ozIv); if (this._hist) { this._hist = null; removeEventListener('popstate', this._onPop); } document.removeEventListener('visibilitychange', this._vis); this._mq?.removeEventListener?.('change', this._orient); removeEventListener('resize', this._refit); window.visualViewport?.removeEventListener('resize', this._refit); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._vvKey = null; this._vvHls?.destroy(); this._vvHls = null; this._stopAll(); }
 
   _start() { if (!this.c || !this._hass || document.visibilityState !== 'visible') return; if (!this._kind) { this._resolve(); if (this.c.muted === false && this.muted) this._act('mute'); }
     this._snapshot(false); this._startSub(); if (this._wantHd()) this._startHd(); }
@@ -1776,7 +1792,7 @@ class FastCameraCard extends HTMLElement {
     this._zAf = requestAnimationFrame(step); }
   _toggleUi() { if (this.ui.classList.contains('on')) { clearTimeout(this._uit); this.ui.classList.remove('on'); } else this._showUi(); }
   // controls auto-hide after ui_timeout seconds (default 6, 0 = never); a thin line on top shows the countdown
-  _showUi(hold) { this.ui.classList.add('on'); clearTimeout(this._uit);
+  _showUi(hold) { this.ui.classList.add('on'); clearTimeout(this._uit); this._ozTone();
     const ms = (this.c.ui_timeout ?? 6) * 1000, t = this.shadowRoot.querySelector('.tmr');
     t.style.animation = 'none'; void t.offsetWidth;
     if (hold || !ms) { t.style.width = '0'; return; }
