@@ -1653,8 +1653,10 @@ class FastCameraCard extends HTMLElement {
   _histUnwait() { const f = this._histAct; if (!f) return; this._histAct = null; for (const e of ['touchend', 'pointerup', 'keydown']) removeEventListener(e, f, true); }
   _histPush() { const h = this._hist, go = e => { if (e && navigator.userActivation?.isActive === false) return;   // not a gesture either (a scroll's lift): wait for the next one
       this._histUnwait();
-      if (this._hist !== h || history.state?.fcc === h) return; const st = { ...(history.state || {}), fcc: h }; delete st.dialog; history.pushState(st, ''); };
+      if (this._hist !== h || history.state?.fcc === h) return; const st = { ...(history.state || {}), fcc: h }; delete st.dialog; history.pushState(st, '');
+      console.info(`[fcc] back entry pushed (${e ? e.type : 'at open'}, gesture ${navigator.userActivation?.isActive}, history ${history.length})`); };
     if (navigator.userActivation?.isActive !== false) return go();
+    console.info('[fcc] popup opened without a gesture: the back entry waits for the next one');
     if (this._histAct) return; this._histAct = go; addEventListener('touchend', go, true); addEventListener('pointerup', go, true); addEventListener('keydown', go, true); }
   _histClose() { if (!this._hist) return; this._histUnwait(); const mine = !this._histPend && history.state?.fcc === this._hist; this._hist = null; this._histPend = false;
     if (mine) { this._popIgnore = true; history.back(); } else if (!this._popIgnore) removeEventListener('popstate', this._onPop); }
