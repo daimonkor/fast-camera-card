@@ -21,12 +21,15 @@ Back in the Home Assistant app, and a double tap opens the pinch popup.
 - The small loading spinner over a picture sits at the bottom centre, no longer under the zoom buttons.
 - Recordings: the quality chip shows what really plays (no more "SD Original"), and the live status no longer stays on top of a recording.
 - Reolink recordings in Original over a slow link show the camera's sub-stream file at once and switch to the original at the same moment once it arrives, instead of a 25-second wait.
+- A recording that stops mid-play shows the loading spinner and why it waits (the camera sends / downloading · KB/s) again; the label had been switched off by mistake.
+- The quality button keeps one size (A · Orig., A · 540p, SD), so the timeline bar no longer jumps between one and two rows when the quality changes.
+- Changing the quality while a piece loads no longer plays a piece prepared for the old quality.
 
 ### Changed
 - Reolink recordings in SD or Auto on a slow link play the camera's own sub-stream file (640×480) instead of compressing the main file on Home Assistant: no "Compressing" wait, a fraction of the data and no CPU load. The server compresses only when the camera has no sub-stream file.
 - A double tap opens the same popup as a pinch, with the timeline and the buttons.
 - The quality menu has a choice for each way: Auto, Original (the camera's own full quality; the status shows its size, e.g. Original 2560×1920), 720p (the copy made by the Fast Camera server, for cameras not in Frigate) and SD. A quality chosen by hand is kept, with no automatic fallback. The recording quality button on the timeline also says Original instead of HD. Auto shows the original when the link carries it (Wi-Fi) and SD otherwise; the 720p copy is used only when chosen, because encoding a 2560×1920 camera keeps Home Assistant's 2 cores busy.
-- Frigate recordings in Auto on a fast link play Frigate's own stream, so Home Assistant encodes nothing; the multi-quality copy is made only on a slow link, and it now uses less CPU.
+- Frigate recordings in Auto on a fast link play Frigate's own stream, so Home Assistant encodes nothing; the multi-quality copy is made only on a slow link, and it now uses far less CPU: the server reads the recording at twice real time instead of flat out and decodes it lighter.
 
 ## 1.33.5 — 07.12.2026
 

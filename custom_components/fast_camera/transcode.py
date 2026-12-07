@@ -47,11 +47,12 @@ def ffmpeg_args(binary: str, src: str, level: str, out: str, seek: float = 0, li
     return [
         binary, "-hide_banner", "-nostdin", "-loglevel", "error",
         "-dts_delta_threshold", "1000", "-fflags", "+genpts+igndts",   # Frigate's VOD has non-monotonic dts; sound: joins looked like 10 s jumps
+        "-skip_loop_filter", "all", "-flags2", "+fast",   # a downscale: no deblocking in the decoder (≈25% of decoding, invisible here)
         *input_args(src, seek),
         "-map", "0:v:0", "-map", "0:a:0?",
         # light denoise after scaling: camera noise (night, snow) otherwise eats the bits and shows as crawling blocks
         "-vf", f"fps={FPS},scale=-2:'min({height},ih)',hqdn3d=1.5:1.5:6:6",
-        "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "main", "-pix_fmt", "yuv420p",
+        "-c:v", "libx264", "-preset", "superfast", "-profile:v", "main", "-pix_fmt", "yuv420p",
         "-bf", "0",   # no B-frames (the cameras send none): a player joining a segment or a piece never waits on a later frame — no grey / green smear
         "-crf", str(crf), "-maxrate", f"{kbit}k", "-bufsize", f"{kbit * 2}k",
         "-force_key_frames", f"expr:gte(t,n_forced*{SEG_TIME})", "-sc_threshold", "0",

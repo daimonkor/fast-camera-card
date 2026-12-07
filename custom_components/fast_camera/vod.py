@@ -40,7 +40,7 @@ BANDWIDTH = {"360": 450_000, "540": 800_000, "720": 1_300_000, "hd": 3_800_000}
 SEG_RE = re.compile(r"^seg(\d{5})\.m4s$")
 
 
-def ladder_args(binary: str, src: str, levels: list[str], root: str, n: int, skip: float = 0) -> list[str]:
+def ladder_args(binary: str, src: str, levels: list[str], root: str, n: int, skip: float = 0, burst: bool = False) -> list[str]:
     """One ffmpeg for all light levels: the recording is fetched and decoded once, split and encoded at each height, so every
     level has the same segments ready at the same time (the player switches quality without waiting for an encoder to start).
     From segment n on; segments numbered and time-stamped as in the whole span. src = a playlist that starts with the
@@ -54,7 +54,13 @@ def ladder_args(binary: str, src: str, levels: list[str], root: str, n: int, ski
     args = [
         binary, "-hide_banner", "-nostdin", "-loglevel", "error",
         "-dts_delta_threshold", "1000", "-fflags", "+genpts+igndts",
-        "-protocol_whitelist", "file,http,https,tcp,tls,crypto", "-rw_timeout", "15000000", "-i", src,
+        "-protocol_whitelist", "file,http,https,tcp,tls,crypto", "-rw_timeout", "15000000",
+        # CPU of HA's 2 cores: the light level is a downscale, so the decoder skips its deblocking (≈25% of decoding, invisible at
+        # 360–720p), and the input is read at 2× real time (2× playback still keeps up) after a burst (the skipped part + 6 s for a quick start) — before this
+        # ffmpeg ran flat out and held both cores at 90% for 15–20 s; now it uses what keeps ahead of the player
+        "-skip_loop_filter", "all", "-flags2", "+fast",
+        *(["-readrate", "2", "-readrate_initial_burst", f"{skip + 6:.1f}"] if burst else []),
+        "-i", src,
         "-filter_complex", graph,
     ]
     for i, level in enumerate(levels):
@@ -172,6 +178,17 @@ class Vod:
         self.sessions: dict[str, VodSession] = {}
         self._http: aiohttp.ClientSession | None = None
         self._gc: asyncio.Task | None = None
+        self._burst: bool | None = None   # ffmpeg ≥ 6.1 (-readrate_initial_burst): input paced to real time
+
+    async def _can_burst(self) -> bool:
+        if self._burst is None:
+            self._burst = False
+            with contextlib.suppress(Exception):
+                p = await asyncio.create_subprocess_exec(self.binary, "-hide_banner", "-h", "full", stdin=asyncio.subprocess.DEVNULL,
+                                                         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+                out, _ = await asyncio.wait_for(p.communicate(), 15)
+                self._burst = b"readrate_initial_burst" in out
+        return self._burst
 
     def http(self) -> aiohttp.ClientSession:
         if self._http is None or self._http.closed:
@@ -275,7 +292,7 @@ class Vod:
             await asyncio.get_running_loop().run_in_executor(None, s.lv[x].reset, n)
         enc = s.enc
         enc.start, enc.err, enc.levels, s.asked = n, "", tuple(names), max(s.asked, n)
-        enc.proc = await asyncio.create_subprocess_exec(*ladder_args(self.binary, src, names, s.dir, n, t0 - cum),
+        enc.proc = await asyncio.create_subprocess_exec(*ladder_args(self.binary, src, names, s.dir, n, t0 - cum, await self._can_burst()),
                                                         stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL,
                                                         stderr=asyncio.subprocess.PIPE, preexec_fn=_low)
         proc = enc.proc
