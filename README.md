@@ -244,15 +244,15 @@ The repository also has a small Home Assistant integration, `custom_components/f
 
 - **A tap on the timeline** shows a still of that moment at once (~0.2–0.4 s), then the video starts in 540p (~2–3 s on 1 Mbit/s).
 - **Quality button** while a recording plays: **Auto** (starts light, goes up to HD when the measured connection allows, down when it stalls), **HD** (always the original, waits on a slow link), **SD** (always the light stream). Remembered on the device; `nvr: { quality: auto | hd | sd }` sets the default.
-- **Frigate: one player per hour of recording, like YouTube.** The quality changes inside the same buffer, with no pause and no grey frames. Only the level being watched is encoded.
+- **One player per recording, like YouTube**, for any source (a Frigate hour, a Reolink file, any Home Assistant media-source recording). The quality changes inside the same buffer, with no pause and no grey frames. Only the level being watched is encoded. A camera that records its own light copy (Reolink sub-stream files) plays that copy and nothing is encoded.
 - **When loading takes longer than a second**, the still shows what it is waiting for: "The camera is looking for the recording on its card…" (Reolink), "Compressing for a slow connection…" or "The camera is sending the video · 350 KB/s".
 - **Gaps are skipped.** A tap where nothing was recorded plays the next recording. With nothing recorded after that moment, the card goes live.
-- **Frigate** recordings and **Reolink** recordings (SD card / NVR through the HA Reolink integration).
+- **Any source, Frigate not needed:** the server takes a Home Assistant camera entity (live), any media-source recording and, when installed, a Frigate recording span. Recordings on the timeline today: Frigate and Reolink (SD card / NVR through the HA Reolink integration).
 - **A camera with one stream only** (plain RTSP, no sub-stream): the tile plays a light 540p copy, HD stays the camera's own stream (`sd_mode: light` forces it, another `sd_mode` turns it off).
 
 It is part of the Fast Camera Card integration (see Quick start): nothing extra to install or configure.
 
-Load: only the quality being watched is encoded (another one starts when the player switches), several times faster than real time, at low priority so Home Assistant itself stays responsive; the encoder stops once it is 30 s ahead of the viewer, and on HD nothing is encoded. At most 3 recording streams and 2 live streams run at once; a stream nobody watches stops after 30 s.
+Load: only the quality being watched is encoded (another one starts when the player switches), at twice real time after a quick start, at low priority so Home Assistant itself stays responsive; the encoder stops once it is 30 s ahead of the viewer, and on HD nothing is encoded. At most 3 recording streams and 2 live streams run at once; a stream nobody watches stops after 30 s.
 
 ## Frigate: how the card talks to it, and safe setup
 

@@ -1,8 +1,10 @@
 """Fast Camera Card — server part: a light recording stream for slow links (4G).
 
-Home Assistant re-encodes a Frigate recording to 360p / 540p / 720p with ffmpeg while it plays
-(see transcode.py). The card asks over the WebSocket API; only recordings of a known Frigate instance can be
-asked for (camera name + time span), never an arbitrary URL.
+A universal stream tool: any video Home Assistant knows goes in, the card's format comes out. Home Assistant
+re-encodes it to 360p / 540p / 720p with ffmpeg while it plays (transcode.py: one level; vod.py: all levels in one
+multi-quality playlist), and makes a still of any moment. Sources: a Home Assistant camera entity (live), any
+media-source item (recordings of any integration: Reolink, local media…) and, when Frigate is installed, a Frigate
+recording span. The card asks over the WebSocket API; never an arbitrary URL.
 """
 
 from __future__ import annotations
@@ -189,7 +191,7 @@ async def ws_frame(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
     At most 2 at once (fast scrubbing would start one ffmpeg per tap): the rest wait, a stale one is answered busy."""
     tc = _tc(hass)
     if tc is None or "entity_id" in msg or ("media_id" not in msg and msg.get("time", 0) < 1e9):
-        connection.send_error(msg["id"], "invalid", "a Frigate camera + time or a media_id")
+        connection.send_error(msg["id"], "invalid", "a recording: camera + time or a media_id")
         return
     try:
         src, seek, _ = await _source(hass, msg, None if "media_id" in msg else msg["time"])
@@ -205,18 +207,20 @@ async def ws_frame(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
 
 @websocket_api.websocket_command({
     vol.Required("type"): "fast_camera/vod",
-    vol.Optional("instance_id"): str,
-    vol.Required("camera"): str,
-    vol.Required("start"): vol.Coerce(float),
-    vol.Required("end"): vol.Coerce(float),
+    **SOURCE,
     vol.Optional("levels", default=["360", "540", "720", "hd"]): [vol.In([*LEVELS, "hd"])],
 })
 @websocket_api.async_response
 async def ws_vod(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """A span of a Frigate recording as one multi-quality playlist (the player switches quality itself, like YouTube)."""
+    """Any recording as one multi-quality playlist (the player switches quality itself, like YouTube): a Frigate span (camera +
+    start/end) or an HA media-source item (media_id: any integration's recordings). A file source has no "hd" level: the card plays
+    the original file itself."""
     tc = _tc(hass)
     if tc is None:
         connection.send_error(msg["id"], "not_loaded", "Fast Camera Card integration is not set up")
+        return
+    if "entity_id" in msg:
+        connection.send_error(msg["id"], "invalid", "a recording (camera + start/end or media_id), not a live camera")
         return
     try:
         src, _, _ = await _source(hass, msg)

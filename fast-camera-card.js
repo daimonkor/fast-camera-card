@@ -469,9 +469,16 @@ function fccAuto(h, c) {
 //   timeline(from, to)  → { ranges: [[start, end]…], events: [{ id, start, label }…] }
 //   playback(t, end, stat?) → null (nothing at/after t) | { url, kind: 'hls'|'mp4', t (real start), offset (s into the media), map: [[wall, media, len]…] }
 //                         stat (optional): the engine stamps stat.segs / stat.sign = performance.now() for the tap timing log
-//   tcLevels()          → light-stream levels the server part offers (['360','540','720']) or null (optional; Frigate only)
-//   playback(…, lv)     → lv = '360' | '540' | '720': the light stream (an EVENT playlist that grows while HA encodes: pb.live,
-//                         pb.sid); 'hd' / none = the original. drop(pb) — the card no longer needs that piece (stops the encoder)
+//   tcLevels()          → light-stream levels the server part offers (['360','540','720']) or null — any engine (base class)
+//   playback(…, lv)     → lv = '360' | '540' | '720': one light level (an EVENT playlist that grows while HA encodes: pb.live,
+//                         pb.sid); 'abr' (when engine.abr): one multi-quality player { abr: true, levels, sid } — the server part
+//                         encodes ANY recording (a Frigate span, any media-source file); 'sub' may come back for a light ask when
+//                         engine.ownLight (the source's own light copy, nothing encoded); 'hd' / none = the original.
+//                         drop(pb) — the card no longer needs that piece (stops the encoder)
+//   frame(t)            → (optional) data: URL of a still of moment t, shown at once after a tap (the server part: any source)
+//   abr / ownLight / serial / slowFind → capabilities the card asks instead of the engine's type: multi-quality player;
+//                         own light copies (Auto stays light, Original shows the light copy first); one load at a time (a new
+//                         tap aborts at once); the source searches its storage first (the wait label says so at once)
 //   starter             → seconds of the first piece after a tap (0 = the engine serves whole files / pieces as they are).
 //                         > 0 means the recorder cuts a piece at any [t, end] (to key frames): the card plays a short piece first,
 //                         then chains the next ones from the media end, each as long as the measured link allows (_pbPre)
@@ -492,6 +499,10 @@ class FccEngineHA {   // live only
   get h() { return this.card._hass; }
   get caps() { return { timeline: false, events: false, ptz: { pt: false, zoom: false } }; }
   get starter() { return 0; }
+  get abr() { return false; }       // playback(…, 'abr') gives one multi-quality player (the server part encodes any recording)
+  get ownLight() { return false; }  // the source has its own light copy of each recording (a camera's sub-stream file): playback(…, light) may answer lv 'sub'
+  get serial() { return false; }    // the source serves one recording at a time (a camera's SD card): a new tap aborts the load at once
+  get slowFind() { return false; }  // the source searches its storage before it sends (labels: "the camera is looking…" at once)
   async check() { return null; }
   async archiveFrom() { return null; }
   async timeline() { return { ranges: [], events: [] }; }
@@ -601,6 +612,7 @@ class FccEngineFrigate extends FccEngineHA {
 // (camera → resolution → day → files "HH:MM:SS 0:01:12 Person"); each file = a timeline piece and an event.
 class FccEngineReolink extends FccEngineHA {
   get caps() { return { timeline: true, events: true, ptz: { pt: false, zoom: true } }; }
+  get abr() { return true; } get ownLight() { return true; } get serial() { return true; } get slowFind() { return true; }
   async check() {
     if (this.h.config?.components && !this.h.config.components.includes('reolink')) return T('noReolink');
     try { if (!await this._root()) return T('noReolinkCam'); } catch (_) { return T('noReolinkCam'); }
@@ -647,7 +659,9 @@ class FccEngineReolink extends FccEngineHA {
       if (y) { const r = await this.h.callWS({ type: 'media_source/resolve_media', media_content_id: y.id });
         console.info(`[fcc] reolink recording ${new Date(s * 1000).toLocaleTimeString()}: sub-stream file (asked ${lv})`);
         return { url: this.h.hassUrl(r.url), kind: /\.m3u8/.test(r.url) ? 'hls' : 'mp4', t: s, offset: s - y.start, map: [[y.start, 0, y.end - y.start]], lv: 'sub' }; } } catch (e) { console.warn('fast-camera-card: sub-stream file', e); }
-    if (lv && lv !== 'hd') try { const q = await this.h.callWS({ type: 'fast_camera/transcode', media_id: x.id, seek: s - x.start, level: lv });
+    if (lv === 'abr') try { const q = await this.h.callWS({ type: 'fast_camera/vod', media_id: x.id, levels: ['360', '540', '720'] });   // no sub file: the server's multi-quality player of the file
+      return { url: this.h.hassUrl(q.url), kind: 'hls', t: s, offset: s - x.start, map: [[x.start, 0, x.end - x.start]], lv: 'abr', sid: q.sid, abr: true, levels: q.levels }; } catch (e) { console.warn('fast-camera-card: multi-quality player failed, original file', e); }
+    if (lv && lv !== 'hd' && lv !== 'abr') try { const q = await this.h.callWS({ type: 'fast_camera/transcode', media_id: x.id, seek: s - x.start, level: lv });
       return { url: this.h.hassUrl(q.url), kind: 'hls', t: s, offset: 0, map: [[s, 0, x.end - s]], lv, sid: q.sid, live: true }; } catch (e) { console.warn('fast-camera-card: light stream failed, original file', e); }
     const r = await this.h.callWS({ type: 'media_source/resolve_media', media_content_id: x.id });   // signed by HA
     return { url: this.h.hassUrl(r.url), kind: /\.m3u8/.test(r.url) ? 'hls' : 'mp4', t: s, offset: s - x.start, map: [[x.start, 0, x.end - x.start]], lv: 'hd' }; }
@@ -1755,7 +1769,7 @@ class FastCameraCard extends HTMLElement {
     clearTimeout(this._tlZt); this._tlZt = setTimeout(() => this._tlLoad(), 350); }
   async _tlLoad() {
     if (!this.eng?.caps.timeline || this.base || !this.c.show_timeline) return;
-    this._archLoad(); if (this.eng instanceof FccEngineFrigate && !fccNativeHls(this.pbV)) loadHls().catch(() => {});   // the player is ready before the first tap
+    this._archLoad(); if (!fccNativeHls(this.pbV)) loadHls().catch(() => {});   // the player is ready before the first tap
     this.eng.tcLevels?.().then(l => { this._tcLv = l; this._pqUi(); });
     clearInterval(this._tlIv); this._tlIv = setInterval(() => this._tlLoad(), 60000);
     const [from, now] = this._tlSpan(), k = this._tlKey = {}, tk = this.trk, o = this._tl;
@@ -1871,8 +1885,8 @@ class FastCameraCard extends HTMLElement {
   }
   // play recordings from time t (Frigate VOD = HLS through the HA Frigate proxy); within 5 s of now → live
   // what to ask the engine for: 'abr' (one player, all qualities — the engine and the server part can) or one level
-  _lvFor() { if (this._tcLv && this.eng?.abr && this._qMode() !== 'hd') { const bw = fccBw(); const sure = fccBwSure(); if (this._qMode() === 'auto' && sure && sure >= FCC_LV.hd * 1500) return 'hd';   /* only on a steady fresh measurement (a VPN / relay link changes: Tailscale; one burst is not the link) */ return 'abr'; }   /* Auto on a link that carries the original with room (Wi-Fi): the recorder's own stream, nothing encoded on HA's 2 cores */ const l = fccLvPick(this._qMode(), this._tcLv);   // Original: the recorder's own stream as it is — no multi-quality player, nothing encoded
-    return l === 'hd' && this._qMode() === 'auto' && this.eng instanceof FccEngineReolink && this._tcLv?.length ? this._tcLv[this._tcLv.length - 1] : l; }   // Reolink Auto: light from the tapped moment (the camera's SD card is the bottleneck, not the link); HD only when chosen
+  _lvFor() { if (this._tcLv && this.eng?.abr && this._qMode() !== 'hd') { const bw = fccBw(); const sure = fccBwSure(); if (this._qMode() === 'auto' && !this.eng.ownLight && sure && sure >= FCC_LV.hd * 1500) return 'hd';   /* (own light copy: the source, not the link, is the bottleneck — Original only when chosen) */   /* only on a steady fresh measurement (a VPN / relay link changes: Tailscale; one burst is not the link) */ return 'abr'; }   /* Auto on a link that carries the original with room (Wi-Fi): the recorder's own stream, nothing encoded on HA's 2 cores */ const l = fccLvPick(this._qMode(), this._tcLv);   // Original: the recorder's own stream as it is — no multi-quality player, nothing encoded
+    return l === 'hd' && this._qMode() === 'auto' && this.eng?.ownLight && this._tcLv?.length ? this._tcLv[this._tcLv.length - 1] : l; }   // Reolink Auto: light from the tapped moment (the camera's SD card is the bottleneck, not the link); HD only when chosen
   // the multi-quality player follows the button: Auto = its own choice by the link, HD = the original only, SD = light levels only
   // the multi-quality player: HA encodes only the level being watched, so the player never steps onto a level HA has not started —
   // up: only with a healthy buffer, after the next level's first 2 segments (where the buffer ends) are ready (_abrUp); down on its own
@@ -1918,7 +1932,7 @@ class FastCameraCard extends HTMLElement {
     // keep a picture on screen while the next piece loads. Playing already: the current video stays on screen (paused) until the next one
     // shows its first frame (Android hands back a grey / empty image when a video is copied to a canvas — that was the grey flash).
     // Coming from live: a dimmed live frame on the canvas, then the still of the moment
-    const rl1 = this.eng instanceof FccEngineReolink;
+    const rl1 = !!this.eng?.serial;
     let keep = false;   // the picture on screen stays while the new moment loads (a second tap no longer blanks it)
     if (was && !pre && (pend || rl1)) {   // a new tap aborts what is still loading: the camera (Reolink: one recording at a time) and the link go to the new moment at once
       const unload = v => { v.onended = v.ontimeupdate = v.onplaying = v.onloadedmetadata = v.onwaiting = v.onerror = v.onprogress = null; v.pause(); v.removeAttribute('src'); v.load(); };
@@ -1945,7 +1959,7 @@ class FastCameraCard extends HTMLElement {
     let lv = this._lvFor(); st.lv = lv;
     // Reolink, Original: the main file crawls off the camera's card (25 s on 4G) — the sub-stream file of the same moment plays first,
     // the original loads beside it and takes over at the playhead (_qSwap: "Original is loading — the current quality plays meanwhile")
-    if (!pre && lv === 'hd' && this._qMode() === 'hd' && this.eng instanceof FccEngineReolink) { lv = '540'; st.orig = true; }
+    if (!pre && lv === 'hd' && this._qMode() === 'hd' && this.eng?.ownLight) { lv = '540'; st.orig = true; }
     // Auto chose the original from the link estimate: no first frame in 4 s = the estimate was wrong (a slow proxy, a busy Wi-Fi) —
     // the estimate drops below the original's bitrate and the moment restarts in the light player. A quality picked by hand waits
     if (!pre && lv === 'hd' && this._qMode() === 'auto' && this._tcLv && this.eng?.abr) setTimeout(() => { if (this._pbKey !== k || st.frame || this._qMode() !== 'auto') return;
@@ -1954,14 +1968,14 @@ class FastCameraCard extends HTMLElement {
       i.onload = () => { if (this._pbKey !== k || st.frame) return; const c = this.shadowRoot.querySelector('canvas.pbf'); c.width = i.naturalWidth; c.height = i.naturalHeight;
         c.getContext('2d').drawImage(i, 0, 0); this.box.classList.add('pbfz'); this.box.classList.remove('pbdim'); st.still = performance.now(); }; i.src = src; }, () => {});   // the light stream: no short starter (its first 2 s come in ~1 s), 30 s pieces (a level change at each)
     // why it is slow, after 1 s without a picture: which stage the wait is in (the camera searching its card / sending / HA compressing) and the speed
-    const rl = this.eng instanceof FccEngineReolink, stage = x => { st.stage = x; tick(); }, tick = () => { if (this._pbKey !== k || st.frame || pre) return clearInterval(st.tk);
+    const rl = !!this.eng?.slowFind, stage = x => { st.stage = x; tick(); }, tick = () => { if (this._pbKey !== k || st.frame || pre) return clearInterval(st.tk);
       if (performance.now() - st.at < (rl ? 0 : 1000) || pbt.classList.contains('msg') || !st.stage) return;   // Reolink: at once (its waits are long)
       this._lblSet(st.stage === 'find' ? T(rl ? 'stFindR' : 'stFind') : this._waitTxt()); this._hdCheck(k, st.at); };
     if (!pre) st.tk = setInterval(tick, 500); stage('find');
     let pb = null, bad = null; try { bad = await this.eng.check(); if (!bad) pb = pre ? pre.pb : await this.eng.playback(t, lv === 'abr' ? end : lv !== 'hd' ? Math.min(end, t + 30) : st0 && st0 < end - 5 ? st0 : end, st, lv); } catch (e) { console.warn('fast-camera-card playback', e); bad = `${T('error')}: ${e.message || e.code || e}`; }
     if (this._pbKey !== k) { if (pb && !pre) this.eng.drop(pb); return; }
     { const prev = this._pbCur; this._pbCur = pb; if (prev && prev !== pb) this.eng.drop(prev); this._pqUi(); }   // the previous piece's encoder can stop
-    if (!pb && !bad && (this.eng instanceof FccEngineFrigate || this.eng instanceof FccEngineReolink)) { this.box.classList.remove('wait'); pbt.classList.remove('msg'); this._toast(`${T('noRecAfter')} ${fmt(t)} — ${T('live')}`, 3500); return this._goLive(); }   // nothing recorded from here on: the nearest picture there is, live (a gap before a later piece is jumped by playback itself)
+    if (!pb && !bad && this.eng?.caps.timeline) { this.box.classList.remove('wait'); pbt.classList.remove('msg'); this._toast(`${T('noRecAfter')} ${fmt(t)} — ${T('live')}`, 3500); return this._goLive(); }   // nothing recorded from here on: the nearest picture there is, live (a gap before a later piece is jumped by playback itself)
     if (!pb) { this.box.classList.remove('pbfz', 'pbdim'); this._pbOldDone(); this._pbHls?.destroy(); this._pbHls = null; { const v = this.pbV; v.onended = v.ontimeupdate = v.onplaying = v.onloadedmetadata = null; v.removeAttribute('src'); v.load(); } pbt.classList.add('msg'); pbt.textContent = bad || `${T('noRec')} · ${fmt(t)}`; this.box.classList.remove('wait');
       return; }   // stay on the chosen time (history browsing); LIVE / another point on the timeline moves on
     if (pb.t > t + 1) { const t2 = pb.t; pbt.textContent = `${fmt(t)} — ${T('jump')} ${fmt(t2)}`; pbt.classList.add('msg'); setTimeout(() => { if (this._pbKey === k) pbt.classList.remove('msg'); }, 3500);   // keep the hint readable after playback starts
@@ -2056,7 +2070,7 @@ class FastCameraCard extends HTMLElement {
       if (!this.shadowRoot.querySelector('.pbt').classList.contains('msg')) this._lblSet(this._waitTxt()); this._hdCheck(k, at); };
     clearInterval(this._wI); up(); this._wI = setInterval(up, 500); }
   // what the wait is: HA still starting the light level (no byte of it yet after 0.7 s) or the download, with its speed (kept between pieces)
-  _waitTxt() { const f = this._fl, p = this._pbCur, n = performance.now(), rl = this.eng instanceof FccEngineReolink;
+  _waitTxt() { const f = this._fl, p = this._pbCur, n = performance.now(), rl = !!this.eng?.slowFind;
     const h = this._pbHls, li = f ? f.level : h ? (h.nextLoadLevel >= 0 ? h.nextLoadLevel : h.startLevel) : -1, lv = p?.abr ? (this._qMode() === 'hd' ? 'hd' : p.levels?.[li]) : p?.lv, light = !!lv && lv !== 'hd' && lv !== 'sub', loading = !f || !f.stats.loading.end, got = f?.stats.loaded > 0;   // HD (the original) never waits for HA's encoder
     let kb = got && n - f.stats.loading.start > 300 ? Math.round(f.stats.loaded / (n - f.stats.loading.start)) : 0; if (kb) this._kbLast = kb; else kb = this._kbLast || 0;
     if (light && loading && !got && (!f || n - f.stats.loading.start > 700)) return T('stEnc') + '…';   // HA has not sent a byte of the light level yet

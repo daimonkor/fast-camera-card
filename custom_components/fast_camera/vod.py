@@ -1,13 +1,13 @@
 """One recording, several qualities, one player — like YouTube.
 
-A session covers a span of a Frigate recording (up to an hour). The card plays its master playlist with hls.js, which picks the
+A session covers any recording: an HLS VOD span (Frigate, up to an hour) or one media file (any HA media-source item). The card plays its master playlist with hls.js, which picks the
 quality by the measured link and switches inside the same buffer (no second player, no grey frame, no spinner between pieces):
 
-  master.m3u8           360 / 540 / 720 (re-encoded by HA) + hd (Frigate's original, passed through)
+  master.m3u8           360 / 540 / 720 (re-encoded by HA) + hd (an HLS source's original, passed through; a file has none)
   <level>/index.m3u8    a complete VOD playlist: the span cut into 2 s segments (key frame at each)
   <level>/seg00042.m4s  encoded on demand, only the level being watched: a request starts ffmpeg at that segment (if it
                         isn't coming soon anyway); it is stopped once 30 s ahead of the player. On HD nothing is encoded
-  hd/index.m3u8, hd/…   Frigate's own playlist / segments through this session (the player needs no other auth)
+  hd/index.m3u8, hd/…   the source playlist / segments through this session (the player needs no other auth)
 """
 
 from __future__ import annotations
@@ -40,7 +40,8 @@ BANDWIDTH = {"360": 450_000, "540": 800_000, "720": 1_300_000, "hd": 3_800_000}
 SEG_RE = re.compile(r"^seg(\d{5})\.m4s$")
 
 
-def ladder_args(binary: str, src: str, levels: list[str], root: str, n: int, skip: float = 0, burst: bool = False) -> list[str]:
+def ladder_args(binary: str, src: str, levels: list[str], root: str, n: int, skip: float = 0, burst: bool = False,
+                seek_in: float = 0) -> list[str]:
     """One ffmpeg for all light levels: the recording is fetched and decoded once, split and encoded at each height, so every
     level has the same segments ready at the same time (the player switches quality without waiting for an encoder to start).
     From segment n on; segments numbered and time-stamped as in the whole span. src = a playlist that starts with the
@@ -60,6 +61,7 @@ def ladder_args(binary: str, src: str, levels: list[str], root: str, n: int, ski
         # ffmpeg ran flat out and held both cores at 90% for 15–20 s; now it uses what keeps ahead of the player
         "-skip_loop_filter", "all", "-flags2", "+fast",
         *(["-readrate", "2", "-readrate_initial_burst", f"{skip + 6:.1f}"] if burst else []),
+        *(["-ss", f"{seek_in:.3f}"] if seek_in > 0.01 else []),   # a file source (any media): ffmpeg seeks in it itself
         "-i", src,
         "-filter_complex", graph,
     ]
@@ -157,14 +159,15 @@ class Level:
 @dataclass
 class VodSession:
     sid: str
-    src: str                 # Frigate's VOD playlist of the span (direct, LAN)
-    hd: list[tuple[float, str]]   # Frigate's segments: (duration, absolute URL)
+    src: str                 # the source: an HLS VOD playlist of the span (Frigate…) or a media file (any HA media-source, a URL)
+    hd: list[tuple[float, str]]   # the playlist's segments: (duration, absolute URL); a file: one entry (its length, its URL)
     hd_init: str | None
     duration: float
     levels: list[str]
     dir: str
     lv: dict[str, Level] = field(default_factory=dict)
     enc: Enc = field(default_factory=Enc)
+    file: bool = False       # a single media file: no "hd" level (the card plays the file itself), ffmpeg seeks in it
     asked: int = 0           # last segment the player asked for, on any level
     hit: float = field(default_factory=time.monotonic)
     pos: float = 0           # media time (s) the player last asked for, on any level: a new level starts encoding there
@@ -201,12 +204,29 @@ class Vod:
             self._http = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=60, sock_connect=10))
         return self._http
 
+    async def _duration(self, src: str) -> float:
+        """Length of a media file (ffmpeg's "Duration:" line; ffprobe is not in every HA install)."""
+        p = await asyncio.create_subprocess_exec(self.binary, "-hide_banner", "-nostdin", "-rw_timeout", "15000000", "-i", src,
+                                                 stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
+        _, err = await asyncio.wait_for(p.communicate(), 30)
+        m = re.search(rb"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", err or b"")
+        if not m:
+            raise ValueError("not a playable media")
+        return int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3])
+
     async def open(self, src: str, levels: list[str]) -> VodSession:
-        """src: Frigate's VOD playlist URL of the span. Reads it once (its segment list = the original quality and the length)."""
+        """src: any recording — an HLS VOD playlist (Frigate's span; read once: its segment list = the original and the length) or a
+        media file (an HA media-source item, e.g. a camera's SD-card file: ffmpeg reads it directly; no "hd" level)."""
         async with self.http().get(src) as r:
             r.raise_for_status()
-            text = await r.text()
+            head = await r.content.read(4096)
             base = str(r.url)
+            ctype = r.headers.get("Content-Type", "")
+            hls = head.lstrip().startswith(b"#EXTM3U") or "mpegurl" in ctype.lower()
+            text = (head + await r.content.read()).decode(errors="replace") if hls else ""
+        if not hls:
+            dur = await self._duration(src)
+            return await self._new(src, [(dur, src)], None, dur, [l for l in levels if l in LEVELS], file=True)
         if "#EXT-X-STREAM-INF" in text:   # a master playlist: take its first variant
             uri = next(l for l in text.splitlines() if l and not l.startswith("#"))
             src = urljoin(base, uri)
@@ -227,8 +247,13 @@ class Vod:
         total = sum(d for d, _ in segs)
         if not segs or total < 0.5:
             raise ValueError("no recording in this span")
+        return await self._new(src, segs, init, total, [l for l in levels if l in LEVELS or l == "hd"])
+
+    async def _new(self, src: str, segs: list[tuple[float, str]], init: str | None, total: float, names: list[str],
+                   file: bool = False) -> VodSession:
+        if not any(l in LEVELS for l in names):
+            raise ValueError("no light level asked")
         sid = secrets.token_urlsafe(18)
-        names = [l for l in levels if l in LEVELS or l == "hd"]
 
         def mk() -> str:   # off the event loop
             root = tempfile.mkdtemp(prefix="fcc-vod-")
@@ -237,7 +262,7 @@ class Vod:
                     os.makedirs(os.path.join(root, name), exist_ok=True)
             return root
 
-        s = VodSession(sid=sid, src=src, hd=segs, hd_init=init, duration=total, levels=names,
+        s = VodSession(sid=sid, src=src, hd=segs, hd_init=init, duration=total, levels=names, file=file,
                        dir=await asyncio.get_running_loop().run_in_executor(None, mk))
         for name in s.levels:
             if name != "hd":
@@ -297,18 +322,22 @@ class Vod:
             cum += s.hd[i][0]
             i += 1
         src = os.path.join(s.dir, f"src{n:05d}.m3u8")
+        if s.file:   # a file: ffmpeg seeks in it (no segment list to cut)
+            src, cum = s.src, t0
         lines = ["#EXTM3U", "#EXT-X-VERSION:7", f"#EXT-X-TARGETDURATION:{math.ceil(max(d for d, _ in s.hd))}", "#EXT-X-PLAYLIST-TYPE:VOD"]
         if s.hd_init:
             lines.append(f'#EXT-X-MAP:URI="{s.hd_init}"')
         for d, u in s.hd[i:]:
             lines += [f"#EXTINF:{d:.3f},", u]
-        await asyncio.get_running_loop().run_in_executor(None, _write, src, "\n".join(lines + ["#EXT-X-ENDLIST"]) + "\n")
+        if not s.file:
+            await asyncio.get_running_loop().run_in_executor(None, _write, src, "\n".join(lines + ["#EXT-X-ENDLIST"]) + "\n")
         for x in names:
             await asyncio.get_running_loop().run_in_executor(None, s.lv[x].reset, n)
         enc = s.enc
         enc.start, enc.err, enc.levels, s.asked = n, "", tuple(names), max(s.asked, n)
         enc.t_run, enc.first_s = time.monotonic(), None
-        enc.proc = await asyncio.create_subprocess_exec(*ladder_args(self.binary, src, names, s.dir, n, t0 - cum, await self._can_burst()),
+        enc.proc = await asyncio.create_subprocess_exec(*ladder_args(self.binary, src, names, s.dir, n, t0 - cum, await self._can_burst(),
+                                                                    seek_in=t0 if s.file else 0),
                                                         stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL,
                                                         stderr=asyncio.subprocess.PIPE, preexec_fn=_low)
         proc = enc.proc
