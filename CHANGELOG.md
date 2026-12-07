@@ -7,6 +7,15 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.33.4 — 07.12.2026
+
+Back gesture and live video on a mobile link.
+
+### Fixed
+- The Android Back gesture closes a popup opened with a pinch. Before, Back skipped it and sent the Home Assistant app to the background with the popup still open.
+- A live picture that freezes while the sound keeps going (seen over mobile data) now restarts by itself.
+- A live stream that never starts no longer hangs on "Connecting…": after 20 seconds the card retries with a countdown, and the next try may use another way to reach the camera.
+
 ## 1.33.3 — 07.12.2026
 
 Integration icon.
