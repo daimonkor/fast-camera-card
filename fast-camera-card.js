@@ -377,15 +377,19 @@ class ChainStream {
   get pc() { return this.cur?.s.pc; }
   get kind() { return this.cur ? this.cur.kind : ''; }
   rate() { return this.cur?.s.rate?.() ?? null; }
-  start(_, onFirst) { this.stop(); this.tok = {}; this.onFirst = onFirst; this.got = false; this.tried = 0;
-    const k = this.steps[0].src, b = ChainStream.ok[k]; this.i = b && b.until > Date.now() ? b.i : 0; this._go(); }
-  _go() { const tok = this.tok, i = this.i, st = this.cur = this.steps[i]; this.tried++;
+  // mode: 'full' = the original quality only (HD chosen) — no step that re-encodes it; 'copy' = only the copy our server encodes (720p chosen)
+  start(_, onFirst, mode) { this.stop(); this.tok = {}; this.onFirst = onFirst; this.got = false; this.tried = 0;
+    this.act = mode === 'full' ? this.steps.filter(x => !x.copy) : mode === 'copy' ? this.steps.filter(x => x.copy) : this.steps;
+    if (!this.act.length) this.act = this.steps;
+    const k = this.steps[0].src + (mode ? '|' + mode : ''), b = ChainStream.ok[k]; this.key = k; this.i = b && b.until > Date.now() && b.i < this.act.length ? b.i : 0; this._go(); }
+  _go() { const tok = this.tok, i = this.i, st = this.cur = this.act[i]; this.tried++;
     st.s.start(st.src, () => { if (this.tok !== tok || this.cur !== st) return; clearTimeout(this.to); this.got = true;
-      ChainStream.ok[this.steps[0].src] = { i, until: Date.now() + 600000 }; console.info(`[fcc] ${st.src}: picture via ${st.kind}${this.tried > 1 ? ` (try ${this.tried})` : ''}`); this.onFirst?.(); });
+      // a re-encoded copy is remembered for 2 min only: the next open tries the original again (full quality when the link allows)
+      ChainStream.ok[this.key] = { i, until: Date.now() + (st.copy ? 120000 : 600000) }; console.info(`[fcc] ${st.src}: picture via ${st.kind}${this.tried > 1 ? ` (try ${this.tried})` : ''}`); this.onFirst?.(); });
     clearTimeout(this.to); this.to = setTimeout(() => this.tok === tok && this.cur === st && !this.got && this._next(`no picture in ${st.ms / 1000} s`), st.ms); }
   _next(why) { clearTimeout(this.to); const from = this.cur; from?.s.stop();
-    if (this.tried >= this.steps.length) { delete ChainStream.ok[this.steps[0].src]; this.cur = null; return this.onStall?.(); }   // every way failed: the card retries with back-off
-    this.i = (this.i + 1) % this.steps.length; console.warn(`fast-camera-card: ${from?.kind} ${from?.src} — ${why}, trying ${this.steps[this.i].kind}`); this._go(); }
+    if (this.tried >= this.act.length) { delete ChainStream.ok[this.key]; this.cur = null; return this.onStall?.(); }   // every way failed: the card retries with back-off
+    this.i = (this.i + 1) % this.act.length; console.warn(`fast-camera-card: ${from?.kind} ${from?.src} — ${why}, trying ${this.act[this.i].kind}`); this._go(); }
   stop() { clearTimeout(this.to); this.tok = null; for (const st of this.steps) st.s.stop(); this.cur = null; }
 }
 ChainStream.ok = {};
@@ -393,7 +397,7 @@ ChainStream.ok = {};
 // every option with its default — nothing else is decided silently
 const FCC_DEFAULTS = {
   backend: 'auto',          // recorder engine: auto (by the camera's integration) | frigate | reolink | ha (live only)
-  quality: 'auto',          // auto | hd | sd — auto: SD on the tile, HD when opened
+  quality: 'auto',          // auto | hd | 720 | sd — auto: SD on the tile, HD when opened (best way the link carries); hd = the original; 720 = our server's 720p copy (cameras not in Frigate)
   slow_link: true,          // quality auto: drop HD to SD when the link delivers < 0.85× real time (retry after 2 min)
   sd_mode: 'auto',          // transport when sd / hd is a camera entity: auto (WebRTC → fallback; a camera with one stream only: the light copy from the fast_camera integration first) | webrtc | mse | hls | light
   hd_mode: 'auto',
@@ -807,8 +811,8 @@ class FastCameraCard extends HTMLElement {
         : chain ? new ChainStream([{ s: rtc, src: spec, ms: FIRST_MS, kind: 'webrtc' }, { s: fb, src: spec, ms: video === this.subV ? 10000 : 8000, kind: 'hls' },
           // last: the copy our HA server encodes (the engine contract: any stream the link can't carry goes through it) — 540p for
           // the tile, 720p for HD (a 2560×1920 main stream over 4G); busy (2 at most) = this step fails, the card stays on SD
-          video === this.subV ? { s: new LightStream(video, g, new HlsStream(video, g, null), spec), src: spec, ms: 15000, kind: 'light' }
-            : { s: new LightStream(video, g, { start() { setTimeout(() => this.onStall?.(), 0); }, stop() {}, live: false }, spec, '720'), src: spec, ms: 20000, kind: 'light 720p' }], onStall)
+          video === this.subV ? { s: new LightStream(video, g, new HlsStream(video, g, null), spec), src: spec, ms: 15000, kind: 'light', copy: true }
+            : { s: new LightStream(video, g, { start() { setTimeout(() => this.onStall?.(), 0); }, stop() {}, live: false }, spec, '720'), src: spec, ms: 20000, kind: 'light 720p', copy: true }], onStall)
         : mode === 'auto' && (!fr || this.base == null) ? new AutoStream(rtc, spec, fb, fbSrc, onStall) : fb;
       if (!(s1 instanceof AutoStream) && !(s1 instanceof ChainStream)) s1.onStall = onStall;
       // one stream only (no sub-stream): the tile gets a light copy encoded by HA (sd_mode: light forces it, another sd_mode turns it off)
@@ -818,14 +822,14 @@ class FastCameraCard extends HTMLElement {
     [this.sub, this.hd].forEach(x => x && x.stop());
     const sub = mk(this.subV, sd, c.sd_mode, () => this._subFailed());
     const hdS = mk(this.hdV, hd, c.hd_mode, () => { if (!this._wantHd()) return;   // every way of a chain failed before any picture (Auto): SD with a toast, not an endless retry
-      if (this.hd instanceof ChainStream && !this.hd.got && this._qual !== 'hd' && this.c.slow_link && this.sub?.live) return this._hdGiveUp('every way failed');
+      if (this.hd instanceof ChainStream && !this.hd.got && this._qual === 'auto' && this.c.slow_link && this.sub?.live) return this._hdGiveUp('every way failed');
       setTimeout(() => this._startHd(), 500); });
     this.sub = sub.s; this.subSrc = sub.src; this.sub.onChange = () => this._ld();
     this.hd = hdS.s; this.hdSrc = hdS.src; this.hd.onChange = () => this._ld();
     this._sdSpec = sd; this._hdSpec = hd;
     this._qInit();
   }
-  _qInit() { let q = null; try { q = localStorage.getItem(this._qKey()); } catch (_) {} this._q = ['auto', 'hd', 'sd'].includes(q) ? q : ['auto', 'hd', 'sd'].includes(this.c.quality) ? this.c.quality : 'auto'; this._qUi(); }
+  _qInit() { let q = null; try { q = localStorage.getItem(this._qKey()); } catch (_) {} this._q = ['auto', 'hd', '720', 'sd'].includes(q) ? q : ['auto', 'hd', '720', 'sd'].includes(this.c.quality) ? this.c.quality : 'auto'; this._qUi(); }
   async _wsUrl(src) {
     if (this.base) return `${this.base.ws}/live/mse/api/ws?src=${encodeURIComponent(src)}`;
     const r = await this._hass.callWS({ type: 'auth/sign_path', path: `/api/frigate/${this.inst}/mse/api/ws?src=${encodeURIComponent(src)}`, expires: 60 });
@@ -1033,6 +1037,7 @@ class FastCameraCard extends HTMLElement {
       .back{background:rgba(0,0,0,.4);-webkit-backdrop-filter:blur(12px) saturate(.9);backdrop-filter:blur(12px) saturate(.9)}
       @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.back{background:rgba(0,0,0,.6)}}
       .box:is(.exp,.zoom):not(.norec):not(.notl){--pnl:var(--tlh,72px)}
+      .no720 [data-a=q720]{display:none}
       .box.exp{--pnl:0px;--ew:min(96vw,1100px,calc((88dvh - var(--pnl)) / var(--arh,.5625)));width:var(--ew);height:calc(var(--ew) * var(--arh,.5625) + var(--pnl));aspect-ratio:auto;
         border-radius:var(--ha-card-border-radius,16px);background:var(--card-background-color,#1c1c1e);box-shadow:0 24px 64px rgba(0,0,0,.4),0 0 0 1px rgba(255,255,255,.06);animation:fcc-pop .18s ease-out}
       .box.exp:not(.norec):not(.notl){--pnl:var(--tlh,72px)}
@@ -1096,7 +1101,7 @@ class FastCameraCard extends HTMLElement {
           <button data-a="media" class="mi"><ha-icon icon="mdi:filmstrip-box-multiple"></ha-icon><span>${T('media')}</span></button>
           <button data-a="exp" class="mi"><ha-icon icon="mdi:arrow-expand"></ha-icon><span>${T('exp')}</span></button>
           <div class="mz"><ha-icon icon="mdi:magnify-plus-outline"></ha-icon><span>${T('dzoom')}</span><button data-a="z1" class="on">1×</button><button data-a="z2">2×</button><button data-a="z4">4×</button></div>
-          <div class="mz mq"><ha-icon icon="mdi:high-definition-box"></ha-icon><span>${T('quality')}</span><button data-a="qauto">${T('qauto')}</button><button data-a="qhd">HD</button><button data-a="qsd">SD</button></div>
+          <div class="mz mq"><ha-icon icon="mdi:high-definition-box"></ha-icon><span>${T('quality')}</span><button data-a="qauto">${T('qauto')}</button><button data-a="qhd">HD</button><button data-a="q720">720p</button><button data-a="qsd">SD</button></div>
         </div>
         <div class="pop"><ha-icon class="pi"></ha-icon><input type="range" min="0" max="100" step="1"><span class="pv"></span><button data-p="x"><ha-icon></ha-icon></button></div>
         <div class="pad">
@@ -1220,16 +1225,16 @@ class FastCameraCard extends HTMLElement {
     if (this._qual === 'sd') { this._st(this.isFull ? 'SD' : ''); this._ld(); return; }
     if (this._qual === 'auto' && this.c.slow_link && this._hdSlowUntil > Date.now()) { this._st('SD'); this._ld(); return; }
     if (!this.sub?.live) this._snapshot(true);
-    this._st('HD…'); this.hdV.muted = this.muted; this.hd.start(this.hdSrc, () => { clearTimeout(this._hdFirst); this._st('HD'); }); this._ld();
+    this._st('HD…'); this.hdV.muted = this.muted; this.hd.start(this.hdSrc, () => { clearTimeout(this._hdFirst); this._st(this.hd?.kind?.startsWith('light') ? 'HD 720p' : 'HD'); }, this._qual === 'hd' ? 'full' : this._qual === '720' ? 'copy' : null);   // HD chosen = the original, never a copy; 720p chosen = our server's copy this._ld();
     // Auto: HD that shows no frame in 12 s (a heavy main stream over 4G: WebRTC finds no route, HLS of 2560×1920 does not get
     // through) is dropped for 2 min — the picture stays SD, the loading bar goes, a toast says why; the quality button forces HD
     clearTimeout(this._hdFirst); const hd = this.hd;
     const wait = hd instanceof ChainStream ? 40000 : 12000;   // a chain tries its own steps first (WebRTC 6 s, HLS 8 s, the 720p copy 20 s)
-    if (this._qual !== 'hd' && this.c.slow_link) this._hdFirst = setTimeout(() => { if (this.hd !== hd || hd.live || !this._wantHd() || !this.sub?.live) return; this._hdGiveUp(`no picture in ${wait / 1000} s`); }, wait);
+    if (this._qual === 'auto' && this.c.slow_link) this._hdFirst = setTimeout(() => { if (this.hd !== hd || hd.live || !this._wantHd() || !this.sub?.live) return; this._hdGiveUp(`no picture in ${wait / 1000} s`); }, wait);
     clearInterval(this._hdChk); let bad = 0;
     this._hdChk = setInterval(() => {
       if (!this._wantHd() || !this.hd) return clearInterval(this._hdChk);
-      if (this._qual === 'hd' || !this.c.slow_link) return;   // forced HD / slow_link: false — no fallback
+      if (this._qual !== 'auto' || !this.c.slow_link) return;   // a quality chosen by hand / slow_link: false — no fallback
       const r = this.hd.rate?.(); if (r == null) return;
       bad = r < 0.85 ? bad + 1 : 0;
       if (bad >= 3) { clearInterval(this._hdChk); this._hdSlowUntil = Date.now() + 120000;
@@ -1540,7 +1545,7 @@ class FastCameraCard extends HTMLElement {
     d.body.innerHTML = '<video autoplay playsinline></video><div class="top"><span class="nm"></span><span class="sp"></span><span class="badge"></span></div><div class="tst"></div><div class="bar"><div class="q"></div><span class="sp"></span></div>';
     d.querySelector('.nm').textContent = d.title;
     const q = d.querySelector('.q'), bar = d.querySelector('.bar');
-    for (const [k, l] of [['auto', T('qauto')], ['hd', 'HD'], ['sd', 'SD']]) { const b = d.createElement('button'); b.dataset.q = k; b.textContent = l; b.title = T('quality'); b.onclick = () => { this._setQ(k); this._dpUi(); }; q.appendChild(b); }
+    for (const [k, l] of [['auto', T('qauto')], ['hd', 'HD'], ['720', '720p'], ['sd', 'SD']]) { if (k === '720' && !(this.hd instanceof ChainStream)) continue; const b = d.createElement('button'); b.dataset.q = k; b.textContent = l; b.title = T('quality'); b.onclick = () => { this._setQ(k); this._dpUi(); }; q.appendChild(b); }
     // the card's own buttons: sound, microphone, every control (floodlight, siren, gate…), photo — same actions, icons copied from the card
     const R = this.shadowRoot, mk = (a, src) => { const b = d.createElement('button'); b.className = 'b'; b.dataset.a = a; b.title = src?.title || ''; b._src = src; bar.appendChild(b); return b; };
     for (const a of ['mute', 'talk']) mk(a, R.querySelector(`.bar [data-a=${a}]`)).onclick = () => { if (a === 'mute' && this._dpSilent) return this._dpUnlock(); this._act(a); this._dpUi(); };
@@ -1636,10 +1641,10 @@ class FastCameraCard extends HTMLElement {
   _wantHd() { return this._qual === 'hd' || (this._qual !== 'sd' && (this.isFull || !!this._pipHd)); }   // picture-in-picture counts as an opened view
   _qKey() { return 'fcc-quality:' + (this.c.entity || this.c.sd || this.c.rtsp || ''); }
   _qUi() { const r = this.shadowRoot; r.querySelectorAll('.mq [data-a]').forEach(b => b.classList.toggle('on', b.dataset.a === 'q' + this._qual));
-    this.box.classList.toggle('nohd', !this.hd || this._hdSpec === this._sdSpec); this._menuVis(); }
+    this.box.classList.toggle('nohd', !this.hd || this._hdSpec === this._sdSpec); this.box.classList.toggle('no720', !(this.hd instanceof ChainStream)); this._menuVis(); }
   _setQ(q) { this._q = q; try { localStorage.setItem(this._qKey(), q); } catch (_) {} this._qUi();
     if (this._pb) return;   // recording on screen: applies when back to live
-    if (this._wantHd()) { this._hdSlowUntil = 0; if (!this.hd?.live) this._startHd(); else this._st('HD'); }
+    if (this._wantHd()) { this._hdSlowUntil = 0; this.hd?.stop(); this._startHd(); }   // the chosen quality may need another way (original / our 720p copy)
     else { if (this.shadowRoot.pictureInPictureElement === this.hdV) { this._pipSwap = true; Promise.resolve(this.subV.requestPictureInPicture()).catch(() => {}).finally(() => { this._pipSwap = false; this.hd?.stop(); }); }   // SD: the PiP window moves to the sub-stream first (stop() would blank it)
       else this.hd?.stop();
       clearInterval(this._hdChk); this._st(this.isFull ? 'SD' : ''); this._ld(); }
@@ -2274,7 +2279,7 @@ class FastCameraCardEditor extends HTMLElement {
       { name: 'title', selector: txt },
       sec('sec_video', [
         { name: 'sd', selector: txt }, { name: 'hd', selector: txt },
-        { name: 'quality', selector: sel(['auto', T('qauto')], ['hd', 'HD'], ['sd', 'SD']) },
+        { name: 'quality', selector: sel(['auto', T('qauto')], ['hd', 'HD'], ['720', '720p'], ['sd', 'SD']) },
         { name: 'slow_link', selector: bool }, { name: 'snapshot', selector: bool }, { name: 'snapshot_height', selector: num(0, 2160, 10) },
         { type: 'grid', name: '', schema: [{ name: 'sd_mode', selector: trs }, { name: 'hd_mode', selector: tr }] }], true),
       // recorder options, in one place — stored as the `nvr:` block
