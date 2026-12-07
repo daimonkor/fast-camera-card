@@ -2055,7 +2055,7 @@ class FastCameraCard extends HTMLElement {
     clearInterval(this._wI); up(); this._wI = setInterval(up, 500); }
   // what the wait is: HA still starting the light level (no byte of it yet after 0.7 s) or the download, with its speed (kept between pieces)
   _waitTxt() { const f = this._fl, p = this._pbCur, n = performance.now(), rl = this.eng instanceof FccEngineReolink;
-    const h = this._pbHls, li = f ? f.level : h ? (h.nextLoadLevel >= 0 ? h.nextLoadLevel : h.startLevel) : -1, lv = p?.abr ? (this._qMode() === 'hd' ? 'hd' : p.levels?.[li]) : p?.lv, light = !!lv && lv !== 'hd', loading = !f || !f.stats.loading.end, got = f?.stats.loaded > 0;   // HD (the original) never waits for HA's encoder
+    const h = this._pbHls, li = f ? f.level : h ? (h.nextLoadLevel >= 0 ? h.nextLoadLevel : h.startLevel) : -1, lv = p?.abr ? (this._qMode() === 'hd' ? 'hd' : p.levels?.[li]) : p?.lv, light = !!lv && lv !== 'hd' && lv !== 'sub', loading = !f || !f.stats.loading.end, got = f?.stats.loaded > 0;   // HD (the original) never waits for HA's encoder
     let kb = got && n - f.stats.loading.start > 300 ? Math.round(f.stats.loaded / (n - f.stats.loading.start)) : 0; if (kb) this._kbLast = kb; else kb = this._kbLast || 0;
     if (light && loading && !got && (!f || n - f.stats.loading.start > 700)) return T('stEnc') + '…';   // HA has not sent a byte of the light level yet
     return T(rl ? 'stSendR' : 'stSend') + (kb ? ` · ${kb} ${T('kbs')}` : '…'); }
