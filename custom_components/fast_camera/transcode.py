@@ -1,0 +1,181 @@
+"""Light recording stream: ffmpeg re-encodes a recorder's HLS recording to a small HLS stream on the fly.
+
+Plain asyncio + aiohttp (no Home Assistant imports), so it can be tested on its own.
+The card asks for a stream over the WebSocket API (authenticated), gets an unguessable stream id and plays
+/api/fast_camera/tc/<id>/index.m3u8 with hls.js / the built-in player. ffmpeg writes 2 s fMP4 segments into a temp folder;
+the playlist is an EVENT playlist that grows until ffmpeg is done (then #EXT-X-ENDLIST). A request for a segment that is
+not written yet waits for it. A stream nobody asks for any more is stopped and its files deleted.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+import os
+import re
+import secrets
+import shutil
+import tempfile
+import time
+from dataclasses import dataclass, field
+
+from aiohttp import web
+
+from .const import IDLE_DROP, IDLE_KILL, LEVELS, MAX_RUNNING, SEG_TIME
+
+_LOGGER = logging.getLogger(__name__)
+
+NAME_RE = re.compile(r"^(index\.m3u8|init\.mp4|seg\d{5}\.m4s)$")
+WAIT_PLAYLIST = 20.0     # s: first segment (source download + encode of 2 s)
+WAIT_SEGMENT = 30.0      # s: a segment ahead of the encoder
+
+
+def ffmpeg_args(binary: str, src: str, level: str, out: str) -> list[str]:
+    """ffmpeg command: src (HLS URL) → out/index.m3u8 + init.mp4 + seg00000.m4s…"""
+    height, kbit = LEVELS[level]
+    return [
+        binary, "-hide_banner", "-nostdin", "-loglevel", "error",
+        "-rw_timeout", "15000000",
+        "-dts_delta_threshold", "1000",   # the HLS input with sound: ffmpeg took segment joins for jumps and added 10 s gaps
+        "-i", src,
+        "-map", "0:v:0", "-map", "0:a:0?",
+        "-vf", f"scale=-2:'min({height},ih)'",
+        "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "main", "-pix_fmt", "yuv420p",
+        "-b:v", f"{kbit}k", "-maxrate", f"{kbit}k", "-bufsize", f"{kbit * 2}k",
+        "-force_key_frames", f"expr:gte(t,n_forced*{SEG_TIME})", "-sc_threshold", "0",
+        "-fps_mode", "passthrough", "-threads", "2",   # keep the recording's frame times (cfr duplicated ~15 % of frames)
+        "-c:a", "aac", "-b:a", "48k", "-ac", "1",
+        "-f", "hls", "-hls_time", str(SEG_TIME), "-hls_list_size", "0",
+        "-hls_playlist_type", "event", "-hls_segment_type", "fmp4",
+        "-hls_fmp4_init_filename", "init.mp4",
+        "-hls_segment_filename", os.path.join(out, "seg%05d.m4s"),
+        "-hls_flags", "temp_file+independent_segments",
+        os.path.join(out, "index.m3u8"),
+    ]
+
+
+async def grab_frame(binary: str, src: str, height: int = 540, timeout: float = 15) -> bytes:
+    """One JPEG of the first frame of src (a recording cut at the moment asked: it starts at the key frame there)."""
+    proc = await asyncio.create_subprocess_exec(
+        binary, "-hide_banner", "-nostdin", "-loglevel", "error", "-rw_timeout", "10000000", "-i", src,
+        "-map", "0:v:0", "-frames:v", "1", "-vf", f"scale=-2:'min({height},ih)'", "-q:v", "6", "-f", "image2", "-c:v", "mjpeg", "pipe:1",
+        stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    try:
+        out, err = await asyncio.wait_for(proc.communicate(), timeout)
+    except asyncio.TimeoutError:
+        with contextlib.suppress(ProcessLookupError):
+            proc.kill()
+        raise
+    if not out:
+        raise RuntimeError((err or b"").decode(errors="replace").strip()[-300:] or "no frame")
+    return out
+
+
+@dataclass
+class Stream:
+    sid: str
+    src: str
+    level: str
+    dir: str
+    created: float = field(default_factory=time.monotonic)
+    hit: float = field(default_factory=time.monotonic)
+    proc: asyncio.subprocess.Process | None = None
+    done: asyncio.Event = field(default_factory=asyncio.Event)
+    err: str = ""
+
+    @property
+    def running(self) -> bool:
+        return self.proc is not None and self.proc.returncode is None
+
+
+class Transcoder:
+    """Streams being encoded / served."""
+
+    def __init__(self, binary: str = "ffmpeg") -> None:
+        self.binary = binary
+        self.streams: dict[str, Stream] = {}
+        self._gc: asyncio.Task | None = None
+
+    async def start(self, src: str, level: str) -> Stream:
+        if level not in LEVELS:
+            raise ValueError(f"unknown level {level}")
+        running = sorted((s for s in self.streams.values() if s.running), key=lambda s: s.hit)
+        for old in running[: max(0, len(running) - MAX_RUNNING + 1)]:   # oldest first: a seek leaves the previous stream behind
+            await self._kill(old)
+        sid = secrets.token_urlsafe(18)
+        st = Stream(sid=sid, src=src, level=level, dir=tempfile.mkdtemp(prefix="fcc-tc-"))
+        self.streams[sid] = st
+        args = ffmpeg_args(self.binary, src, level, st.dir)
+        st.proc = await asyncio.create_subprocess_exec(*args, stdin=asyncio.subprocess.DEVNULL,
+                                                       stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
+        asyncio.get_running_loop().create_task(self._wait(st))
+        if self._gc is None or self._gc.done():
+            self._gc = asyncio.get_running_loop().create_task(self._collect())
+        _LOGGER.debug("stream %s: %s @ %sp", sid[:6], src, level)
+        return st
+
+    async def _wait(self, st: Stream) -> None:
+        assert st.proc is not None
+        _, err = await st.proc.communicate()
+        if st.proc.returncode not in (0, None) and not st.err:
+            st.err = (err or b"").decode(errors="replace").strip()[-500:] or f"ffmpeg exit {st.proc.returncode}"
+            if st.proc.returncode > 0:
+                _LOGGER.warning("ffmpeg failed for %s: %s", st.src, st.err)
+        st.done.set()
+
+    async def _kill(self, st: Stream) -> None:
+        if st.running:
+            st.err = st.err or "stopped"
+            with contextlib.suppress(ProcessLookupError):
+                st.proc.kill()
+            with contextlib.suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(st.done.wait(), 5)
+
+    async def stop(self, sid: str) -> None:
+        st = self.streams.pop(sid, None)
+        if st:
+            await self._kill(st)
+            await asyncio.get_running_loop().run_in_executor(None, shutil.rmtree, st.dir, True)
+
+    async def stop_all(self) -> None:
+        for sid in list(self.streams):
+            await self.stop(sid)
+        if self._gc:
+            self._gc.cancel()
+
+    async def _collect(self) -> None:
+        while self.streams:
+            await asyncio.sleep(10)
+            now = time.monotonic()
+            for st in list(self.streams.values()):
+                if now - st.hit > IDLE_DROP:
+                    await self.stop(st.sid)
+                elif st.running and now - st.hit > IDLE_KILL:
+                    await self._kill(st)
+
+    async def serve(self, sid: str, name: str) -> web.StreamResponse:
+        st = self.streams.get(sid)
+        if st is None or not NAME_RE.match(name):
+            raise web.HTTPNotFound()
+        st.hit = time.monotonic()
+        path = os.path.join(st.dir, name)
+        limit = WAIT_PLAYLIST if name == "index.m3u8" else WAIT_SEGMENT
+        t0 = time.monotonic()
+        while not os.path.exists(path):   # not written yet: wait for the encoder (it runs several times faster than real time)
+            if st.done.is_set() or time.monotonic() - t0 > limit:
+                if not os.path.exists(path):
+                    raise web.HTTPNotFound(text=st.err or "no such segment")
+                break
+            await asyncio.sleep(0.1)
+            st.hit = time.monotonic()
+        headers = {"Cache-Control": "no-store", "Access-Control-Allow-Origin": "*"}
+        data = await asyncio.get_running_loop().run_in_executor(None, _read, path)   # no blocking file I/O in HA's event loop
+        if name == "index.m3u8":
+            return web.Response(body=data, content_type="application/vnd.apple.mpegurl", headers=headers)
+        return web.Response(body=data, content_type="video/mp4", headers=headers)
+
+
+def _read(path: str) -> bytes:
+    with open(path, "rb") as f:
+        return f.read()

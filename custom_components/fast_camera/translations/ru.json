@@ -1,0 +1,11 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Fast Camera Card",
+        "description": "Добавляет лёгкий поток записи для медленной связи (4G): Home Assistant на лету перекодирует записи Frigate в 360p–720p через ffmpeg."
+      }
+    },
+    "abort": { "single_instance_allowed": "Уже настроено." }
+  }
+}

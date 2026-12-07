@@ -1,0 +1,15 @@
+{
+  "domain": "fast_camera",
+  "name": "Fast Camera Card",
+  "codeowners": ["@daimonkor"],
+  "config_flow": true,
+  "dependencies": ["http", "websocket_api"],
+  "after_dependencies": ["ffmpeg", "frigate"],
+  "documentation": "https://github.com/daimonkor/fast-camera-card",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/daimonkor/fast-camera-card/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "1.32.0"
+}

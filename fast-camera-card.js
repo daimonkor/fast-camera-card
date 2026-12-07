@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.31.0';
+const FCC_VERSION = '1.32.0';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -9,7 +9,7 @@ const CODECS = () => ['avc1.640029','avc1.64002A','avc1.640033','hvc1.1.6.L153.B
 
 const I18N = {
   en: { close: 'Close', mute: 'Sound', media: 'Events', exp: 'Expand (HD)', full: 'Fullscreen (HD)', live: 'Back to live', reload: 'Refresh', toEvents: 'Back to events',
-        events: 'Events', sec: 's', evCnt: 'tap to hide / show on the timeline', pause: 'Pause', play: 'Play', recLoad: 'Loading recording', noRec: 'No recording here', jump: 'no recording until', live: 'LIVE', now: 'now', back10: 'Back 10 s', fwd10: 'Forward 10 s', win: { 3600: '1 h', 21600: '6 h', 86400: '24 h' }, um: 'min', uh: 'h', ud: 'd', today: 'Today', day: 'Day', noSignal: 'No signal', retry: 'Retry', reconn: 'Reconnecting in {n} s…', conn: 'Connecting…', snap: 'Save photo', pip: 'Picture in picture', pipHint: 'Go to the home screen — the video stays in a mini window', tapAgain: 'tap again to confirm', pipHttp: 'Quality and buttons in this window need Home Assistant over https', more: 'More', saved: 'Photo saved', snapErr: 'Could not take the photo', dzoom: 'Zoom', quality: 'Quality', qauto: 'Auto', collapse: 'Collapse', zin: 'Optical zoom in', zout: 'Optical zoom out', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) or "sd" (a stream) in the card config', haOnly: 'backend: ha (no Frigate) — sd / hd can only be camera entities; go2rtc stream names and URLs need the Frigate integration', noFrigate: 'The Frigate integration is not installed', light: 'Floodlight', lightOn: 'Turn the floodlight on?', lightOff: 'Turn the floodlight off?', yesOn: 'Turn on', yesOff: 'Turn off', cancel: 'Cancel', lightNA: 'Floodlight unavailable', talk: 'Talk (microphone)', talkOn: 'Microphone on — the camera speaker plays your voice', talkHttps: 'The microphone works only over HTTPS — open Home Assistant via https://', talkDenied: 'No access to the microphone — allow it in the browser / app settings', talkNA: 'This camera has no two-way audio (no speaker backchannel)', talkErr: 'Two-way audio failed', talkHint: 'pick another talk source in controls (a go2rtc stream or camera that has one)', edh_talk: 'empty = this card\'s live stream; a go2rtc stream name (Frigate) or a camera entity with a speaker backchannel; false = no microphone button', talkStop: 'Stop talking', vol: 'Speaker volume', bright: 'Brightness', k_person: 'Person', k_vehicle: 'Vehicle', k_animal: 'Animal', k_audio: 'Sound', k_motion: 'Motion', k_other: 'Other', evGo: 'Event', opened: 'Opened', siren: 'Siren', sirenOn: 'Turn the siren on?', sirenOff: 'Turn the siren off?', sirenNA: 'Siren unavailable', sirVol: 'Siren volume', noReolink: 'The Reolink integration is not installed', noReolinkCam: 'This camera has no Reolink recordings (is it a Reolink integration camera?)', noFrigateHint: 'Use backend: ha with camera entities (an RTSP URL can be added as a camera with the Generic Camera integration)',
+        events: 'Events', sec: 's', evCnt: 'tap to hide / show on the timeline', pause: 'Pause', play: 'Play', recLoad: 'Loading recording', noRec: 'No recording here', jump: 'no recording until', live: 'LIVE', now: 'now', back10: 'Back 10 s', fwd10: 'Forward 10 s', win: { 3600: '1 h', 21600: '6 h', 86400: '24 h' }, um: 'min', uh: 'h', ud: 'd', today: 'Today', day: 'Day', noSignal: 'No signal', retry: 'Retry', reconn: 'Reconnecting in {n} s…', conn: 'Connecting…', snap: 'Save photo', pip: 'Picture in picture', pipHint: 'Go to the home screen — the video stays in a mini window', tapAgain: 'tap again to confirm', pipHttp: 'Quality and buttons in this window need Home Assistant over https', more: 'More', saved: 'Photo saved', snapErr: 'Could not take the photo', dzoom: 'Zoom', quality: 'Quality', qauto: 'Auto', recQ: 'Recording quality: Auto (by the connection) · HD (original, may wait) · SD (light stream)', collapse: 'Collapse', zin: 'Optical zoom in', zout: 'Optical zoom out', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) or "sd" (a stream) in the card config', haOnly: 'backend: ha (no Frigate) — sd / hd can only be camera entities; go2rtc stream names and URLs need the Frigate integration', noFrigate: 'The Frigate integration is not installed', light: 'Floodlight', lightOn: 'Turn the floodlight on?', lightOff: 'Turn the floodlight off?', yesOn: 'Turn on', yesOff: 'Turn off', cancel: 'Cancel', lightNA: 'Floodlight unavailable', talk: 'Talk (microphone)', talkOn: 'Microphone on — the camera speaker plays your voice', talkHttps: 'The microphone works only over HTTPS — open Home Assistant via https://', talkDenied: 'No access to the microphone — allow it in the browser / app settings', talkNA: 'This camera has no two-way audio (no speaker backchannel)', talkErr: 'Two-way audio failed', talkHint: 'pick another talk source in controls (a go2rtc stream or camera that has one)', edh_talk: 'empty = this card\'s live stream; a go2rtc stream name (Frigate) or a camera entity with a speaker backchannel; false = no microphone button', talkStop: 'Stop talking', vol: 'Speaker volume', bright: 'Brightness', k_person: 'Person', k_vehicle: 'Vehicle', k_animal: 'Animal', k_audio: 'Sound', k_motion: 'Motion', k_other: 'Other', evGo: 'Event', opened: 'Opened', siren: 'Siren', sirenOn: 'Turn the siren on?', sirenOff: 'Turn the siren off?', sirenNA: 'Siren unavailable', sirVol: 'Siren volume', noReolink: 'The Reolink integration is not installed', noReolinkCam: 'This camera has no Reolink recordings (is it a Reolink integration camera?)', noFrigateHint: 'Use backend: ha with camera entities (an RTSP URL can be added as a camera with the Generic Camera integration)',
         ed_backend: 'Recorder (engine)', o_frigate: 'Frigate', o_reolink: 'Reolink (SD card / NVR)', o_ha: 'None — live only', edh_backend_auto: 'auto now: ',
         ed_entity: 'Camera entity', ed_title: 'Title', ed_sd: 'SD source (tile)', ed_hd: 'HD source (opened)', ed_quality: 'Default quality', ed_slow_link: 'Auto: drop to SD on a slow link',
         ed_snapshot: 'Still picture before video', ed_snapshot_height: 'Still picture height, px (0 = full)', ed_sd_mode: 'SD transport (camera entity)', ed_hd_mode: 'HD transport (camera entity)',
@@ -27,7 +27,7 @@ const I18N = {
         ed_c_entity: 'Entity', ed_c_source: 'Speak to (stream or camera)', ed_c_level: 'Slider', ed_c_level_from: 'Brightness before turning on, from', ed_c_confirm: 'Ask first', ed_c_duration: 'Switch off after, s (0 = never)', ed_c_place: 'Where', ed_c_name: 'Name', ed_c_icon: 'Icon', ed_c_action: 'Tap does',
         edh_c_level: 'brightness / volume / position — its own, or another entity (number, media_player)' },
   ru: { close: 'Закрыть', mute: 'Звук', media: 'События', exp: 'Развернуть (HD)', full: 'На весь экран (HD)', live: 'Назад к live', reload: 'Обновить', toEvents: 'К событиям',
-        events: 'События', sec: 'с', evCnt: 'тап скрывает / показывает на таймлайне', pause: 'Пауза', play: 'Воспроизвести', recLoad: 'Загрузка записи', noRec: 'Здесь нет записи', jump: 'нет записи до', live: 'LIVE', now: 'сейчас', back10: 'Назад 10 с', fwd10: 'Вперёд 10 с', win: { 3600: '1 ч', 21600: '6 ч', 86400: '24 ч' }, um: 'мин', uh: 'ч', ud: 'д', today: 'Сегодня', day: 'День', noSignal: 'Нет сигнала', retry: 'Повторить', reconn: 'Переподключение через {n} с…', conn: 'Подключение…', snap: 'Сохранить фото', pip: 'Картинка в картинке', pipHint: 'Сверните приложение (Домой) — видео останется в мини-окне', tapAgain: 'нажмите ещё раз для подтверждения', pipHttp: 'Качество и кнопки в окне доступны, только если HA открыт по https', more: 'Ещё', saved: 'Фото сохранено', snapErr: 'Не удалось сделать фото', dzoom: 'Зум', quality: 'Качество', qauto: 'Авто', collapse: 'Свернуть', zin: 'Приблизить (объектив)', zout: 'Отдалить (объектив)', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) или "sd" (поток) в настройках карточки', haOnly: 'backend: ha (без Frigate) — в sd / hd можно указывать только камеры; имена потоков go2rtc и адреса идут через интеграцию Frigate', noFrigate: 'Интеграция Frigate не установлена', light: 'Прожектор', lightOn: 'Включить прожектор?', lightOff: 'Выключить прожектор?', yesOn: 'Включить', yesOff: 'Выключить', cancel: 'Отмена', lightNA: 'Прожектор недоступен', talk: 'Говорить (микрофон)', talkOn: 'Микрофон включён — камера воспроизводит ваш голос', talkHttps: 'Микрофон работает только по HTTPS — откройте Home Assistant через https://', talkDenied: 'Нет доступа к микрофону — разрешите его в настройках браузера / приложения', talkNA: 'У этой камеры нет двустороннего звука (нет обратного аудиоканала)', talkErr: 'Не удалось включить двусторонний звук', talkHint: 'выберите в controls другой источник звука (поток go2rtc или камеру, где он есть)', edh_talk: 'пусто = живой поток этой карточки; имя потока go2rtc (Frigate) или камера с обратным аудиоканалом; false = без кнопки микрофона', talkStop: 'Выключить микрофон', vol: 'Громкость динамика', bright: 'Яркость', k_person: 'Человек', k_vehicle: 'Транспорт', k_animal: 'Животное', k_audio: 'Звук', k_motion: 'Движение', k_other: 'Другое', evGo: 'Событие', opened: 'Открыто', siren: 'Сирена', sirenOn: 'Включить сирену?', sirenOff: 'Выключить сирену?', sirenNA: 'Сирена недоступна', sirVol: 'Громкость сирены', noReolink: 'Интеграция Reolink не установлена', noReolinkCam: 'У этой камеры нет записей Reolink (это камера интеграции Reolink?)', noFrigateHint: 'Используйте backend: ha и камеры HA (RTSP-адрес можно добавить камерой через интеграцию Generic Camera)',
+        events: 'События', sec: 'с', evCnt: 'тап скрывает / показывает на таймлайне', pause: 'Пауза', play: 'Воспроизвести', recLoad: 'Загрузка записи', noRec: 'Здесь нет записи', jump: 'нет записи до', live: 'LIVE', now: 'сейчас', back10: 'Назад 10 с', fwd10: 'Вперёд 10 с', win: { 3600: '1 ч', 21600: '6 ч', 86400: '24 ч' }, um: 'мин', uh: 'ч', ud: 'д', today: 'Сегодня', day: 'День', noSignal: 'Нет сигнала', retry: 'Повторить', reconn: 'Переподключение через {n} с…', conn: 'Подключение…', snap: 'Сохранить фото', pip: 'Картинка в картинке', pipHint: 'Сверните приложение (Домой) — видео останется в мини-окне', tapAgain: 'нажмите ещё раз для подтверждения', pipHttp: 'Качество и кнопки в окне доступны, только если HA открыт по https', more: 'Ещё', saved: 'Фото сохранено', snapErr: 'Не удалось сделать фото', dzoom: 'Зум', quality: 'Качество', qauto: 'Авто', recQ: 'Качество записи: Авто (по связи) · HD (оригинал, можно подождать) · SD (лёгкий поток)', collapse: 'Свернуть', zin: 'Приблизить (объектив)', zout: 'Отдалить (объектив)', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) или "sd" (поток) в настройках карточки', haOnly: 'backend: ha (без Frigate) — в sd / hd можно указывать только камеры; имена потоков go2rtc и адреса идут через интеграцию Frigate', noFrigate: 'Интеграция Frigate не установлена', light: 'Прожектор', lightOn: 'Включить прожектор?', lightOff: 'Выключить прожектор?', yesOn: 'Включить', yesOff: 'Выключить', cancel: 'Отмена', lightNA: 'Прожектор недоступен', talk: 'Говорить (микрофон)', talkOn: 'Микрофон включён — камера воспроизводит ваш голос', talkHttps: 'Микрофон работает только по HTTPS — откройте Home Assistant через https://', talkDenied: 'Нет доступа к микрофону — разрешите его в настройках браузера / приложения', talkNA: 'У этой камеры нет двустороннего звука (нет обратного аудиоканала)', talkErr: 'Не удалось включить двусторонний звук', talkHint: 'выберите в controls другой источник звука (поток go2rtc или камеру, где он есть)', edh_talk: 'пусто = живой поток этой карточки; имя потока go2rtc (Frigate) или камера с обратным аудиоканалом; false = без кнопки микрофона', talkStop: 'Выключить микрофон', vol: 'Громкость динамика', bright: 'Яркость', k_person: 'Человек', k_vehicle: 'Транспорт', k_animal: 'Животное', k_audio: 'Звук', k_motion: 'Движение', k_other: 'Другое', evGo: 'Событие', opened: 'Открыто', siren: 'Сирена', sirenOn: 'Включить сирену?', sirenOff: 'Выключить сирену?', sirenNA: 'Сирена недоступна', sirVol: 'Громкость сирены', noReolink: 'Интеграция Reolink не установлена', noReolinkCam: 'У этой камеры нет записей Reolink (это камера интеграции Reolink?)', noFrigateHint: 'Используйте backend: ha и камеры HA (RTSP-адрес можно добавить камерой через интеграцию Generic Camera)',
         ed_backend: 'Запись (движок)', o_frigate: 'Frigate', o_reolink: 'Reolink (SD-карта / NVR)', o_ha: 'Нет — только живое видео', edh_backend_auto: 'авто сейчас: ',
         ed_entity: 'Камера', ed_title: 'Название', ed_sd: 'SD-источник (плитка)', ed_hd: 'HD-источник (развёрнуто)', ed_quality: 'Качество по умолчанию', ed_slow_link: 'Авто: переходить на SD при слабой связи',
         ed_snapshot: 'Снимок до видео', ed_snapshot_height: 'Высота снимка, px (0 = полный)', ed_sd_mode: 'Транспорт SD (для сущности камеры)', ed_hd_mode: 'Транспорт HD (для сущности камеры)',
@@ -182,6 +182,23 @@ const loadHls = () => HLSJS ||= (window.Hls?.isSupported ? Promise.resolve(windo
 // recordings: start fast on a slow link — fetch the first piece while the video element is still being set up, keep 30 s ahead (not 60:
 // the buffer competes with a seek's first piece on 4G), drop what was watched long ago
 const FCC_HLS = { maxBufferLength: 20, maxMaxBufferLength: 40, backBufferLength: 30, startFragPrefetch: true, testBandwidth: false };
+// recordings over a slow link (4G): the server part (custom_components/fast_camera) re-encodes Frigate's recording to a light
+// stream on the fly. Levels in kbit/s with sound; 'hd' = the original recording (Frigate main stream, ~3.2 Mbit/s)
+const FCC_LV = { 360: 350, 540: 650, 720: 1050, hd: 3600 }, FCC_LVS = ['360', '540', '720', 'hd'];
+// link estimate shared by the cards of the page, from the recording pieces they download (bit/s, kept 10 min)
+let FCC_BW = null; try { const b = JSON.parse(localStorage.getItem('fcc_bw') || 'null'); if (b && Date.now() - b.at < 600000) FCC_BW = b; } catch (_) {}
+const fccBwSet = bps => { FCC_BW = { bps: Math.round(bps), at: Date.now() }; try { localStorage.setItem('fcc_bw', JSON.stringify(FCC_BW)); } catch (_) {} };
+const fccBwAdd = (bytes, ms) => { if (!(bytes > 60000) || !(ms > 20)) return; const x = bytes * 8000 / ms, o = FCC_BW && Date.now() - FCC_BW.at < 600000 ? FCC_BW.bps : x; fccBwSet(o * 0.5 + x * 0.5); };
+const fccFragBw = d => { const s = d.frag?.stats || d.stats, l = s?.loading; if (l) fccBwAdd(s.loaded, l.end - (l.first || l.start)); };
+// the link to plan with: measured, else what the phone says (Android: cellular + its downlink estimate), else unknown (null)
+const fccBw = () => { if (FCC_BW && Date.now() - FCC_BW.at < 600000) return FCC_BW.bps; const n = navigator.connection;
+  return n && (n.type === 'cellular' || n.saveData || /2g|3g/.test(n.effectiveType || '')) ? (n.downlink || 1) * 1e6 * 0.7 : null; };
+// recording quality: auto (starts with the light stream, goes up to HD when the measured link allows, down when it stalls) | hd (always the original, waits on a slow
+// link) | sd (always the light stream); levels = what the server part offers (null = not installed → always the original)
+const fccLvPick = (mode, levels) => { if (!levels?.length || mode === 'hd') return 'hd';
+  const c = FCC_LVS.filter(l => l === 'hd' ? mode !== 'sd' : levels.includes(l)), bw = fccBw(); if (!c.length) return 'hd';
+  if (bw == null) return c.includes('540') ? '540' : c[0];   // link not measured yet: start light (Wi-Fi can be slow too), go up once it is
+  let best = c[0]; for (const l of c) if (FCC_LV[l] * 1400 <= bw) best = l; return best; };
 // a piece's map (wall time ↔ media time) stretched to the media's real length
 // one recording at a time gets the link: while a card plays a recording, the other cards on the page stop their live video
 // (a still stays) and resume when it goes back to live — on 4G eight sub-streams took ~1.8 Mbit/s from the recording
@@ -355,7 +372,7 @@ const FCC_DEFAULTS = {
 };
 // recorder options (the backend engine) — written in YAML as one `nvr:` block; `frigate:` and flat keys still accepted
 const FCC_NVR = { timeline: 'show_timeline', timeline_window: 'timeline_window', archive_days: 'archive_days', events: 'show_events',
-  media_limit: 'media_limit', ptz: 'ptz', ptz_zoom: 'ptz_zoom', instance: 'instance' };
+  media_limit: 'media_limit', ptz: 'ptz', ptz_zoom: 'ptz_zoom', instance: 'instance', quality: 'rec_quality' };
 // show_* key → what it hides
 const FCC_SHOW = { show_name: '.name', show_status: '.st', show_mute: '[data-a=mute]', show_photo: '[data-a=snap]', show_pip: '[data-a=pip]',
   show_fullscreen: '[data-a=full]', show_menu: '[data-a=more]', show_expand: '.menu [data-a=exp]', show_events: '.menu [data-a=media]',
@@ -387,6 +404,9 @@ function fccAuto(h, c) {
 //   timeline(from, to)  → { ranges: [[start, end]…], events: [{ id, start, label }…] }
 //   playback(t, end, stat?) → null (nothing at/after t) | { url, kind: 'hls'|'mp4', t (real start), offset (s into the media), map: [[wall, media, len]…] }
 //                         stat (optional): the engine stamps stat.segs / stat.sign = performance.now() for the tap timing log
+//   tcLevels()          → light-stream levels the server part offers (['360','540','720']) or null (optional; Frigate only)
+//   playback(…, lv)     → lv = '360' | '540' | '720': the light stream (an EVENT playlist that grows while HA encodes: pb.live,
+//                         pb.sid); 'hd' / none = the original. drop(pb) — the card no longer needs that piece (stops the encoder)
 //   starter             → seconds of the first piece after a tap (0 = the engine serves whole files / pieces as they are).
 //                         > 0 means the recorder cuts a piece at any [t, end] (to key frames): the card plays a short piece first,
 //                         then chains the next ones from the media end, each as long as the measured link allows (_pbPre)
@@ -411,6 +431,7 @@ class FccEngineHA {   // live only
   async archiveFrom() { return null; }
   async timeline() { return { ranges: [], events: [] }; }
   async playback() { return null; }
+  drop() {}
   async events() { return []; }
   async media() { return null; }
   async ptzCaps() { return { pt: false, zoom: false }; }
@@ -463,19 +484,30 @@ class FccEngineFrigate extends FccEngineHA {
     return { ranges, events: (ev || []).map(e => ({ id: e.id, start: e.start_time, end: e.end_time, label: e.label, sub: Array.isArray(e.sub_label) ? e.sub_label[0] : e.sub_label || '',
       zones: e.zones || [], desc: e.data?.description || e.description || '', thumb: true })) }; }   // per event: who / where / how long + the GenAI description, shown when its mark is tapped
   // the VOD playlist is signed in parallel with the segment lookup (one round trip instead of two; a gap jump re-signs)
-  async playback(t, end, st) {
+  // the server part (fast_camera integration): levels it can re-encode to, null = not installed (asked again after 5 min)
+  tcLevels() { const c = this._tcl; if (c && (c.ok || Date.now() - c.at < 300000)) return c.p;
+    const p = this.h.callWS({ type: 'fast_camera/info' }).then(r => r?.transcode && r.levels?.length ? r.levels : null, () => null);
+    this._tcl = { at: Date.now(), p }; p.then(v => { if (this._tcl?.p === p) this._tcl.ok = !!v; }); return p; }
+  // a still of the moment (540p JPEG, ~20–40 KB, one round trip): on screen right after a tap, while the stream starts
+  async frame(t) { const r = await this.h.callWS({ type: 'fast_camera/frame', instance_id: this.card.inst, camera: this.card.cam, time: Math.round(t * 100) / 100 }); return `data:image/jpeg;base64,${r.jpeg}`; }
+  drop(pb) { if (pb?.sid) this.h.callWS({ type: 'fast_camera/transcode/stop', sid: pb.sid }).catch(() => {}); }
+  async playback(t, end, st, lv) {
+    let tc = !!lv && lv !== 'hd';
     t = Math.round(t * 100) / 100; end = Math.round(end * 100) / 100;   // exact times (Frigate takes fractions): pieces of a chain must meet
     const span = end - t, now = Math.floor(Date.now() / 1000);   // span: 4 s starter or up to 1 h
     const path = (s, e) => `/api/frigate/${encodeURIComponent(this.card.inst)}/vod/${encodeURIComponent(this.card.cam)}/start/${s}/end/${e}/index.m3u8`;
-    const sign = (s, e) => this.h.callWS({ type: 'auth/sign_path', path: path(s, e), expires: 3600 });
+    const sign = (s, e) => tc ? this.h.callWS({ type: 'fast_camera/transcode', instance_id: this.card.inst, camera: this.card.cam, start: s, end: e, level: lv })
+      .catch(e => { console.warn('fast-camera-card: light stream failed, original recording', e); tc = false; return sign(s, e); })   // server part broken → the original
+      : this.h.callWS({ type: 'auth/sign_path', path: path(s, e), expires: 3600 });
     const p0 = sign(t, end); p0.catch(() => {});
     const segs = await this._segs(Math.floor(t) - 12, Math.min(now, Math.max(end, Math.floor(t) + 3600))).then(x => x.filter(g => g[1] > t)).catch(() => []); if (st) st.segs = performance.now();
-    if (!segs.length) return null;
+    if (!segs.length) { p0.then(r => this.drop(r), () => {}); return null; }
     const jump = segs[0][0] > t + 1; if (jump) { t = Math.round(segs[0][0] * 100) / 100; end = Math.max(end, Math.min(now, t + span)); }   // motion-only recording: jump over the gap to the next piece
     let acc = 0; const map = segs.filter(g => g[0] < end).map(([a, b]) => { const s0 = Math.max(a, t), d = Math.max(0, Math.min(b, end) - s0), e = [s0, acc, d]; acc += d; return e; });
-    if (!map.length) return null;
+    if (!map.length) { p0.then(r => this.drop(r), () => {}); return null; }
+    if (jump) p0.then(r => this.drop(r), () => {});
     const r = await (jump ? sign(t, end) : p0); if (st) st.sign = performance.now();
-    return { url: this.h.hassUrl(r.path), kind: 'hls', t, offset: 0, map }; }
+    return r.sid ? { url: this.h.hassUrl(r.url), kind: 'hls', t, offset: 0, map, lv, sid: r.sid, live: true } : { url: this.h.hassUrl(r.path), kind: 'hls', t, offset: 0, map, lv: 'hd' }; }
   async events(limit) {
     const ev = fccJ(await this.h.callWS({ type: 'frigate/events/get', instance_id: this.card.inst, cameras: [this.card.cam], limit }));
     return (ev || []).map(e => ({ id: e.id, start: e.start_time, label: e.label || '', sub: Array.isArray(e.sub_label) ? e.sub_label[0] : e.sub_label || '', clip: !!e.has_clip, thumb: true, raw: e })); }
@@ -988,7 +1020,7 @@ class FastCameraCard extends HTMLElement {
           <span></span><button data-ptz="move:down"><ha-icon icon="mdi:chevron-down"></ha-icon></button><span></span>
         </div>
         <div class="tl">
-          <div class="tlb"><button data-t="live" class="lv">${T('live')}</button><button data-t="pp" title="${T('pause')}"><ha-icon icon="mdi:pause"></ha-icon></button><button data-t="back" title="${T('back10')}"><ha-icon icon="mdi:rewind-10"></ha-icon></button><button data-t="fwd" title="${T('fwd10')}"><ha-icon icon="mdi:fast-forward-10"></ha-icon></button><button data-t="mute" title="${T('mute')}"><ha-icon icon="mdi:volume-off"></ha-icon></button><button data-t="rate">1×</button><span class="tlt"></span><span class="sp"></span><span class="tld"><button data-t="dprev" class="dn" title="−1 ${T('ud')}"><ha-icon icon="mdi:chevron-left"></ha-icon></button><button data-t="day" title="${T('day')}">${T('today')}</button><button data-t="dnext" class="dn" title="+1 ${T('ud')}" disabled><ha-icon icon="mdi:chevron-right"></ha-icon></button><input class="dayp" type="date" tabindex="-1"><button data-t="win">${T('win')[3600]}</button></span></div>
+          <div class="tlb"><button data-t="live" class="lv">${T('live')}</button><button data-t="pp" title="${T('pause')}"><ha-icon icon="mdi:pause"></ha-icon></button><button data-t="back" title="${T('back10')}"><ha-icon icon="mdi:rewind-10"></ha-icon></button><button data-t="fwd" title="${T('fwd10')}"><ha-icon icon="mdi:fast-forward-10"></ha-icon></button><button data-t="mute" title="${T('mute')}"><ha-icon icon="mdi:volume-off"></ha-icon></button><button data-t="rate">1×</button><button data-t="pq" class="pq" hidden></button><span class="tlt"></span><span class="sp"></span><span class="tld"><button data-t="dprev" class="dn" title="−1 ${T('ud')}"><ha-icon icon="mdi:chevron-left"></ha-icon></button><button data-t="day" title="${T('day')}">${T('today')}</button><button data-t="dnext" class="dn" title="+1 ${T('ud')}" disabled><ha-icon icon="mdi:chevron-right"></ha-icon></button><input class="dayp" type="date" tabindex="-1"><button data-t="win">${T('win')[3600]}</button></span></div>
           <div class="trk"><div class="rec"></div><div class="evs"></div><div class="ph"></div><div class="hv"><span></span></div><div class="tks"></div></div><div class="lgd"></div>
         </div>
         <div class="oz">
@@ -1589,6 +1621,7 @@ class FastCameraCard extends HTMLElement {
   async _tlLoad() {
     if (!this.eng?.caps.timeline || this.base || !this.c.show_timeline) return;
     this._archLoad(); if (this.eng instanceof FccEngineFrigate && !fccNativeHls(this.pbV)) loadHls().catch(() => {});   // the player is ready before the first tap
+    this.eng.tcLevels?.().then(l => { this._tcLv = l; this._pqUi(); });
     clearInterval(this._tlIv); this._tlIv = setInterval(() => this._tlLoad(), 60000);
     const [from, now] = this._tlSpan(), k = this._tlKey = {};
     let d = { ranges: [], events: [] }; try { d = await this.eng.timeline(from, now); } catch (e) { console.warn('fast-camera-card timeline', e); }
@@ -1686,6 +1719,8 @@ class FastCameraCard extends HTMLElement {
       if (m0 && t < m0[0]) { const prev = (this._tl?.ranges || []).filter(r => r[1] <= m0[0] + 0.5).pop(); if (prev && t > prev[1]) t = Math.max(prev[0], prev[1] - 10); }
       this._seek(t); }
     else if (a === 'fwd') this._pb && this._seek(cur + 10);
+    else if (a === 'pq') { const m = ['auto', 'hd', 'sd'], n = m[(m.indexOf(this._qMode()) + 1) % m.length]; try { localStorage.setItem('fcc_q', n); } catch (_) {}   // remembered on this device
+      const lv = fccLvPick(n, this._tcLv); this._pqUi(lv); if (this._pb && lv !== (this._pbCur?.lv || 'hd')) this._seek(this._pbNow() ?? this._pb.t0, true); }
     else if (a === 'rate') { const r = [1, 2, 4, 8], n = r[(r.indexOf(this._rate || 1) + 1) % r.length]; this._rate = n; this.pbV.playbackRate = n;
       this.shadowRoot.querySelector('[data-t=rate]').textContent = n + '×'; }
     else if (a === 'win') { const w = [3600, 21600, 86400, this._archSpan()].filter((x, i, l) => i < 3 || x > l[2]); this._tlFix = null; this._tlZoom(w.find(x => x > this._win + 1) || w[0]); }
@@ -1695,10 +1730,15 @@ class FastCameraCard extends HTMLElement {
     else if (a === 'dprev' || a === 'dnext') this._pickDay(this._dayStart(this._tlSpan()[0] + 1) + (a === 'dprev' ? -86400 : 86400) + 3600);
   }
   // play recordings from time t (Frigate VOD = HLS through the HA Frigate proxy); within 5 s of now → live
-  async _seek(t) { this._pbUserPaused = false;
+  _qMode() { let m = null; try { m = localStorage.getItem('fcc_q'); } catch (_) {} m ||= this.c.rec_quality; return ['hd', 'sd'].includes(m) ? m : 'auto'; }
+  // the recording quality button: Auto 540p / HD / SD 360p — only with the server part (the light stream)
+  _pqUi(lv) { const b = this.shadowRoot?.querySelector('[data-t=pq]'); if (!b) return; b.hidden = !this._tcLv; if (!this._tcLv) return;
+    const m = this._qMode(); lv ||= this._pb ? this._pbCur?.lv || 'hd' : fccLvPick(m, this._tcLv); const l = lv === 'hd' ? 'HD' : lv + 'p';
+    b.textContent = m === 'auto' ? `${T('qauto')} ${l}` : m === 'hd' ? 'HD' : `SD ${l}`; b.title = T('recQ'); }
+  async _seek(t, force) { this._pbUserPaused = false;
     const now = Date.now() / 1000; if (t >= now - 5) return this._goLive();
     t = Math.max(t, now - 86400 * 30);
-    { const m = this._mediaAt(t); if (m != null) { this.pbV.currentTime = m; this._tlHead(); this._showUi(this._tlDragging()); return; } }   // already loaded: just seek, no reload
+    if (!force) { const m = this._mediaAt(t); if (m != null) { this.pbV.currentTime = m; this._tlHead(); this._showUi(this._tlDragging()); return; } }   // already loaded: just seek, no reload
     const k = this._pbKey = {}, st = this._pbSt = { k, t: Math.round(t), at: performance.now() };   // timings of this tap (fccTlPerf / localStorage fcc_debug)
     // keep a picture on screen instead of black while the next piece loads: the last recorded frame, or (coming from live) a dimmed live frame
     { const c = this.shadowRoot.querySelector('canvas.pbf'), pv = this.pbV;
@@ -1715,13 +1755,19 @@ class FastCameraCard extends HTMLElement {
     const end = Math.min(Math.floor(now), Math.floor(t) + 3600), st0 = this.eng.starter ? Math.min(end, t + this.eng.starter) : 0;
     const nx = this._pbNext; this._pbNext = null; const pre = nx && t >= nx.req - 30 && t <= nx.pb.t + 1.5 ? nx : null;   // nothing recorded between the asked time and the preloaded piece
     if (nx && !pre) this._pbDrop(nx);   // a preload for another moment: stop it (it would keep downloading next to this one)
-    let pb = null, bad = null; try { bad = await this.eng.check(); if (!bad) pb = pre ? pre.pb : await this.eng.playback(t, st0 && st0 < end - 5 ? st0 : end, st); } catch (e) { console.warn('fast-camera-card playback', e); bad = `${T('error')}: ${e.message || e.code || e}`; }
-    if (this._pbKey !== k) return;
+    if (!pre && this.eng.tcLevels && this._tcLv === undefined) this._tcLv = await this.eng.tcLevels(); if (this._pbKey !== k) return;
+    const lv = fccLvPick(this._qMode(), this._tcLv); st.lv = lv;
+    if (!pre && this._tcLv && this.eng.frame) this.eng.frame(t).then(src => { if (this._pbKey !== k || st.frame) return; const i = new Image();   // the still first, whatever the link
+      i.onload = () => { if (this._pbKey !== k || st.frame) return; const c = this.shadowRoot.querySelector('canvas.pbf'); c.width = i.naturalWidth; c.height = i.naturalHeight;
+        c.getContext('2d').drawImage(i, 0, 0); this.box.classList.add('pbfz'); this.box.classList.remove('pbdim'); st.still = performance.now(); }; i.src = src; }, () => {});   // the light stream: no short starter (its first 2 s come in ~1 s), 30 s pieces (a level change at each)
+    let pb = null, bad = null; try { bad = await this.eng.check(); if (!bad) pb = pre ? pre.pb : await this.eng.playback(t, lv !== 'hd' ? Math.min(end, t + 30) : st0 && st0 < end - 5 ? st0 : end, st, lv); } catch (e) { console.warn('fast-camera-card playback', e); bad = `${T('error')}: ${e.message || e.code || e}`; }
+    if (this._pbKey !== k) { if (pb && !pre) this.eng.drop(pb); return; }
+    { const prev = this._pbCur; this._pbCur = pb; if (prev && prev !== pb) this.eng.drop(prev); this._pqUi(); }   // the previous piece's encoder can stop
     if (!pb) { this.box.classList.remove('pbfz', 'pbdim'); this._pbHls?.destroy(); this._pbHls = null; { const v = this.pbV; v.onended = v.ontimeupdate = v.onplaying = v.onloadedmetadata = null; v.removeAttribute('src'); v.load(); } pbt.classList.add('msg'); pbt.textContent = bad || `${T('noRec')} · ${fmt(t)}`; this.box.classList.remove('wait');
       return; }   // stay on the chosen time (history browsing); LIVE / another point on the timeline moves on
     if (pb.t > t + 1) { const t2 = pb.t; pbt.textContent = `${fmt(t)} — ${T('jump')} ${fmt(t2)}`; pbt.classList.add('msg'); setTimeout(() => { if (this._pbKey === k) pbt.classList.remove('msg'); }, 3500);   // keep the hint readable after playback starts
       this._pb.t0 = this.eng?.starter ? pb.t : Math.floor(pb.t); }
-    st.short = !pre && !!st0 && st0 < end - 5; if (!pre) this._pbAt = { k, at: st.at };
+    st.short = !pre && lv === 'hd' && !!st0 && st0 < end - 5; if (!pre) this._pbAt = { k, at: st.at };
     t = pb.t; this._pb.map = pb.map; const lastM = pb.map?.[pb.map.length - 1], endW = lastM ? lastM[0] + lastM[2] : null; const url = pb.url, off = Math.max(0, pb.offset || 0);   // a whole file (Reolink): start inside it
     if (pre && pre === nx && this._pbKey === k) {   // the next piece is already loaded in the background element: swap, no wait
       this._pbAt = { k, at: pre.at, done: pre.done }; this.pbQ.onprogress = null;
@@ -1737,14 +1783,15 @@ class FastCameraCard extends HTMLElement {
     const other = why => { if (this._pbKey !== k || st.frame || st.swapped) return; const nat = !Hls; if (nat ? !window.MediaSource && !window.ManagedMediaSource : !v.canPlayType('application/vnd.apple.mpegurl')) return;
       st.swapped = why; console.warn(`fast-camera-card: recording — ${why}, switching to ${nat ? 'hls.js' : 'the built-in player'}`); FCC_PLAYER = nat ? 'hlsjs' : 'native'; v.onerror = null; this._seek(st.t); };
     setTimeout(() => other('no picture in 12 s'), 12000); v.onerror = () => { st.err ||= 'media ' + (v.error?.code || ''); other(st.err); };
-    if (Hls && Hls.isSupported()) { const hls = this._pbHls = new Hls(FCC_HLS);
+    if (Hls && Hls.isSupported()) { const hls = this._pbHls = new Hls(pb.live ? { ...FCC_HLS, startPosition: 0 } : FCC_HLS);   // a growing (EVENT) playlist: from its start, not its end
+      if (pb.live) hls.on(Hls.Events.LEVEL_LOADED, (_, d) => { if (d.details && !d.details.live) pb.fin = true; });
       hls.on(Hls.Events.ERROR, (_, d) => { st.err ||= d.details; if (d.fatal) other('hls.js ' + d.details); });
       hls.on(Hls.Events.MANIFEST_LOADED, () => { st.manifest ??= performance.now(); });
-      hls.on(Hls.Events.FRAG_LOADED, (_, d) => { if (st.frag) return; st.frag = performance.now(); st.fragKB = Math.round((d.frag?.stats?.loaded || d.stats?.loaded || 0) / 1024); st.fragS = +(d.frag?.duration || 0).toFixed(1); });
+      hls.on(Hls.Events.FRAG_LOADED, (_, d) => { fccFragBw(d); if (st.frag) return; st.frag = performance.now(); st.fragKB = Math.round((d.frag?.stats?.loaded || d.stats?.loaded || 0) / 1024); st.fragS = +(d.frag?.duration || 0).toFixed(1); });
       hls.loadSource(url); hls.attachMedia(v); } else v.src = url;
     v.onloadedmetadata = () => { st.meta ??= performance.now(); if (this._pbKey !== k) return;
-      fccFitMap(pb.map, v.duration);   // the real length: a file's name can lie, a Frigate piece runs to the next key frame
-      if (off > 0.5) v.currentTime = Math.min(off, Math.max(0, (v.duration || off) - 0.5)); };
+      if (!pb.live) fccFitMap(pb.map, v.duration);   // the real length: a file's name can lie, a Frigate piece runs to the next key frame (light stream: still growing)
+      if (off > 0.5) v.currentTime = Math.min(off, Math.max(0, (v.duration || off) - 0.5)); else if (pb.live && v.currentTime > 1) v.currentTime = 0; };
     this._pbRun(k, v, endW, end); }
   // play the loaded piece in v; once it plays, load the next piece in the background (motion clips are short: no wait between them)
   _pbRun(k, v, endW0, end) {
@@ -1756,13 +1803,19 @@ class FastCameraCard extends HTMLElement {
     v.onpause = () => this._ppIcon();
     // the next piece is loaded only once this one is fully downloaded: a Reolink camera serves one recording at a time
     v.ontimeupdate = () => { if (this._pbKey !== k) return; this._tlHead(); { const a = this._pbAt, b = v.buffered;   // link speed in "seconds of recording per second" from this piece's download
-        if (a && a.k === k && !a.r && v.duration > 0 && isFinite(v.duration) && b.length && b.end(b.length - 1) >= v.duration - 0.3) { a.r = v.duration / Math.max(0.2, ((a.done || performance.now()) - a.at) / 1000); this._pbR = a.r; } } const b = v.buffered; if (!this._pbNext && v.duration > 0 && b.length && b.end(b.length - 1) >= v.duration - 0.3) this._pbPre(k, endW()); };
+        if (a && a.k === k && !a.r && !this._pbCur?.live && v.duration > 0 && isFinite(v.duration) && b.length && b.end(b.length - 1) >= v.duration - 0.3) { a.r = v.duration / Math.max(0.2, ((a.done || performance.now()) - a.at) / 1000); this._pbR = a.r; } }   // (light stream: its download waits for the encoder — the link is measured per segment instead)
+      const b = v.buffered, cp = this._pbCur, len = cp?.map?.reduce((x, m) => x + m[2], 0) || 0;
+      if (!this._pbNext && v.duration > 0 && b.length && b.end(b.length - 1) >= v.duration - 0.3 && (!cp?.live || cp.fin || v.currentTime > len - 15)) this._pbPre(k, endW()); };   // light stream: once HA has encoded it all
+    // a stall on a slow link: the link estimate drops below this level and, in Auto / SD, the rest plays in a lighter level from here
+    v.onwaiting = () => { if (this._pbKey !== k || !this._pbSt?.frame || !this._tcLv || this._qMode() === 'hd') return; clearTimeout(this._stallT);
+      this._stallT = setTimeout(() => { if (this._pbKey !== k || v.readyState >= 3 || v.paused || v.ended) return; const cur = this._pbCur?.lv || 'hd';
+        fccBwSet(Math.min(fccBw() ?? Infinity, FCC_LV[cur] * 1000) * 0.4); if (fccLvPick(this._qMode(), this._tcLv) !== cur) { this._pqUi(); this._seek(this._pbNow() ?? this._pb.t0, true); } }, 2000); };
     v.onended = () => { if (this._pbKey === k) this._seek(Math.max(this._pbNow() ?? this._pb.t0, endW() ?? 0) + (this.eng?.starter ? 0 : 1)); };   // Frigate pieces are cut exactly: no 1 s step   // next piece / file, or live once we reach now
     v.play().catch(() => {});
   }
   // one line per tap: tap → segments+signature → hls.js → playlist → first piece → first frame (ms)
   _pbStat(k) { const st = this._pbSt; if (!st || st.k !== k || st.frame) return; st.frame = performance.now();
-    const d = x => x == null ? '-' : Math.round(x - st.at); const r = { t: st.t, segs: d(st.segs), sign: d(st.sign), mod: d(st.mod), manifest: d(st.manifest), frag: d(st.frag), fragKB: st.fragKB, fragS: st.fragS, meta: d(st.meta), frame: d(st.frame), pre: st.pre, hlsjs: st.hlsjs, short: st.short, err: st.err, swapped: st.swapped };
+    const d = x => x == null ? '-' : Math.round(x - st.at); const r = { t: st.t, lv: st.lv, still: d(st.still), segs: d(st.segs), sign: d(st.sign), mod: d(st.mod), manifest: d(st.manifest), frag: d(st.frag), fragKB: st.fragKB, fragS: st.fragS, meta: d(st.meta), frame: d(st.frame), pre: st.pre, hlsjs: st.hlsjs, short: st.short, err: st.err, swapped: st.swapped };
     (this._pbLog ||= []).push(r); if (this._pbLog.length > 30) this._pbLog.shift();
     let dbg = false; try { dbg = !!localStorage.getItem('fcc_debug'); } catch (_) {} if (dbg) console.info('fast-camera-card tap→frame', r); }
   async _pbPre(k, endW) {
@@ -1771,19 +1824,22 @@ class FastCameraCard extends HTMLElement {
     if (req >= now - 5 || endW - (this._pb?.t0 ?? endW) > 900) return;   // long piece (Frigate hour) or reaching live: nothing to preload
     // Frigate: the next piece is as long as the link can fetch while this one plays (pieces load one after another, each must be
     // ready before the current one ends): 4 s pieces on a link barely faster than the recording, the rest of the hour once it is fast
-    const cur = endW - (this._pb?.t0 ?? endW), r = this._pbR || 1, len = !this.eng?.starter ? 3600 : r >= 1.5 && cur >= 10 / r + 2 ? 3600 : Math.max(4, Math.min(60, Math.floor(cur * r * 0.8)));
+    // Auto: the level of the next piece follows the link (up when it got better, down when worse); the light stream comes in 60 s pieces
+    const lv = fccLvPick(this._qMode(), this._tcLv), cp = this._pbCur, hdR = cp?.live ? (fccBw() ?? 0) / (FCC_LV.hd * 1000) : null;
+    const cur = endW - (this._pb?.t0 ?? endW), r = hdR ?? (this._pbR || 1), len = lv !== 'hd' ? 60 : !this.eng?.starter ? 3600 : r >= 1.5 && cur >= 10 / r + 2 ? 3600 : Math.max(4, Math.min(60, Math.floor(cur * r * 0.8)));
     const nx = { k, req, at: performance.now() };
-    let pb = null; try { pb = await this.eng.playback(req, Math.min(Math.floor(now), req + len)); } catch (_) {}
-    if (!pb || this._pbKey !== k || this._pbNext) return;
+    let pb = null; try { pb = await this.eng.playback(req, Math.min(Math.floor(now), req + len), null, lv); } catch (_) {}
+    if (!pb || this._pbKey !== k || this._pbNext) { if (pb) this.eng.drop(pb); return; }
     const q = this.pbQ, off = Math.max(0, pb.offset || 0); q.muted = true; q.onpause = q.onended = q.ontimeupdate = null;
     q.onprogress = () => { const b = q.buffered; if (!nx.done && q.duration > 0 && b.length && b.end(b.length - 1) >= q.duration - 0.3) nx.done = performance.now(); };
     const Hls = pb.kind !== 'hls' || fccNativeHls(q) ? null : await loadHls().catch(() => null);
-    if (this._pbKey !== k || this._pbNext) return;
-    let hls = null; if (Hls && Hls.isSupported()) { hls = new Hls(FCC_HLS); hls.loadSource(pb.url); hls.attachMedia(q); } else q.src = pb.url;
-    q.onloadedmetadata = () => { fccFitMap(pb.map, q.duration); if (off > 0.5) q.currentTime = Math.min(off, Math.max(0, (q.duration || off) - 0.5)); };
+    if (this._pbKey !== k || this._pbNext) { this.eng.drop(pb); return; }
+    let hls = null; if (Hls && Hls.isSupported()) { hls = new Hls(pb.live ? { ...FCC_HLS, startPosition: 0 } : FCC_HLS); hls.on(Hls.Events.FRAG_LOADED, (_, d) => fccFragBw(d));
+      if (pb.live) hls.on(Hls.Events.LEVEL_LOADED, (_, d) => { if (d.details && !d.details.live) pb.fin = true; }); hls.loadSource(pb.url); hls.attachMedia(q); } else q.src = pb.url;
+    q.onloadedmetadata = () => { if (!pb.live) fccFitMap(pb.map, q.duration); if (off > 0.5) q.currentTime = Math.min(off, Math.max(0, (q.duration || off) - 0.5)); else if (pb.live && q.currentTime > 1) q.currentTime = 0; };
     q.onplaying = () => q.pause(); q.play().catch(() => {});   // decode the first frames, then wait
     this._pbNext = Object.assign(nx, { pb, hls }); }
-  _pbDrop(n) { if (this._pbNext === n) this._pbNext = null; n?.hls?.destroy(); const q = this.pbQ; q.onplaying = q.onloadedmetadata = q.onprogress = null; q.pause(); q.removeAttribute('src'); q.load(); }
+  _pbDrop(n) { if (this._pbNext === n) this._pbNext = null; n?.hls?.destroy(); if (n?.pb && n.pb !== this._pbCur) this.eng?.drop(n.pb); const q = this.pbQ; q.onplaying = q.onloadedmetadata = q.onprogress = null; q.pause(); q.removeAttribute('src'); q.load(); }
   // sound follows what is on screen (like YouTube / UniFi Protect): the recording while one plays, else the live stream — never both;
   // the Document PiP window, when open, is the only one with sound (_dpUi)
   _audio(gesture) { if (this._dpw && !this._dpSilent) return; const pb = !!this._pb, clip = this.view?.classList.contains('on');
@@ -1792,7 +1848,7 @@ class FastCameraCard extends HTMLElement {
     if (this.vv) this.vv.muted = this.muted || !clip; }
   _goLive(quiet) {
     this.shadowRoot.querySelector('.evc')?.classList.remove('on');
-    this._pbKey = null; if (this._pbNext) this._pbDrop(this._pbNext); this._pbHls?.destroy(); this._pbHls = null; const v = this.pbV; v.onended = v.ontimeupdate = v.onplaying = v.onloadedmetadata = null; v.removeAttribute('src'); v.load();
+    this._pbKey = null; if (this._pbNext) this._pbDrop(this._pbNext); if (this._pbCur) { this.eng?.drop(this._pbCur); this._pbCur = null; } clearTimeout(this._stallT); this._pbHls?.destroy(); this._pbHls = null; const v = this.pbV; v.onended = v.ontimeupdate = v.onplaying = v.onloadedmetadata = null; v.removeAttribute('src'); v.load();
     const was = !!this._pb; this._pb = null; if (was) fccBusy(this, false); this.box.classList.remove('pb', 'pbfz', 'pbdim'); this._tlHead(); this._audio();
     this._rate = 1; v.playbackRate = 1; { const rb = this.shadowRoot.querySelector('[data-t=rate]'); if (rb) rb.textContent = '1×'; }   // back to live → playback speed resets to 1×
     if (was && !quiet) { this._start(); this._showUi(); } else if (was) { this._snapshot(false); this._startSub(); this.ui.classList.remove('on'); clearTimeout(this._uit); }   // quiet = closing: don't leave controls pinned
