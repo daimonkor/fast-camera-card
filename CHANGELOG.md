@@ -7,6 +7,14 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.33.10 — 08.12.2026
+
+The picture's resolution is always visible, at the bottom.
+
+### Changed
+- The quality badge shows only the resolution of the picture that plays now (for example 2048×1536 or 640×480), without the word "Original". It is there whenever video plays, live or a recording, in SD too.
+- The badge moved from the top right to the bottom: in the tile it sits in the bottom right corner (bottom left while the buttons are shown), in the open view and fullscreen it sits in the bottom left corner of the picture, just above the timeline.
+
 ## 1.33.9 — 08.12.2026
 
 A calmer loading look: only the thin bar, no spinner.
