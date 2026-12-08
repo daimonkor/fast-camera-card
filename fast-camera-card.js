@@ -445,10 +445,14 @@ const FCC_SHOW = { show_name: '.name', show_status: '.st', show_mute: '[data-a=m
 const fccBlock = c => { const o = x => x && typeof x === 'object' ? x : null, a = o(c.frigate), b = o(c.nvr); return a || b ? { ...a, ...b } : null; };
 // sd / hd when not set: Frigate camera → `<camera>_sub` + the entity (WebRTC, fallback stream `<camera>`);
 // other camera → the entity + its `*_clear` / `*_main` sibling if there is one; no entity → hd = sd
+let FCC_FRIGATE = null;   // Frigate integration: true / false as HA itself answered (get_config), null = not asked
+const fccFrigProbe = h => h.callWS({ type: 'get_config' }).then(r => { const cs = r?.components; FCC_FRIGATE = Array.isArray(cs) ? cs.includes('frigate') : null; return r; }, () => null);
 function fccAuto(h, c) {
   const ent = c.entity, a = h?.states?.[ent]?.attributes || {};
   const detected = !!(c.url || typeof c.frigate === 'string') || h?.entities?.[ent]?.platform === 'frigate' || ('camera_name' in a && 'client_id' in a);
-  const hasFrigate = !h?.config?.components || h.config.components.includes('frigate');   // integration installed?
+  // integration installed? HA's own answer (get_config, asked again after a restart), the page's component list, or a live Frigate camera
+  // on this page (its state carries camera_name / client_id only while the integration runs). The page's list can stay stale after an HA restart.
+  const hasFrigate = FCC_FRIGATE === true || !h?.config?.components || h.config.components.includes('frigate') || (FCC_FRIGATE !== false && Object.values(h.states || {}).some(x => x?.attributes && 'camera_name' in x.attributes && 'client_id' in x.attributes));
   const be = c.backend || 'auto', frigate = !!ent && (be === 'frigate' ? true : be === 'auto' ? detected && hasFrigate : false);
   const live = !!ent && be !== 'ha' && (be === 'frigate' || detected && hasFrigate);   // live picture: a Frigate entity uses Frigate's go2rtc whatever the recorder; backend: ha = no Frigate at all
   // recorder engine: frigate | reolink (the HA Reolink integration: SD card / NVR recordings) | ha (live only)
@@ -802,8 +806,14 @@ class FastCameraCard extends HTMLElement {
   set hass(h) { const first = !this._hass; this._hass = h; if (first && this.isConnected) this._start(); if (!first && this._noFrigate && this.isConnected) this._frigRecheck(h); if (this._ctls) this._ctlUi(); if (this._popK) this._popSync(); }
   // "Frigate is not installed" is never final while HA starts: right after a restart config.components is not complete yet.
   // Frigate shows up → resolve again (live, timeline); HA finished starting without it → the error (until then: the loading bar)
-  _frigRecheck(h) { const cs = h.config?.components; if (!cs || cs.includes('frigate')) { this._reResolve(); return; }
+  _frigRecheck(h) { if (fccAuto(h, this.c).hasFrigate) { this._reResolve(); return; }
     if (this._frigWait && h.config?.state === 'RUNNING') { this._frigWait = false; this._startSub(); } }
+  // while "not installed" shows: ask HA directly (not the page's list, which can stay stale after a restart) after 3, 6, 12 … 60 s, then every minute
+  _frigPoll() { if (this._fpT || !this.isConnected) return; this._fpD = this._fpD || 3000;
+    const go = () => { this._fpT = null; if (!this._noFrigate || !this.isConnected || !this._hass) { this._fpD = 0; return; }
+      fccFrigProbe(this._hass).then(() => { if (!this._noFrigate || !this.isConnected) return; if (FCC_FRIGATE === true) { this._fpD = 0; return this._reResolve(); }
+        this._fpD = Math.min(this._fpD * 2, 60000); this._frigPoll(); }); };
+    this._fpT = setTimeout(go, this._fpD); }
   _reResolve() { this._stopAll(); this._kind = null; this._frigWait = false; this._setOff(false); this.box.classList.add('wait'); this._start(); }
   static getConfigElement() { return document.createElement('fast-camera-card-editor'); }
   static getStubConfig(hass) { return { entity: Object.keys(hass?.states || {}).find(k => k.startsWith('camera.')) || 'camera.example' }; }
@@ -1250,7 +1260,7 @@ class FastCameraCard extends HTMLElement {
           for (let i = 0; i < d.length; i += 4) t += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
           lum = t / (36 * 255) * ((x1 - x0) * (y1 - y0)) / (o.width * o.height); } } catch (_) { lum = 0.5; }   // unreadable frame: keep the dark pill
       el.classList.toggle('lt', lum < 0.22); } }
-  disconnectedCallback() { if (FCC_BUSY === this) fccBusy(this, false); window.removeEventListener('fcc-busy', this._busy); clearInterval(this._ozIv); if (this._hist) { this._hist = null; this._histUnwait(); removeEventListener('popstate', this._onPop); } document.removeEventListener('visibilitychange', this._vis); this._mq?.removeEventListener?.('change', this._orient); removeEventListener('resize', this._refit); window.visualViewport?.removeEventListener('resize', this._refit); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._vvKey = null; this._vvHls?.destroy(); this._vvHls = null; this._stopAll(); }
+  disconnectedCallback() { clearTimeout(this._fpT); this._fpT = null; if (FCC_BUSY === this) fccBusy(this, false); window.removeEventListener('fcc-busy', this._busy); clearInterval(this._ozIv); if (this._hist) { this._hist = null; this._histUnwait(); removeEventListener('popstate', this._onPop); } document.removeEventListener('visibilitychange', this._vis); this._mq?.removeEventListener?.('change', this._orient); removeEventListener('resize', this._refit); window.visualViewport?.removeEventListener('resize', this._refit); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._vvKey = null; this._vvHls?.destroy(); this._vvHls = null; this._stopAll(); }
 
   _start() { if (!this.c || !this._hass || document.visibilityState !== 'visible') return; if (!this._kind) { this._resolve(); if (this.c.muted === false && this.muted) this._act('mute'); }
     this._snapshot(false); this._startSub(); if (this._wantHd()) this._startHd(); }
@@ -1283,7 +1293,7 @@ class FastCameraCard extends HTMLElement {
   }
   // live HD status: the original with its size when known (Original 2560×1920), or 720p for our server's copy
   _hdGiveUp(why) { clearTimeout(this._hdFirst); console.info(`[fcc] HD: ${why} — staying on SD for 2 min`); this._hdSlowUntil = Date.now() + 120000; this.hd?.stop(); clearInterval(this._hdChk); this._st(); this._ld(); }   // Auto: quietly SD (the status says it); the quality menu forces Original
-  _startSub() { if (this._pb || fccOther(this)) return; if (this._noFrigate) { const hs = this._hass?.config?.state; if (hs && hs !== 'RUNNING') { this._frigWait = true; this._setOff(false); this.box.classList.add('wait'); return; } this._setOff(true, T('noFrigateHint')); this.shadowRoot.querySelector('.off-ov .t1').textContent = T('noFrigate'); return; }
+  _startSub() { if (this._pb || fccOther(this)) return; if (this._noFrigate) { this._frigPoll(); const hs = this._hass?.config?.state; if (hs && hs !== 'RUNNING') { this._frigWait = true; this._setOff(false); this.box.classList.add('wait'); return; } this._setOff(true, T('noFrigateHint')); this.shadowRoot.querySelector('.off-ov .t1').textContent = T('noFrigate'); return; }
     this._st(); this.box.classList.add('wait'); clearTimeout(this._offT);
     this._offT = setTimeout(() => { if (!this.sub?.live) this._setOff(true, T('conn')); }, (this.c.offline_after ?? 9) * 1000);     // no picture after 9 s → "no signal" screen
     clearTimeout(this._ffT); const sub = this.sub;   // still no picture after 20 s (a transport that never starts on this link): restart, next try may take another transport
@@ -1303,7 +1313,7 @@ class FastCameraCard extends HTMLElement {
     if (ms) { const end = Date.now() + ms, tick = () => { const n = Math.ceil((end - Date.now()) / 1000); t2.textContent = n > 0 ? T('reconn').replace('{n}', n) : T('conn'); };
       tick(); this._cd = setInterval(tick, 500); } else t2.textContent = text || '';
     this._snapshot(false); this._offSnap = setInterval(() => this._snapshot(false), 15000); }   // keep the still picture fresh while the stream is down
-  _retryNow() { if (this._noFrigate) return this._reResolve(); clearTimeout(this._rt); clearTimeout(this._ffT); this._fails = 0; this._setOff(true, T('conn')); this.sub.stop(); this._startSub(); }
+  _retryNow() { if (this._noFrigate) { this._setOff(false); this.box.classList.add('wait'); return fccFrigProbe(this._hass).then(() => this._reResolve()); }   /* Retry: HA's own answer first, then everything from the start */ clearTimeout(this._rt); clearTimeout(this._ffT); this._fails = 0; this._setOff(true, T('conn')); this.sub.stop(); this._startSub(); }
   _stopAll() { clearTimeout(this._hdFirst); if (this._talkOn) this._talk(false); clearTimeout(this._rt); clearTimeout(this._offT); clearTimeout(this._ffT); clearInterval(this._cd); clearInterval(this._offSnap); this.sub && this.sub.stop(); this.hd && this.hd.stop(); }
   // loading state: .wait = no live video yet (only the progress bar over the snapshot / skeleton, no spinner), .hdwait = live sub, HD still loading
   _ld() { if (!this.box) return; const live = this.sub?.live || this.hd?.live;
