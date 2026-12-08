@@ -10,18 +10,15 @@
       "single_instance_allowed": "Already configured."
     }
   },
-  "services": {
-    "backup": {
-      "name": "Save a copy",
-      "description": "Saves a copy of the running Fast Camera Card version (it is also saved by itself after every start that works). The last 2 working versions are kept in .fast_camera_backup."
-    },
-    "rollback": {
-      "name": "Roll back",
-      "description": "Puts the previous saved working version of Fast Camera Card back in place of the installed one (when an update starts but works badly).",
-      "fields": {
-        "restart": {
-          "name": "Restart Home Assistant",
-          "description": "Restart right away to run the restored version."
+  "issues": {
+    "restart_required": {
+      "title": "Fast Camera Card: restart required",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Restart Home Assistant",
+            "description": "Fast Camera Card {new} is installed (in place of {old}). Restart Home Assistant to run it."
+          }
         }
       }
     }
