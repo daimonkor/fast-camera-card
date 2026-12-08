@@ -7,6 +7,14 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.33.12 — 08.12.2026
+
+A clearer timeline in live view.
+
+### Changed
+- In live the +10 s and speed (1×) buttons on the timeline are shown disabled, they only work in a recording.
+- −10 s still jumps into the recording.
+
 ## 1.33.11 — 08.12.2026
 
 The timeline date fits on a phone.
