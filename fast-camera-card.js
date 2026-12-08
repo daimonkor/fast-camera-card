@@ -15,7 +15,7 @@ const I18N = {
         ed_snapshot: 'Still picture before video', ed_snapshot_height: 'Still picture height, px (0 = full)', ed_sd_mode: 'SD transport (camera entity)', ed_hd_mode: 'HD transport (camera entity)',
         ed_timeline: 'Recordings timeline', ed_timeline_window: 'Timeline window on open', ed_archive_days: 'Archive depth, days (0 = the whole archive)', ed_events: 'Events gallery', ed_media_limit: 'Events in the gallery',
         ed_ptz: 'PTZ arrows', ed_ptz_zoom: 'Optical zoom ±', ed_double_tap: 'Double tap', ed_pinch_popup: 'Pinch on the tile opens a zoom popup', ed_rotate_fullscreen: 'Landscape phone → fullscreen', ed_muted: 'Start muted', ed_ui_timeout: 'Hide controls after, s (0 = never)',
-        ed_show_name: 'Camera name', ed_show_status: 'HD / SD badge', ed_show_mute: 'Sound button', ed_show_photo: 'Photo button', ed_show_pip: 'Picture-in-picture button', ed_show_fullscreen: 'Fullscreen button', ed_show_menu: '⋮ menu', ed_show_expand: '⋮ Expand', ed_show_events: '⋮ Events', ed_show_zoom: '⋮ Digital zoom', ed_show_quality: '⋮ Quality', ed_show_timeline: 'Recordings timeline', sec_show: 'What to show',
+        ed_show_name: 'Camera name', ed_show_status: 'Resolution badge', ed_show_mute: 'Sound button', ed_show_photo: 'Photo button', ed_show_pip: 'Picture-in-picture button', ed_show_fullscreen: 'Fullscreen button', ed_show_menu: '⋮ menu', ed_show_expand: '⋮ Expand', ed_show_events: '⋮ Events', ed_show_zoom: '⋮ Digital zoom', ed_show_quality: '⋮ Quality', ed_show_timeline: 'Recordings timeline', sec_show: 'What to show',
         ed_instance: 'Frigate instance id (Frigate only)', ed_hide_grace: 'Keep streams after the page is hidden, s', ed_offline_after: '"No signal" after, s', ed_url: 'Direct Frigate URL (unauthenticated, LAN only)',
         sec_video: 'Video (works without Frigate)', sec_frigate: 'Recordings and events — from the recorder', sec_frigate_off: 'Recordings and events — off (no recorder)', sec_controls: 'Controls', sec_advanced: 'Advanced',
         edh_sd: 'camera.xxx (any HA camera) — or, with Frigate: a go2rtc stream name / rtsp://… — empty = automatic', edh_hd: 'same choices — empty = automatic', auto_is: 'now: ',
@@ -33,7 +33,7 @@ const I18N = {
         ed_snapshot: 'Снимок до видео', ed_snapshot_height: 'Высота снимка, px (0 = полный)', ed_sd_mode: 'Транспорт SD (для сущности камеры)', ed_hd_mode: 'Транспорт HD (для сущности камеры)',
         ed_timeline: 'Таймлайн записей', ed_timeline_window: 'Окно таймлайна при открытии', ed_archive_days: 'Глубина архива, дней (0 = весь архив)', ed_events: 'Галерея событий', ed_media_limit: 'Событий в галерее',
         ed_ptz: 'Стрелки PTZ', ed_ptz_zoom: 'Оптический зум ±', ed_double_tap: 'Двойной тап', ed_pinch_popup: 'Щипок по плитке открывает окно зума', ed_rotate_fullscreen: 'Телефон горизонтально → весь экран', ed_muted: 'Без звука при старте', ed_ui_timeout: 'Скрывать кнопки через, с (0 = никогда)',
-        ed_show_name: 'Название камеры', ed_show_status: 'Значок HD / SD', ed_show_mute: 'Кнопка звука', ed_show_photo: 'Кнопка фото', ed_show_pip: 'Кнопка «картинка в картинке»', ed_show_fullscreen: 'Кнопка «весь экран»', ed_show_menu: 'Меню ⋮', ed_show_expand: '⋮ Развернуть', ed_show_events: '⋮ События', ed_show_zoom: '⋮ Цифровой зум', ed_show_quality: '⋮ Качество', ed_show_timeline: 'Таймлайн записей', sec_show: 'Что показывать',
+        ed_show_name: 'Название камеры', ed_show_status: 'Значок разрешения', ed_show_mute: 'Кнопка звука', ed_show_photo: 'Кнопка фото', ed_show_pip: 'Кнопка «картинка в картинке»', ed_show_fullscreen: 'Кнопка «весь экран»', ed_show_menu: 'Меню ⋮', ed_show_expand: '⋮ Развернуть', ed_show_events: '⋮ События', ed_show_zoom: '⋮ Цифровой зум', ed_show_quality: '⋮ Качество', ed_show_timeline: 'Таймлайн записей', sec_show: 'Что показывать',
         ed_instance: 'Instance id интеграции Frigate (только Frigate)', ed_hide_grace: 'Держать потоки после ухода со страницы, с', ed_offline_after: '«Нет сигнала» через, с', ed_url: 'Прямой адрес Frigate (без авторизации, только локалка)',
         sec_video: 'Видео (работает и без Frigate)', sec_frigate: 'Записи и события — из выбранного движка', sec_frigate_off: 'Записи и события — выключены (движка нет)', sec_controls: 'Управление', sec_advanced: 'Дополнительно',
         edh_sd: 'camera.xxx (любая камера HA) — или, с Frigate: имя потока go2rtc / rtsp://… — пусто = автоматически', edh_hd: 'те же варианты — пусто = автоматически', auto_is: 'сейчас: ',
@@ -422,7 +422,7 @@ const FCC_DEFAULTS = {
   offline_after: 9,         // s without a picture → "no signal" screen
   // what is shown — every element can be turned off (timeline / events appear only for a Frigate camera anyway)
   show_name: true,          // camera name on the tile
-  show_status: true,        // HD / SD badge
+  show_status: true,        // resolution badge (bottom corner)
   show_mute: true,          // sound button
   show_photo: true,         // save-photo button
   show_pip: true,           // picture-in-picture button
@@ -981,10 +981,10 @@ class FastCameraCard extends HTMLElement {
       .zoomv{position:absolute;left:8px;bottom:8px;display:flex;flex-direction:column;gap:6px}
       .zoomv button{pointer-events:auto}
       .name{position:absolute;left:8px;bottom:8px;z-index:2;color:#fff;background:#0008;padding:2px 8px;border-radius:10px;font:500 12px Roboto,sans-serif}
-      .ui.on ~ .name{display:none}
-      .st{position:absolute;right:8px;top:8px;z-index:2;color:#fff;font:11px Roboto,sans-serif;background:#0008;padding:1px 6px;border-radius:8px;opacity:.8}
+      .ui.on ~ .name{display:none}.ui.on ~ .st{right:auto;left:8px}   /* tile with controls up: the badge takes the name's corner (zoom ± / PTZ use the right one) */
+      .st{position:absolute;right:8px;bottom:8px;z-index:2;color:#fff;font:11px Roboto,sans-serif;font-variant-numeric:tabular-nums;background:#0008;padding:1px 6px;border-radius:8px;opacity:.8;pointer-events:none}
       .hdtag{display:none}.full .hdtag{display:block}
-      :is(.full,.exp,.zoom) .st{top:56px}   /* open views: under the top button row, not over the exit / close button */
+      :is(.full,.exp,.zoom) .st{right:auto;left:8px;bottom:calc(var(--pnl,0px) + 8px)}   /* open views: bottom-left corner of the picture, just above the timeline (the right corner holds zoom ± and PTZ) */
       .noevents [data-a=media]{display:none}
       ${Object.entries(FCC_SHOW).map(([k, sel]) => `.h-${k} ${sel}`).join(',')}{display:none!important}
       .noptz .pad,.nozoom .oz{display:none}
@@ -1001,7 +1001,7 @@ class FastCameraCard extends HTMLElement {
       @media (pointer:coarse) and (orientation:portrait){ .box.full{--gt:max(30px,env(safe-area-inset-top,0px));--gx:max(4px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))} }
       @media (pointer:coarse) and (orientation:landscape){ .box.full{--gt:max(4px,env(safe-area-inset-top,0px));--gx:max(36px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))} }
       .box.full .bar{top:var(--gt,4px);left:var(--gx,4px);right:var(--gx,4px)}
-      .box.full :is(.menu,.pop){top:calc(42px + var(--gt,4px))} .box.full .menu{right:calc(4px + var(--gx,4px))} .box.full .st{top:calc(52px + var(--gt,4px));right:calc(4px + var(--gx,4px))}
+      .box.full :is(.menu,.pop){top:calc(42px + var(--gt,4px))} .box.full .menu{right:calc(4px + var(--gx,4px))} .box.full .st{left:calc(4px + var(--gs,var(--gx,4px)));bottom:var(--gb,8px)}.box.full:not(.norec):not(.notl) .st{bottom:calc(var(--tlh,72px) + 14px + var(--gb,0px))}
       @media (pointer:coarse){ .box.full{--gb:max(32px,env(safe-area-inset-bottom,0px));--gs:max(20px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))}
         .full .tl{bottom:var(--gb);left:var(--gs);right:var(--gs)}
         .full:not(.norec):not(.notl) :is(.pad,.oz,.tkb){bottom:calc(var(--tlh,72px) + 14px + var(--gb))}
@@ -1176,7 +1176,7 @@ class FastCameraCard extends HTMLElement {
       if (g === 'close') this._closeMedia(); else if (g === 'back') this._closeView(); else if (g === 'reload') this._loadEvents(); }));
     [this.gal, this.view].forEach(el => ['pointerdown','pointerup','pointermove','dblclick','wheel'].forEach(t => el.addEventListener(t, e => e.stopPropagation())));
     this._gestures();
-    this.pbV = $('video.pbv'); this.pbQ = $('video.pbq'); this.trk = $('.trk');
+    this.pbV = $('video.pbv'); this.pbQ = $('video.pbq'); for (const v of [this.subV, this.hdV, this.pbV, this.pbQ]) for (const e of ['resize', 'playing', 'emptied']) v.addEventListener(e, () => this._st()); this.trk = $('.trk');
     { const ec = $('.evc'); ['pointerdown', 'pointerup', 'dblclick'].forEach(n => ec.addEventListener(n, e => e.stopPropagation())); }
     { const lg = $('.lgd'); ['pointerdown', 'pointerup', 'dblclick'].forEach(n => lg.addEventListener(n, e => e.stopPropagation()));
       lg.addEventListener('click', e => { e.stopPropagation(); const b = e.composedPath().find(x => x.dataset?.k); if (!b) return; const off = this._evOff();
@@ -1243,13 +1243,13 @@ class FastCameraCard extends HTMLElement {
   // (otherwise HD plays in slow motion, stalls and restarts). Retried after 2 minutes.
   _startHd() {
     if (!this.hd || this._noFrigate || this._pb || fccOther(this)) return;   // a recording is on screen: live stays off (it would eat the link the recording needs)
-    if (this._qual === 'sd') { this._st(this.isFull ? 'SD' : ''); this._ld(); return; }
-    if (this._qual === 'auto' && this.c.slow_link && this._hdSlowUntil > Date.now()) { this._st('SD'); this._ld(); return; }
+    if (this._qual === 'sd') { this._st(); this._ld(); return; }
+    if (this._qual === 'auto' && this.c.slow_link && this._hdSlowUntil > Date.now()) { this._st(); this._ld(); return; }
     // a camera reached through HA (no Frigate): HD waits for the SD picture — both at once overload HA and the link, and SD took 30 s
     if (this.hd instanceof ChainStream && this._qual === 'auto' && this.sub && !this.sub.live) { this._hdAfterSub = true; this._ld(); return; }
     this._hdAfterSub = false;
     if (!this.sub?.live) this._snapshot(true);
-    this._st(T('qorig') + '…'); this.hdV.muted = this.muted; this.hd.start(this.hdSrc, () => { clearTimeout(this._hdFirst); this._st(this._hdLbl()); }, this._qual === '720' ? 'copy' : 'full');   // Auto and Original: the original (WebRTC → HLS); the server's 720p copy only when chosen — on HA's 2 cores it does not keep up with a 2560×1920 main stream   // HD chosen = the original, never a copy; 720p chosen = our server's copy this._ld();
+    this._st(); this.hdV.muted = this.muted; this.hd.start(this.hdSrc, () => { clearTimeout(this._hdFirst); this._st(); }, this._qual === '720' ? 'copy' : 'full');   // Auto and Original: the original (WebRTC → HLS); the server's 720p copy only when chosen — on HA's 2 cores it does not keep up with a 2560×1920 main stream   // HD chosen = the original, never a copy; 720p chosen = our server's copy this._ld();
     // Auto: HD that shows no frame in 12 s (a heavy main stream over 4G: WebRTC finds no route, HLS of 2560×1920 does not get
     // through) is dropped for 2 min — the picture stays SD, the loading bar goes, a toast says why; the quality button forces HD
     clearTimeout(this._hdFirst); const hd = this.hd;
@@ -1263,20 +1263,19 @@ class FastCameraCard extends HTMLElement {
       bad = r < 0.85 ? bad + 1 : 0;
       if (bad >= 3) { clearInterval(this._hdChk); this._hdSlowUntil = Date.now() + 120000;
         console.info(`fast-camera-card: HD too slow for this link (${r.toFixed(2)}× real time) — staying on sub-stream`);
-        this.hd.stop(); this._st('SD'); this._ld(); }
+        this.hd.stop(); this._st(); this._ld(); }
     }, 1000);
   }
   // live HD status: the original with its size when known (Original 2560×1920), or 720p for our server's copy
-  _hdLbl() { if (this.hd?.kind?.startsWith('light')) return '720p'; const v = this.hdV; return T('qorig') + (v.videoWidth ? ` ${v.videoWidth}×${v.videoHeight}` : ''); }
-  _hdGiveUp(why) { clearTimeout(this._hdFirst); console.info(`[fcc] HD: ${why} — staying on SD for 2 min`); this._hdSlowUntil = Date.now() + 120000; this.hd?.stop(); clearInterval(this._hdChk); this._st('SD'); this._ld(); }   // Auto: quietly SD (the status says it); the quality menu forces Original
+  _hdGiveUp(why) { clearTimeout(this._hdFirst); console.info(`[fcc] HD: ${why} — staying on SD for 2 min`); this._hdSlowUntil = Date.now() + 120000; this.hd?.stop(); clearInterval(this._hdChk); this._st(); this._ld(); }   // Auto: quietly SD (the status says it); the quality menu forces Original
   _startSub() { if (this._pb || fccOther(this)) return; if (this._noFrigate) { this._setOff(true, T('noFrigateHint')); this.shadowRoot.querySelector('.off-ov .t1').textContent = T('noFrigate'); return; }
-    this._st(''); this.box.classList.add('wait'); clearTimeout(this._offT);
+    this._st(); this.box.classList.add('wait'); clearTimeout(this._offT);
     this._offT = setTimeout(() => { if (!this.sub?.live) this._setOff(true, T('conn')); }, (this.c.offline_after ?? 9) * 1000);     // no picture after 9 s → "no signal" screen
     clearTimeout(this._ffT); const sub = this.sub;   // still no picture after 20 s (a transport that never starts on this link): restart, next try may take another transport
     this._ffT = setTimeout(() => { if (this.sub !== sub || sub.live || this._pb) return;   // a chain of transports has its own steps (6 + 10 + 15 s) console.warn('fast-camera-card: no picture in 20 s —', this.subSrc, sub.kind || '');
       if (sub instanceof LightStream && sub.cur === sub) LightStream.badUntil = Date.now() + 600000;   // the light copy never started here: the camera's own stream for 10 min
       sub.stop(); this._subFailed(); }, sub instanceof ChainStream ? 40000 : 20000);
-    this.sub.start(this.subSrc, () => { clearTimeout(this._ffT); this._st(''); this._fails = 0; this._setOff(false);
+    this.sub.start(this.subSrc, () => { clearTimeout(this._ffT); this._st(); this._fails = 0; this._setOff(false);
       if (this._hdAfterSub) { this._hdAfterSub = false; if (this._wantHd() && !this.hd?.live) this._startHd(); } }); }
   // sub-stream dropped / failed: retry with back-off (0.5, 1, 2, 4, 8, 15 s…); from the 3rd failure in a row show the "no signal" screen
   _subFailed() { if ((document.visibilityState !== 'visible' && !this._inPip()) || !this.isConnected) return;
@@ -1293,8 +1292,10 @@ class FastCameraCard extends HTMLElement {
   _stopAll() { clearTimeout(this._hdFirst); if (this._talkOn) this._talk(false); clearTimeout(this._rt); clearTimeout(this._offT); clearTimeout(this._ffT); clearInterval(this._cd); clearInterval(this._offSnap); this.sub && this.sub.stop(); this.hd && this.hd.stop(); }
   // loading state: .wait = no live video yet (only the progress bar over the snapshot / skeleton, no spinner), .hdwait = live sub, HD still loading
   _ld() { if (!this.box) return; const live = this.sub?.live || this.hd?.live;
-    this.box.classList.toggle('wait', !live); this.box.classList.toggle('hdwait', false); }   // HD loading over a live SD picture: only the status text ("Original…"), no progress bar over a picture that plays   // always a boolean: toggle(x, undefined) would flip
-  _st(t) { this.st.textContent = t; this.st.style.display = t ? '' : 'none'; }
+    this.box.classList.toggle('wait', !live); this.box.classList.toggle('hdwait', false); this._st(); }   // HD loading over a live SD picture: only the status text ("Original…"), no progress bar over a picture that plays   // always a boolean: toggle(x, undefined) would flip
+  // the badge: only the resolution of the picture that plays now (live SD / original / server copy / recording), at the bottom; empty while nothing plays
+  _st() { if (!this.st) return; const v = this._curVideo(), on = v?.videoWidth && !(this._pb ? !this._pbSt?.frame : !(this.sub?.live || this.hd?.live)), t = on ? `${v.videoWidth}×${v.videoHeight}` : '';
+    if (this.st.textContent !== t) this.st.textContent = t; this.st.style.display = t ? '' : 'none'; }
   _snapshot(full) {
     if (!full && !this.c.snapshot) return;   // snapshot: false → live video only
     const H = this.c.snapshot_height ? `height=${this.c.snapshot_height}&` : '';
@@ -1521,7 +1522,7 @@ class FastCameraCard extends HTMLElement {
     } catch (e) { console.warn('fast-camera-card pip', e); this._toast(T('error') + ': ' + (e.message || e)); } }
   _pipStart() { this._pipHd = true; this._msOn(); if (!this._pb && this._wantHd() && !this.hd?.live) this._startHd(); this._pipSync(); }
   _pipEnd() { this._pipHd = false; this._msOff(); clearInterval(this._pipIv); this._pipIv = null;
-    if (!this._pb && !this._wantHd()) { clearInterval(this._hdChk); this.hd?.stop(); this._st(''); this._ld(); }
+    if (!this._pb && !this._wantHd()) { clearInterval(this._hdChk); this.hd?.stop(); this._st(); this._ld(); }
     if (document.visibilityState !== 'visible') this._vis(); }
   // native PiP window (Android / desktop Chrome, Safari): the browser draws its own buttons from Media Session — pause / play and the microphone (talk)
   _msOn() { const ms = navigator.mediaSession; if (!ms) return; const set = (a, f) => { try { ms.setActionHandler(a, f); } catch (_) {} };
@@ -1676,7 +1677,7 @@ class FastCameraCard extends HTMLElement {
     if (this._wantHd()) { this._hdSlowUntil = 0; this.hd?.stop(); this._startHd(); }   // the chosen quality may need another way (original / our 720p copy)
     else { if (this.shadowRoot.pictureInPictureElement === this.hdV) { this._pipSwap = true; Promise.resolve(this.subV.requestPictureInPicture()).catch(() => {}).finally(() => { this._pipSwap = false; this.hd?.stop(); }); }   // SD: the PiP window moves to the sub-stream first (stop() would blank it)
       else this.hd?.stop();
-      clearInterval(this._hdChk); this._st(this.isFull ? 'SD' : ''); this._ld(); }
+      clearInterval(this._hdChk); this._st(); this._ld(); }
     this._pipSync(); }
   get isFull() { return this.mode === 'full' || this.mode === 'exp' || this.mode === 'zoom'; }
   // the tile keeps its place while the picture is open elsewhere: the card's height is held and a dimmed still of the last frame stays in it
@@ -1740,7 +1741,7 @@ class FastCameraCard extends HTMLElement {
     this._tinyChk();
     if (m === 'tile' && this._pb) this._goLive(true);
     if (m !== 'tile' && prev === 'tile') this._tlLoad();
-    if (m === 'tile') { this._qReset(); clearInterval(this._hdChk); clearInterval(this._tlIv); if (!this._wantHd()) this.hd?.stop(); /* HD in picture-in-picture keeps going */ this._st(''); this._ld(); document.removeEventListener('keydown', this._esc || (() => {})); return; }
+    if (m === 'tile') { this._qReset(); clearInterval(this._hdChk); clearInterval(this._tlIv); if (!this._wantHd()) this.hd?.stop(); /* HD in picture-in-picture keeps going */ this._st(); this._ld(); document.removeEventListener('keydown', this._esc || (() => {})); return; }
     this._esc = this._esc || (e => { if (e.key !== 'Escape') return; if (this.view.classList.contains('on')) this._closeView(); else if (this.gal.classList.contains('on')) this._closeMedia(); else this._setMode('tile'); }); document.addEventListener('keydown', this._esc);
     if (prev === 'tile' && !this.hd?.live) this._startHd();   // sub keeps playing until HD has a frame (forced HD is already on)
   }
@@ -1944,7 +1945,7 @@ class FastCameraCard extends HTMLElement {
         try { c.width = w; c.height = h; c.getContext('2d').drawImage(el, 0, 0); return true; } catch (_) { return false; } };
       const ok = [this.img, this.hdV, this.subV].some(el => (el.tagName !== 'VIDEO' || el.readyState >= 2) && draw(el));   // the snapshot image first (no video readback)
       this.box.classList.toggle('pbfz', ok); this.box.classList.toggle('pbdim', ok); }
-    if (!this._pb) { this._stopAll(); clearInterval(this._hdChk); this._st('');   /* the live status ("Original 2560×1920") does not describe a recording */ fccBusy(this, true); if (this._snapI) { const i = this._snapI; this._snapI = null; i.onload = null; i.src = ''; }   // a full-size picture still downloading competes with the recording
+    if (!this._pb) { this._stopAll(); clearInterval(this._hdChk); this._st();   /* the live status ("Original 2560×1920") does not describe a recording */ fccBusy(this, true); if (this._snapI) { const i = this._snapI; this._snapI = null; i.onload = null; i.src = ''; }   // a full-size picture still downloading competes with the recording
       this.box.classList.add('pb'); this._setOff(false); if (this._popK) this._pop(null); }
     this._pb = { t0: this.eng?.starter ? t : Math.floor(t) }; this._audio(); this._tlHead(); if (!pre) this.box.classList.add('wait'); this._showUi(this._tlDragging());   // pinned only while a finger is on the timeline; a ready next piece: no spinner flash
     const fmt = x => new Date(x * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + (new Date(x * 1000).toDateString() !== new Date().toDateString() ? ' · ' + fullDate(x) : '');

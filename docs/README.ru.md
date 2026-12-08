@@ -204,7 +204,7 @@ controls:
 | **Что показывать** | | |
 | `show_mute`, `show_photo`, `show_pip`, `show_fullscreen` | `true` | Кнопки верхней панели |
 | `show_menu`, `show_expand`, `show_zoom`, `show_quality`, `show_events` | `true` | Меню ⋮ и его пункты; пустое ⋮ прячется само |
-| `show_name`, `show_status`, `show_timeline` | `true` | Имя камеры, значок HD / SD, таймлайн |
+| `show_name`, `show_status`, `show_timeline` | `true` | Имя камеры, значок разрешения (внизу, размер картинки, которая играет сейчас), таймлайн |
 | **Поведение** | | |
 | `double_tap` | `expand` | `expand` (то же окно, что по щипку, с таймлайном), `fullscreen` или `none` |
 | `pinch_popup` | `true` | Щипок по плитке открывает попап с зумом |

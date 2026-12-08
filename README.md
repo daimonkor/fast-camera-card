@@ -209,7 +209,7 @@ Entities that report no state (a Reolink siren, buttons, scripts) are lit by the
 | **What to show** | | |
 | `show_mute`, `show_photo`, `show_pip`, `show_fullscreen` | `true` | Top bar buttons |
 | `show_menu`, `show_expand`, `show_zoom`, `show_quality`, `show_events` | `true` | The ⋮ menu and its items; ⋮ hides itself when empty |
-| `show_name`, `show_status`, `show_timeline` | `true` | Camera name, HD / SD badge, timeline |
+| `show_name`, `show_status`, `show_timeline` | `true` | Camera name, resolution badge (bottom corner, the size of the picture that plays now), timeline |
 | **Behaviour** | | |
 | `double_tap` | `expand` | `expand` (the popup a pinch opens, with the timeline), `fullscreen` or `none` |
 | `pinch_popup` | `true` | Pinch on the tile opens a zoom popup |
