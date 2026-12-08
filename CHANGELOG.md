@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.33.14 — 08.12.2026
+
+Cameras come back by themselves after a Home Assistant restart.
+
+### Fixed
+- After an HA restart cameras no longer get stuck on "The Frigate integration is not installed": the card waits while HA starts, picks Frigate up as soon as it loads, and Retry checks again.
+
 ## 1.33.13 — 08.12.2026
 
 The desktop popup fits the picture.
