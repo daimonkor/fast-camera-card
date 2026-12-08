@@ -799,7 +799,12 @@ class FastCameraCard extends HTMLElement {
     if (!this.shadowRoot) this._build();
     if (this.isConnected && this._hass) { this._stopAll(); this._start(); }
   }
-  set hass(h) { const first = !this._hass; this._hass = h; if (first && this.isConnected) this._start(); if (this._ctls) this._ctlUi(); if (this._popK) this._popSync(); }
+  set hass(h) { const first = !this._hass; this._hass = h; if (first && this.isConnected) this._start(); if (!first && this._noFrigate && this.isConnected) this._frigRecheck(h); if (this._ctls) this._ctlUi(); if (this._popK) this._popSync(); }
+  // "Frigate is not installed" is never final while HA starts: right after a restart config.components is not complete yet.
+  // Frigate shows up → resolve again (live, timeline); HA finished starting without it → the error (until then: the loading bar)
+  _frigRecheck(h) { const cs = h.config?.components; if (!cs || cs.includes('frigate')) { this._reResolve(); return; }
+    if (this._frigWait && h.config?.state === 'RUNNING') { this._frigWait = false; this._startSub(); } }
+  _reResolve() { this._stopAll(); this._kind = null; this._frigWait = false; this._setOff(false); this.box.classList.add('wait'); this._start(); }
   static getConfigElement() { return document.createElement('fast-camera-card-editor'); }
   static getStubConfig(hass) { return { entity: Object.keys(hass?.states || {}).find(k => k.startsWith('camera.')) || 'camera.example' }; }
 
@@ -1269,7 +1274,7 @@ class FastCameraCard extends HTMLElement {
   }
   // live HD status: the original with its size when known (Original 2560×1920), or 720p for our server's copy
   _hdGiveUp(why) { clearTimeout(this._hdFirst); console.info(`[fcc] HD: ${why} — staying on SD for 2 min`); this._hdSlowUntil = Date.now() + 120000; this.hd?.stop(); clearInterval(this._hdChk); this._st(); this._ld(); }   // Auto: quietly SD (the status says it); the quality menu forces Original
-  _startSub() { if (this._pb || fccOther(this)) return; if (this._noFrigate) { this._setOff(true, T('noFrigateHint')); this.shadowRoot.querySelector('.off-ov .t1').textContent = T('noFrigate'); return; }
+  _startSub() { if (this._pb || fccOther(this)) return; if (this._noFrigate) { const hs = this._hass?.config?.state; if (hs && hs !== 'RUNNING') { this._frigWait = true; this._setOff(false); this.box.classList.add('wait'); return; } this._setOff(true, T('noFrigateHint')); this.shadowRoot.querySelector('.off-ov .t1').textContent = T('noFrigate'); return; }
     this._st(); this.box.classList.add('wait'); clearTimeout(this._offT);
     this._offT = setTimeout(() => { if (!this.sub?.live) this._setOff(true, T('conn')); }, (this.c.offline_after ?? 9) * 1000);     // no picture after 9 s → "no signal" screen
     clearTimeout(this._ffT); const sub = this.sub;   // still no picture after 20 s (a transport that never starts on this link): restart, next try may take another transport
@@ -1285,11 +1290,11 @@ class FastCameraCard extends HTMLElement {
     clearTimeout(this._rt); this._rt = setTimeout(() => this._startSub(), ms); }
   _setOff(on, text, ms) { const b = this.box, t2 = this.shadowRoot.querySelector('.off-ov .t2');
     clearInterval(this._cd); clearInterval(this._offSnap);
-    b.classList.toggle('off', !!on); if (!on) return;
+    b.classList.toggle('off', !!on); if (!on) return; this.shadowRoot.querySelector('.off-ov .t1').textContent = T('noSignal');
     if (ms) { const end = Date.now() + ms, tick = () => { const n = Math.ceil((end - Date.now()) / 1000); t2.textContent = n > 0 ? T('reconn').replace('{n}', n) : T('conn'); };
       tick(); this._cd = setInterval(tick, 500); } else t2.textContent = text || '';
     this._snapshot(false); this._offSnap = setInterval(() => this._snapshot(false), 15000); }   // keep the still picture fresh while the stream is down
-  _retryNow() { clearTimeout(this._rt); clearTimeout(this._ffT); this._fails = 0; this._setOff(true, T('conn')); this.sub.stop(); this._startSub(); }
+  _retryNow() { if (this._noFrigate) return this._reResolve(); clearTimeout(this._rt); clearTimeout(this._ffT); this._fails = 0; this._setOff(true, T('conn')); this.sub.stop(); this._startSub(); }
   _stopAll() { clearTimeout(this._hdFirst); if (this._talkOn) this._talk(false); clearTimeout(this._rt); clearTimeout(this._offT); clearTimeout(this._ffT); clearInterval(this._cd); clearInterval(this._offSnap); this.sub && this.sub.stop(); this.hd && this.hd.stop(); }
   // loading state: .wait = no live video yet (only the progress bar over the snapshot / skeleton, no spinner), .hdwait = live sub, HD still loading
   _ld() { if (!this.box) return; const live = this.sub?.live || this.hd?.live;
