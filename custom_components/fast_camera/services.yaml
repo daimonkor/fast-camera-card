@@ -1,7 +1,0 @@
-backup:
-rollback:
-  fields:
-    restart:
-      default: false
-      selector:
-        boolean:

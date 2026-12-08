@@ -254,11 +254,11 @@ It is part of the Fast Camera Card integration (see Quick start): nothing extra 
 
 Load: only the quality being watched is encoded (another one starts when the player switches), at twice real time after a quick start, at low priority so Home Assistant itself stays responsive; the encoder stops once it is 30 s ahead of the viewer, and on HD nothing is encoded. At most 3 recording streams and 2 live streams run at once; a stream nobody watches stops after 30 s.
 
-## A bad update rolls itself back
+## Updates with a backup, like add-ons
 
-After every Home Assistant start where the integration works, it saves a copy of itself (the card inside included) to `<config>/.fast_camera_backup/`, the last 2 working versions. If a new version does not start (an error in its code, files of different versions after a half-finished download), the integration puts the newest saved working version back in `custom_components/fast_camera`, runs it straight away when it can (otherwise after a restart) and tells you in a notification. The broken files stay in `.fast_camera_backup/replaced/` for a look. HACS will offer the update again; install it once a fixed version is out.
+The integration has its own update entity, **Fast Camera Card** (Settings → Updates). Its update dialog has Home Assistant's **Create backup** switch, the same as add-ons and ESPHome have. With it on, Home Assistant makes a backup before the update (Settings → System → Backups: Home Assistant settings with `custom_components`, without the database and add-ons, so it is quick; the newest such backup is kept), then installs the new version: through HACS when HACS manages the integration, otherwise straight from the GitHub release. Then restart Home Assistant (a repair offers it). To go back, restore that backup in Settings → System → Backups.
 
-If an update starts but works badly, go back by hand: **Developer tools → Actions → `fast_camera.rollback`** (tick *restart* to restart Home Assistant right away). `fast_camera.backup` saves a copy of the running version now. Copies exist from version 1.33.15 on.
+HACS's own update entry for this repository is hidden, so the update is not listed twice; it comes back if the integration is removed.
 
 ## Frigate: how the card talks to it, and safe setup
 

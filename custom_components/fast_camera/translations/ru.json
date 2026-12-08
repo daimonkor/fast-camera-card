@@ -10,18 +10,15 @@
       "single_instance_allowed": "Уже настроено."
     }
   },
-  "services": {
-    "backup": {
-      "name": "Сохранить копию",
-      "description": "Сохраняет копию работающей версии Fast Camera Card (она и так сохраняется сама после каждого удачного запуска). Хранятся 2 последние рабочие версии в .fast_camera_backup."
-    },
-    "rollback": {
-      "name": "Откатить",
-      "description": "Возвращает предыдущую сохранённую рабочую версию Fast Camera Card вместо установленной (если обновление запускается, но работает плохо).",
-      "fields": {
-        "restart": {
-          "name": "Перезапустить Home Assistant",
-          "description": "Сразу перезапустить, чтобы заработала возвращённая версия."
+  "issues": {
+    "restart_required": {
+      "title": "Fast Camera Card: нужен перезапуск",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Перезапустить Home Assistant",
+            "description": "Установлен Fast Camera Card {new} (вместо {old}). Перезапустите Home Assistant, чтобы он заработал."
+          }
         }
       }
     }
