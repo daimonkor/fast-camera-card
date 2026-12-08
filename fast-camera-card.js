@@ -928,17 +928,12 @@ class FastCameraCard extends HTMLElement {
       .wait .ld,.hdwait .ld{opacity:1}
       .pb .stage img,.pb video.sub,.pb video.hd{visibility:hidden}   /* recording mode: the live picture must not show through */
       .pbt{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;display:none;max-width:90%;padding:7px 14px;border-radius:16px;background:#000b;text-align:center;color:#fff;font:600 14px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
-      .pb .ld .sp{display:none}
       canvas.pbf{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:3;display:none;pointer-events:none}.pbfz canvas.pbf{display:block}.pbdim canvas.pbf{filter:brightness(.4) blur(3px)}
       .pb .pbt{display:block}.pb:not(.wait) .pbt:not(.msg){display:none}
-      .ld .sp{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;box-sizing:border-box;border-radius:50%;border:3px solid #ffffff26;border-top-color:#03a9f4;border-right-color:#03a9f4aa;animation:fcc-spin .8s linear infinite;filter:drop-shadow(0 0 8px #03a9f4aa)}
-      .hasimg .ld .sp{left:50%;top:auto;bottom:12px;margin:0 0 0 -11px;width:22px;height:22px;border-width:2px}   /* bottom centre: the corners hold the zoom ± (right) and the PTZ pad (left) */
-      .box:not(.wait) .ld .sp{display:none}
       .ld .pg{position:absolute;left:0;right:0;bottom:0;height:3px;overflow:hidden}
       .ld .pg::before{content:'';position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,transparent,#03a9f4,transparent);animation:fcc-bar 1.1s ease-in-out infinite}
       .tmr{display:none}   /* the hide-timer bar was distracting */
       @keyframes fcc-tmr{from{width:100%}to{width:0}}
-      @keyframes fcc-spin{to{transform:rotate(360deg)}}
       @keyframes fcc-bar{from{left:-40%}to{left:100%}}
       @keyframes fcc-sh{from{background-position:100% 0}to{background-position:0 0}}
       .ui{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .2s}
@@ -1108,7 +1103,7 @@ class FastCameraCard extends HTMLElement {
     </style>
     <div class="back"></div><ha-card><img class="ghost" alt=""><div class="held-ic"><ha-icon icon="mdi:arrow-expand"></ha-icon><span>${T('opened')}</span></div><div class="box">
       <div class="stage"><img><video class="sub" muted playsinline poster="${NOPOSTER}"></video><video class="hd" muted playsinline poster="${NOPOSTER}"></video><canvas class="pbf"></canvas><video class="pbv" muted playsinline poster="${NOPOSTER}"></video><video class="pbq" muted playsinline poster="${NOPOSTER}"></video></div>
-      <div class="ld"><div class="sp"></div><div class="pg"></div></div><div class="pbt"></div>
+      <div class="ld"><div class="pg"></div></div><div class="pbt"></div>
       <div class="off-ov"><div class="ic"><ha-icon icon="mdi:video-off-outline"></ha-icon></div><div class="t1">${T('noSignal')}</div><div class="t2"></div><button data-a="retry"><ha-icon icon="mdi:refresh"></ha-icon>&nbsp;${T('retry')}</button></div>
       <div class="tb"></div>
       <div class="ui"><div class="tmr"></div><button class="cpp" data-t="pp"><ha-icon icon="mdi:pause"></ha-icon></button>
@@ -1296,7 +1291,7 @@ class FastCameraCard extends HTMLElement {
     this._snapshot(false); this._offSnap = setInterval(() => this._snapshot(false), 15000); }   // keep the still picture fresh while the stream is down
   _retryNow() { clearTimeout(this._rt); clearTimeout(this._ffT); this._fails = 0; this._setOff(true, T('conn')); this.sub.stop(); this._startSub(); }
   _stopAll() { clearTimeout(this._hdFirst); if (this._talkOn) this._talk(false); clearTimeout(this._rt); clearTimeout(this._offT); clearTimeout(this._ffT); clearInterval(this._cd); clearInterval(this._offSnap); this.sub && this.sub.stop(); this.hd && this.hd.stop(); }
-  // loading state: .wait = no live video yet (spinner + progress bar over the snapshot / skeleton), .hdwait = live sub, HD still loading
+  // loading state: .wait = no live video yet (only the progress bar over the snapshot / skeleton, no spinner), .hdwait = live sub, HD still loading
   _ld() { if (!this.box) return; const live = this.sub?.live || this.hd?.live;
     this.box.classList.toggle('wait', !live); this.box.classList.toggle('hdwait', false); }   // HD loading over a live SD picture: only the status text ("Original…"), no progress bar over a picture that plays   // always a boolean: toggle(x, undefined) would flip
   _st(t) { this.st.textContent = t; this.st.style.display = t ? '' : 'none'; }
@@ -2033,7 +2028,7 @@ class FastCameraCard extends HTMLElement {
       const b = v.buffered, cp = this._pbCur, len = cp?.map?.reduce((x, m) => x + m[2], 0) || 0;
       if (!this._pbNext && v.duration > 0 && b.length && b.end(b.length - 1) >= v.duration - 0.3 && (!cp?.live || cp.fin || v.currentTime > len - 15)) this._pbPre(k, endW()); };   // light stream: once HA has encoded it all
     // a stall on a slow link: the link estimate drops below this level and, in Auto / SD, the rest plays in a lighter level from here
-    v.onwaiting = () => { if (this._pbKey !== k) return; clearTimeout(this._wT); this._wT = setTimeout(() => this._stallLbl(k, v), 1000);   // a stall over 1 s: spinner + why (whatever caused it: a quality switch, the link, the camera)
+    v.onwaiting = () => { if (this._pbKey !== k) return; clearTimeout(this._wT); this._wT = setTimeout(() => this._stallLbl(k, v), 1000);   // a stall over 1 s: the loading bar + why (whatever caused it: a quality switch, the link, the camera)
       if (!this._pbSt?.frame || !this._tcLv || this._qMode() === 'hd' || this._pbCur?.abr) return; clearTimeout(this._stallT);   // (the multi-quality player steps down itself)
       this._stallT = setTimeout(() => { if (this._pbKey !== k || v.readyState >= 3 || v.paused || v.ended) return; const cur = this._pbCur?.lv || 'hd'; if (cur === 'sub') return;   // the camera's sub-stream file: nothing lighter to step down to
         fccBwSet(Math.min(fccBw() ?? Infinity, FCC_LV[cur] * 1000) * 0.4); if (this._lvFor() !== cur) { this._pqUi(); this._seek(this._pbNow() ?? this._pb.t0, true); } }, 2000); };
@@ -2064,7 +2059,7 @@ class FastCameraCard extends HTMLElement {
       const prev = this._pbCur; this._pbCur = pb; if (prev && prev !== pb) this.eng.drop(prev);
       const k2 = this._pbKey = {}; this._pbSt = { k: k2, t: Math.round(this._pbNow() ?? t0), at: performance.now(), frame: performance.now() };
       this._pb.map = pb.map; const l = pb.map?.[pb.map.length - 1]; this._pqUi(); this._audio(); this._pbRun(k2, q, l ? l[0] + l[2] : null, end); }; }
-  // a stall while playing: the spinner and what is slow (the camera sends / the download at N KB/s), updated until it plays again
+  // a stall while playing: the loading bar and what is slow (the camera sends / the download at N KB/s), updated until it plays again
   _stallLbl(k, v) { if (this._pbKey !== k || !this._pbSt?.frame || v.readyState >= 3 || v.paused || v.ended) return;   /* (before the first frame the tap's own label runs) */ const at = performance.now() - 1000; this._lblRank = -1; this.box.classList.add('wait');
     const up = () => { if (this._pbKey !== k || v.readyState >= 3 || v.paused) { clearInterval(this._wI); if (this._pbKey === k) this.box.classList.remove('wait'); return; }
       if (!this.shadowRoot.querySelector('.pbt').classList.contains('msg')) this._lblSet(this._waitTxt()); this._hdCheck(k, at); };
