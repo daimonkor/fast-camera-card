@@ -7,6 +7,15 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.33.18 — 08.12.2026
+
+Updates with a backup, like add-ons.
+
+### Changed
+- Fast Camera Card has its own update entry with Home Assistant's "Create backup" switch, the same as add-ons and ESPHome. With it on, Home Assistant makes its own backup (Settings → System → Backups) before installing the new version through HACS (or from GitHub without HACS). To go back, restore that backup.
+- HACS's own update entry for Fast Camera Card is hidden, so the update is not listed twice.
+- The integration's own copies and rollback from 1.33.15 are removed (their folder is deleted on start).
+
 ## 1.33.17 — 08.12.2026
 
 Cameras recover from an HA restart without reloading the page.
