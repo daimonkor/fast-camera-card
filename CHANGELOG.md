@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.33.9 — 08.12.2026
+
+A calmer loading look: only the thin bar, no spinner.
+
+### Changed
+- While a camera or a recording loads, only the thin moving bar at the bottom of the picture shows; the round spinner is gone. The label that says why a recording is slow (camera sends / downloading · KB/s) stays.
+
 ## 1.33.8 — 07.12.2026
 
 The Fast Camera server works with any recording, not only Frigate.
