@@ -185,11 +185,14 @@ class FastCameraUpdate(UpdateEntity):
         tag = f"v{_plain(version)}" if version else None
         session = async_get_clientsession(self.hass)
         api = f"https://api.github.com/repos/{REPO}/releases/" + (f"tags/{tag}" if tag else "latest")
-        async with asyncio.timeout(30):
-            r = await session.get(api, headers={"Accept": "application/vnd.github+json"})
-            if r.status != 200:
-                raise HomeAssistantError(f"GitHub: release {tag or 'latest'} not found ({r.status})")
-            rel = await r.json()
+        if self._gh and (tag is None or self._gh.get("tag_name") == tag):
+            rel = self._gh   # the release the entity already knows: no second API call (GitHub limits them per hour)
+        else:
+            async with asyncio.timeout(30):
+                r = await session.get(api, headers={"Accept": "application/vnd.github+json"})
+                if r.status != 200:
+                    raise HomeAssistantError(f"GitHub: release {tag or 'latest'} not found ({r.status})")
+                rel = await r.json()
         url = next((a["browser_download_url"] for a in rel.get("assets", []) if a.get("name") == "fast_camera.zip"), None)
         if not url:
             raise HomeAssistantError(f"release {rel.get('tag_name')} has no fast_camera.zip")
