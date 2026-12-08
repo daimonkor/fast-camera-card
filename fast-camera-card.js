@@ -1176,7 +1176,7 @@ class FastCameraCard extends HTMLElement {
       if (g === 'close') this._closeMedia(); else if (g === 'back') this._closeView(); else if (g === 'reload') this._loadEvents(); }));
     [this.gal, this.view].forEach(el => ['pointerdown','pointerup','pointermove','dblclick','wheel'].forEach(t => el.addEventListener(t, e => e.stopPropagation())));
     this._gestures();
-    this.pbV = $('video.pbv'); this.pbQ = $('video.pbq'); for (const v of [this.subV, this.hdV, this.pbV, this.pbQ]) for (const e of ['resize', 'playing', 'emptied']) v.addEventListener(e, () => this._st()); this.trk = $('.trk');
+    this.pbV = $('video.pbv'); this.pbQ = $('video.pbq'); for (const v of [this.subV, this.hdV, this.pbV, this.pbQ]) for (const e of ['resize', 'playing', 'emptied']) v.addEventListener(e, () => setTimeout(() => this._st()));   /* after the card's own handlers (first frame, live flags) */ this.trk = $('.trk');
     { const ec = $('.evc'); ['pointerdown', 'pointerup', 'dblclick'].forEach(n => ec.addEventListener(n, e => e.stopPropagation())); }
     { const lg = $('.lgd'); ['pointerdown', 'pointerup', 'dblclick'].forEach(n => lg.addEventListener(n, e => e.stopPropagation()));
       lg.addEventListener('click', e => { e.stopPropagation(); const b = e.composedPath().find(x => x.dataset?.k); if (!b) return; const off = this._evOff();
@@ -2059,7 +2059,7 @@ class FastCameraCard extends HTMLElement {
       q.classList.replace('pbq', 'pbv'); q.classList.add('pbnew'); this.pbV = q; this.pbQ = old;
       const prev = this._pbCur; this._pbCur = pb; if (prev && prev !== pb) this.eng.drop(prev);
       const k2 = this._pbKey = {}; this._pbSt = { k: k2, t: Math.round(this._pbNow() ?? t0), at: performance.now(), frame: performance.now() };
-      this._pb.map = pb.map; const l = pb.map?.[pb.map.length - 1]; this._pqUi(); this._audio(); this._pbRun(k2, q, l ? l[0] + l[2] : null, end); }; }
+      this._pb.map = pb.map; const l = pb.map?.[pb.map.length - 1]; this._pqUi(); this._st(); this._audio(); this._pbRun(k2, q, l ? l[0] + l[2] : null, end); }; }
   // a stall while playing: the loading bar and what is slow (the camera sends / the download at N KB/s), updated until it plays again
   _stallLbl(k, v) { if (this._pbKey !== k || !this._pbSt?.frame || v.readyState >= 3 || v.paused || v.ended) return;   /* (before the first frame the tap's own label runs) */ const at = performance.now() - 1000; this._lblRank = -1; this.box.classList.add('wait');
     const up = () => { if (this._pbKey !== k || v.readyState >= 3 || v.paused) { clearInterval(this._wI); if (this._pbKey === k) this.box.classList.remove('wait'); return; }
@@ -2083,7 +2083,7 @@ class FastCameraCard extends HTMLElement {
     const bw = this._kbLast ? this._kbLast * 8000 : fccBw(); if (this._pbSt?.frame && bw && bw >= FCC_LV.hd * 1000 * 1.3) return;   // not started in 5 s: SD whatever the speed; a stall later: only when the link is short of HD's bitrate
     this._qOver = 'sd'; this._abrName = null; this._pqUi(); this._toast(T('hdSlow'), 5000); this._seek((this._pbSt?.frame ? this._pbNow() : this._pbSt?.t) ?? this._pb?.t0, true); }   // in memory only: the saved choice stays HD (fast Wi-Fi later gets HD)
   // one line per tap: tap → segments+signature → hls.js → playlist → first piece → first frame (ms)
-  _pbStat(k) { const st = this._pbSt; if (!st || st.k !== k || st.frame) return; st.frame = performance.now();
+  _pbStat(k) { const st = this._pbSt; if (!st || st.k !== k || st.frame) return; st.frame = performance.now(); this._st();
     if (st.orig && this._pbCur?.lv === 'sub') { let n = 0; const go = () => { if (this._pbKey !== k || this._qMode() !== 'hd') return; if (this._pbNow() == null && n++ < 20) return setTimeout(go, 250);   // (the playhead is known a moment after the first frame)
       console.info('[fcc] recording: SD file plays, the original loads beside it'); this._qSwap('hd'); }; setTimeout(go, 0); }
     const d = x => x == null ? '-' : Math.round(x - st.at); const r = { t: st.t, lv: st.lv, still: d(st.still), segs: d(st.segs), sign: d(st.sign), mod: d(st.mod), manifest: d(st.manifest), frag: d(st.frag), fragKB: st.fragKB, fragS: st.fragS, meta: d(st.meta), frame: d(st.frame), pre: st.pre, hlsjs: st.hlsjs, short: st.short, err: st.err, swapped: st.swapped };
