@@ -7,6 +7,14 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.33.15 — 08.12.2026
+
+A broken update no longer leaves you without cameras.
+
+### Added
+- The integration saves a copy of itself after every start that works (the last 2 versions, in `.fast_camera_backup`). If a new version does not start, it puts the saved one back, runs it and tells you in a notification.
+- `fast_camera.rollback` goes back to the previous saved version by hand (when an update starts but works badly), `fast_camera.backup` saves a copy now.
+
 ## 1.33.14 — 08.12.2026
 
 Cameras come back by themselves after a Home Assistant restart.
