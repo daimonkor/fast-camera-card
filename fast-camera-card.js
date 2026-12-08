@@ -1150,7 +1150,7 @@ class FastCameraCard extends HTMLElement {
     this.card = $('ha-card'); this.box = $('.box'); this.backEl = $('.back'); this.backEl.addEventListener('click', () => { if (this.mode !== 'zoom' && Date.now() - (this._openedAt || 0) > 500) this._setMode('tile'); });  /* Android fires a ghost click right after a double-tap — ignore it */
     this.stage = $('.stage'); this.img = $('.stage img'); this.ui = $('.ui'); this.st = $('.st');
     this.subV = $('video.sub'); this.hdV = $('video.hd');
-    [this.subV, this.hdV].forEach(v => ['resize', 'loadedmetadata'].forEach(n => v.addEventListener(n, () => { if (this.mode === 'exp') this._arUpd(); })));
+    [this.subV, this.hdV, $('video.pbv'), $('video.pbq')].forEach(v => ['resize', 'loadedmetadata'].forEach(n => v.addEventListener(n, () => { if (this.mode === 'exp') this._arUpd(); else if (this.mode === 'zoom') this._refit?.(); })))   /* zoom popup: the window follows the aspect of the picture that plays (live SD 16:9 → original 4:3, a recording) */;
     this.muted = true; this.z = { s: 1, x: 0, y: 0 };   // real start value comes from `muted` in _start
     r.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); this._act(b.dataset.a); this._showUi(this._menuOn || !!this._popK); }));
     if (!(document.pictureInPictureEnabled && HTMLVideoElement.prototype.requestPictureInPicture)) $('.box').dataset.pip = window.externalAppV2 || window.externalApp ? 'app' : 'no';   // HA Android app: no web PiP API, the app itself does PiP from fullscreen
@@ -1182,7 +1182,7 @@ class FastCameraCard extends HTMLElement {
     { const lg = $('.lgd'); ['pointerdown', 'pointerup', 'dblclick'].forEach(n => lg.addEventListener(n, e => e.stopPropagation()));
       lg.addEventListener('click', e => { e.stopPropagation(); const b = e.composedPath().find(x => x.dataset?.k); if (!b) return; const off = this._evOff();
         off.has(b.dataset.k) ? off.delete(b.dataset.k) : off.add(b.dataset.k); try { localStorage.setItem('fcc-evoff', JSON.stringify([...off])); } catch (_) {} this._tlDraw(); }); }
-    if (window.ResizeObserver) new ResizeObserver(() => { const h = $('.tl').offsetHeight; if (h) this.box.style.setProperty('--tlh', h + 'px'); }).observe($('.tl'));
+    if (window.ResizeObserver) new ResizeObserver(() => { const h = $('.tl').offsetHeight; if (!h) return; const was = parseFloat(this.box.style.getPropertyValue('--tlh')); this.box.style.setProperty('--tlh', h + 'px'); if (this.mode === 'zoom' && Math.abs(was - h) > 1) this._refit?.(); }).observe($('.tl'));   /* zoom popup: the panel grew (legend chips, a wrapped row) → the window grows with it, the picture keeps its size, no side bands */
     { const d = $('input.dayp'); ['pointerdown', 'pointerup', 'click'].forEach(n => d.addEventListener(n, e => e.stopPropagation()));
       d.addEventListener('change', () => { if (!d.value) return; const [y, m, dd] = d.value.split('-').map(Number); this._pickDay(new Date(y, m - 1, dd, 12).getTime() / 1000); this._showUi(); }); }
     r.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); this._tlAct(b.dataset.t); this._showUi(); }));   // timeline buttons restart the hide timer, they do not pin the controls
