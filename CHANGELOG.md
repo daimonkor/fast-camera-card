@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.33.17 — 08.12.2026
+
+Cameras recover from an HA restart without reloading the page.
+
+### Fixed
+- After an HA restart the "Frigate integration is not installed" message goes away by itself: the card asks Home Assistant directly every few seconds and on Retry instead of trusting the page's list, which can stay stale.
+
 ## 1.33.16 — 08.12.2026
 
 A neater popup on the desktop.
