@@ -17,6 +17,7 @@ jobs:
           V=$(grep -oP "FCC_VERSION = '\K[^']+" fast-camera-card.js)
           echo "version=$V" >> "$GITHUB_OUTPUT"
           node --check fast-camera-card.js
+          python3 -m py_compile custom_components/fast_camera/*.py   # a syntax error never ships (the guard in __init__.py is the second line)
           # the card and its integration ship together: one version everywhere
           grep -q "\"version\": \"$V\"" custom_components/fast_camera/manifest.json || { echo "manifest.json version != $V"; exit 1; }
           grep -q "VERSION = \"$V\"" custom_components/fast_camera/const.py || { echo "const.py VERSION != $V"; exit 1; }

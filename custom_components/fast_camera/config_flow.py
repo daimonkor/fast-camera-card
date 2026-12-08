@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 
-from .const import DOMAIN
+DOMAIN = "fast_camera"   # not from const.py: HA imports this file before the entry starts, so a broken update
+                        # elsewhere must not break it (the guard in __init__.py rolls such an update back)
 
 
 class FastCameraConfigFlow(ConfigFlow, domain=DOMAIN):
