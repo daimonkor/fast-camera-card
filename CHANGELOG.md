@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.33.13 — 08.12.2026
+
+The desktop popup fits the picture.
+
+### Fixed
+- The desktop zoom popup follows the picture's shape: it resizes when the original replaces the 16:9 preview or the timeline panel grows, so there are no black bands at the sides.
+
 ## 1.33.12 — 08.12.2026
 
 A clearer timeline in live view.
