@@ -1855,7 +1855,8 @@ class FastCameraCard extends HTMLElement {
     this.shadowRoot.querySelector('[data-t=win]').textContent = FastCameraCard.winLabel(this._tlWin); this._dayLabel(); this._tlLoad(); }
   _dayLabel() { const b = this.shadowRoot.querySelector('[data-t=day]'); if (!b) return; const [f, e] = this._tlSpan(), now = Date.now() / 1000;
     const a = this._dayStart(f + 1), same = this._dayStart(e - 1) === a;
-    b.textContent = same && a === this._dayStart(now) ? T('today') : fullDate(same ? a : f) + (same ? '' : '…');
+    const sd = t => new Date(t * 1000).toLocaleDateString([], { day: '2-digit', month: '2-digit' }), y = t => new Date(t * 1000).getFullYear();   /* a window over two days: a short range "07.12 – 08.12" that fits a phone, not a cut "07.12.2026…" */
+    b.textContent = same ? (a === this._dayStart(now) ? T('today') : fullDate(a)) : y(f) === y(e - 1) ? `${sd(f)} – ${sd(e - 1)}` : `${fullDate(f)} – ${fullDate(e - 1)}`;
     this.shadowRoot.querySelector('[data-t=dnext]').disabled = !this._tlFix; }
   _ppIcon() { const p = this.pbV.paused; this.shadowRoot.querySelectorAll('[data-t=pp]').forEach(b => { b.querySelector('ha-icon').setAttribute('icon', p ? 'mdi:play' : 'mdi:pause'); b.title = T(p ? 'play' : 'pause'); }); }
   _tlAct(a) {
