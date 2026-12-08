@@ -1013,6 +1013,7 @@ class FastCameraCard extends HTMLElement {
 .tlb .pq{width:6.2em;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.tlb button:disabled{opacity:.35}
       input.dayp{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;bottom:0;right:60px}
       .box:not(.pb) [data-t=pp]{display:none}
+      .box:not(.pb) .tlb :is([data-t=fwd],[data-t=rate]){opacity:.35;pointer-events:none}   /* live: +10 s and the speed do nothing, shown disabled (−10 s works: it jumps into the recording) */
       .cpp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;padding:0;display:none;--mdc-icon-size:38px;z-index:1}
       .pb .ui.on .cpp{display:flex;pointer-events:auto}.pb.wait .cpp{display:none}
       .tlb .lv{background:#000a;letter-spacing:.5px}.tlb .lv::before{content:'';width:7px;height:7px;border-radius:50%;background:#888;margin-right:6px}
