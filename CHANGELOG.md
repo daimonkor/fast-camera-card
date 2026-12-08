@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.33.11 — 08.12.2026
+
+The timeline date fits on a phone.
+
+### Fixed
+- When the timeline window spans two days (24 h, for example), the date shows as a short range "07.12 – 08.12" instead of a cut "07.12.2026…", so it fits on a phone.
+
 ## 1.33.10 — 08.12.2026
 
 The picture's resolution is always visible, at the bottom.
