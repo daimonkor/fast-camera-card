@@ -67,8 +67,7 @@ async def _setup(hass):
 async def test_github_update_with_backup(hass, inst, aioclient_mock):
     rel = {"tag_name": "v9.0.1", "body": "notes", "assets": [{"name": "fast_camera.zip", "browser_download_url": ZIP_URL}]}
     aioclient_mock.get(f"{API}/latest", json=rel)
-    aioclient_mock.get(f"{API}/tags/v9.0.1", json=rel)
-    aioclient_mock.get(ZIP_URL, content=_release_zip())
+    aioclient_mock.get(ZIP_URL, content=_release_zip())   # no tags/v9.0.1 call: the known release is reused
     await _setup(hass)
     st = hass.states.get("update.fast_camera_card")
     assert st.state == "on"
