@@ -284,6 +284,17 @@ Load: only the quality being watched is encoded (another one starts when the pla
 
 **Load on Home Assistant.** Software encoding (x264, "superfast") on Home Assistant's own processor, no video card needed. So that Home Assistant itself stays responsive, ffmpeg runs at a low priority, reads the recording at most at twice real time after a quick start, encodes only the level being watched, and at most 3 recording and 2 live conversions run at once. One light stream takes roughly half to one processor core.
 
+**Turning it off.** There is no single switch yet; these card options keep ffmpeg from running:
+
+```yaml
+sd_mode: webrtc      # tile: the camera's own stream, never the light 540p copy (or hls)
+hd_mode: webrtc      # opened view: WebRTC only, never the 720p copy as a last resort (or hls)
+nvr:
+  quality: hd        # recordings: always the original (Frigate's HLS / the camera's file as is)
+```
+
+With these, ffmpeg still runs for one thing: the still frame shown right after a tap on the timeline (one small JPEG, a fraction of a second of work). Recordings then play only as fast as the link carries the original.
+
 **Privacy.** Everything stays inside Home Assistant: ffmpeg gets recordings through Home Assistant (signed short-lived links) or the Frigate integration, stream links are random and expire, and camera passwords are hidden in the log.
 
 ## Updates with a backup, like add-ons
