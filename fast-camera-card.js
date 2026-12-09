@@ -1589,13 +1589,12 @@ class FastCameraCard extends HTMLElement {
   _pipEnd() { this._pipHd = false; this._msOff(); clearInterval(this._pipIv); this._pipIv = null;
     if (!this._pb && !this._wantHd()) { clearInterval(this._hdChk); this.hd?.stop(); this._st(); this._ld(); }
     if (document.visibilityState !== 'visible') this._vis(); }
-  // native PiP window (Android / desktop Chrome, Safari): the browser draws its own buttons from Media Session — pause / play and the microphone (talk)
+  // native PiP window (Android / desktop Chrome, Safari): the browser draws its own buttons from Media Session — pause / play
   _msOn() { const ms = navigator.mediaSession; if (!ms) return; const set = (a, f) => { try { ms.setActionHandler(a, f); } catch (_) {} };
     try { ms.metadata = new MediaMetadata({ title: this.c.title || this.cam || "Camera", artist: "Fast Camera Card" }); } catch (_) {}
     set("play", () => { ms.playbackState = "playing"; if (this._msPaused) return this._msResume(); this._curVideo().play().catch(() => {}); });
     set("pause", () => { ms.playbackState = "paused"; this._msPause(); });
-    if (this._talkCtl) { set("togglemicrophone", () => { this._act("talk"); setTimeout(() => { try { ms.setMicrophoneActive(!!this._talkOn); } catch (_) {} }, 600); });
-      try { ms.setMicrophoneActive(!!this._talkOn); } catch (_) {} }
+    set("togglemicrophone", null);   // no microphone button: with it Chrome turns the window into its video-call layout, which has no pause / play (talk stays in the card and in our own PiP window)
     ms.playbackState = "playing"; }
   // pause in the PiP window = really stop the camera streams (no traffic, no battery); the window keeps the last frame. Play = back to live.
   _msPause() { if (this._pb) { this.pbV.pause(); return; }
