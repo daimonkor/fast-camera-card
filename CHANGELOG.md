@@ -7,6 +7,16 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.33.25 — 09.12.2026
+
+Pause is back in Chrome's picture-in-picture window.
+
+### Fixed
+- Chrome: the picture-in-picture window has pause / play again. A camera with a microphone used to turn it into a video-call window with only a crossed-out microphone in it. The microphone stays on the card.
+
+### Added
+- The card's own picture-in-picture window (HTTPS) has a big pause / play button in the middle; the space bar does the same. Pause stops the camera streams, so no traffic is used.
+
 ## 1.33.24 — 09.12.2026
 
 A sharp picture-in-picture window in Firefox.
