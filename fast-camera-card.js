@@ -1210,6 +1210,12 @@ class FastCameraCard extends HTMLElement {
     $('.box').addEventListener('pointerdown', e => { if (this._menuOn && !e.composedPath().some(x => x.classList?.contains('menu') || x.dataset?.a === 'more')) { e.stopPropagation(); this._menu(false); } }, true);   // a tap outside closes the menu (and does nothing else)
     [this.subV, this.hdV, $('video.pbv'), $('video.pbq')].forEach(v => v.addEventListener('leavepictureinpicture', () => { if (this._pipSwap) return;   // our own swap sub ↔ HD, PiP stays open
       setTimeout(() => { if (this._pipSwap || this._inPip()) return; this._pipEnd(); }, 0); }));
+    // the sound button of the browser's own PiP window toggles only the video in the window (Frigate HD often has no sound, the sound plays from the sub-stream):
+    // take it as the card's sound button. Our own changes set the card's value, so they don't come back here.
+    [this.subV, this.hdV, $('video.pbv'), $('video.pbq'), $('video.pipv')].forEach(v => v.addEventListener('volumechange', () => {
+      if (this._dpw || this._dpSilent || !this._inPip() || this.view?.classList.contains('on')) return;
+      const pe = this._ffp || this.shadowRoot.pictureInPictureElement; if (v !== pe || v.muted === this.muted) return;
+      this._act('mute'); }));
     $('video.pipv').addEventListener('leavepictureinpicture', () => { if (!this._ffp) return; this._ffOff(); this._audio(); this._pipEnd(); });   // Firefox proxy PiP window closed
     r.querySelectorAll('[data-ptz]').forEach(b => {
       const [action, argument] = b.dataset.ptz.split(':');
