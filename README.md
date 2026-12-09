@@ -284,18 +284,37 @@ Load: only the quality being watched is encoded (another one starts when the pla
 
 **Load on Home Assistant.** Software encoding (x264, "superfast") on Home Assistant's own processor, no video card needed. So that Home Assistant itself stays responsive, ffmpeg runs at a low priority, reads the recording at most at twice real time after a quick start, encodes only the level being watched, and at most 3 recording and 2 live conversions run at once. One light stream takes roughly half to one processor core.
 
-**Turning it off.** There is no single switch yet; these card options keep ffmpeg from running:
+**Privacy.** Everything stays inside Home Assistant: ffmpeg gets recordings through Home Assistant (signed short-lived links) or the Frigate integration, stream links are random and expire, and camera passwords are hidden in the log.
+
+### Turning ffmpeg off
+
+There is no single "off" switch: ffmpeg runs only when the card asks for a light copy, and three card options make sure it never asks. Set them per card: `sd_mode` and `hd_mode` are in the visual editor, section **Video** (SD / HD transport); `nvr.quality` is YAML only (the editor's code view):
 
 ```yaml
-sd_mode: webrtc      # tile: the camera's own stream, never the light 540p copy (or hls)
-hd_mode: webrtc      # opened view: WebRTC only, never the 720p copy as a last resort (or hls)
+type: custom:fast-camera-card
+entity: camera.driveway
+sd_mode: webrtc      # tile
+hd_mode: webrtc      # opened view
 nvr:
-  quality: hd        # recordings: always the original (Frigate's HLS / the camera's file as is)
+  quality: hd        # recordings
 ```
 
-With these, ffmpeg still runs for one thing: the still frame shown right after a tap on the timeline (one small JPEG, a fraction of a second of work). Recordings then play only as fast as the link carries the original.
+What each one does, and what you give up:
 
-**Privacy.** Everything stays inside Home Assistant: ffmpeg gets recordings through Home Assistant (signed short-lived links) or the Frigate integration, stream links are random and expire, and camera passwords are hidden in the log.
+| Option | Without it (`auto`) | With it | What you lose |
+|---|---|---|---|
+| `sd_mode: webrtc` (or `hls`) | A camera with one stream only (no sub-stream) gets a light 540p copy on the tile, made by ffmpeg | The tile plays the camera's own stream | On a slow link that camera's tile loads its full stream. With `webrtc` there is no fallback to HLS if WebRTC fails (e.g. the Home Assistant app on macOS / iOS has no WebRTC): use `hls` there |
+| `hd_mode: webrtc` (or `hls`) | An opened view of a non-Frigate camera tries WebRTC, then HA HLS, and as a last resort a 720p copy made by ffmpeg; the ⋮ menu offers **720p** | Only the chosen transport, no 720p copy, no **720p** item in the menu | If that transport shows nothing, the view stays on the sub-stream / "no signal" instead of the copy |
+| `nvr.quality: hd` | Recordings start in **Auto**: a light stream encoded by ffmpeg, the original only on a steady fast link | Recordings always start as the **Original**: Frigate's own HLS or the camera's file, passed through untouched | Over 4G / a relay the first frame of a recording can take tens of seconds |
+
+Frigate cameras never use ffmpeg for live video (their sub-stream comes from Frigate's go2rtc), so for them only `nvr.quality` matters.
+
+Two things still go through ffmpeg even with all three:
+
+- **The still frame after a tap on the timeline**: one small JPEG of that moment (a fraction of a second of work, nothing runs afterwards).
+- **A quality picked by hand**: the recording quality button on the timeline still offers Auto / SD, and picking one starts ffmpeg for that view. The choice lasts until the view is closed. `show_quality: false` hides only the ⋮ menu item, not this button.
+
+If you never want ffmpeg to run at all, the only way today is to not use recordings and keep the three options above; removing the integration is not an option, because it is also what loads the card.
 
 ## Updates with a backup, like add-ons
 
