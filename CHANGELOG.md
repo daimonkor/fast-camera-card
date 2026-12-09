@@ -7,6 +7,14 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.33.24 — 09.12.2026
+
+A sharp picture-in-picture window in Firefox.
+
+### Fixed
+- Firefox: the picture-in-picture button is back, and the window switches from the light stream to HD a few seconds after it opens, instead of staying blurry. It no longer closes or freezes on that switch.
+- The sound button inside the browser's picture-in-picture window now works on every press. Before, it often muted only the HD picture while the sound kept playing.
+
 ## 1.33.23 — 09.12.2026
 
 The card now speaks Ukrainian.
