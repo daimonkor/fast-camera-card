@@ -38,6 +38,7 @@ const srv = http.createServer((q, r) => { if (q.url.startsWith('/card.js')) { r.
   await p.waitForTimeout(8000); console.log('after 8 s:', await st(), 'hd live', await p.evaluate(() => card.hd.live), 'sub muted', await p.evaluate(() => card.subV.muted));
   console.log('sound on:', await p.evaluate(() => { card._act('mute'); const w = card._ffp || card._dpv || card.shadowRoot.pictureInPictureElement; return `card muted ${card.muted}, window muted ${w && w.muted}, sub muted ${card.subV.muted}`; }));
   for (let i = 1; i <= 4; i++) console.log(`window mute #${i}:`, await p.evaluate(async () => { const w = card._ffp || card.shadowRoot.pictureInPictureElement; if (!w || card._dpw) return 'n/a'; w.muted = !w.muted; await new Promise(r => setTimeout(r, 300)); return `card muted ${card.muted}, sub muted ${card.subV.muted}, window muted ${w.muted}`; }));
+  if (process.env.CHROME === '1') for (let i = 1; i <= 2; i++) console.log(`window pause #${i}:`, await p.evaluate(async () => { const pp = card._dpw.document.querySelector('.pp'); pp.click(); await new Promise(r => setTimeout(r, 300)); return `paused ${!!card._msPaused}, button ${pp.title}, hd live ${card.hd.live}`; }));
   await p.evaluate(() => card._dpw ? card._dpw.close() : document.exitPictureInPicture()); await p.waitForTimeout(500);
   console.log('after exit:', await st(), 'inPip', await p.evaluate(() => card._inPip()), 'hd live', await p.evaluate(() => card.hd.live), 'pipv src', await p.evaluate(() => !!card.shadowRoot.querySelector('video.pipv')?.srcObject));
   await b.close(); srv.close();

@@ -1632,9 +1632,10 @@ class FastCameraCard extends HTMLElement {
       .b.on{background:#fff;color:#000} .b[data-c].on{background:color-mix(in srgb,var(--cc) 82%,transparent);color:#fff} .b.wait{opacity:.6}
       .b.arm{background:#d32f2f;color:#fff;border-color:#fff8;animation:fp .6s infinite alternate} @keyframes fp{to{opacity:.6}}
       .badge{opacity:.85;font-weight:600;padding:2px 6px;border-radius:6px;background:#0007}
+      .pp{position:fixed;left:50%;top:50%;width:72px;height:72px;margin:-36px 0 0 -36px;border-radius:50%;background:#000a;border:2px solid #fff8;opacity:0;transition:opacity .2s} .pp svg{width:44px;height:44px} body:hover .pp,body.ui .pp,body.paused .pp{opacity:1} .pp:hover{background:#000d}
       .tst{position:fixed;left:50%;top:44px;transform:translateX(-50%);max-width:90%;padding:6px 12px;border-radius:10px;background:#000c;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center} .tst.on{opacity:1}`;
     d.head.appendChild(st);
-    d.body.innerHTML = '<video autoplay playsinline></video><div class="top"><span class="nm"></span><span class="sp"></span><span class="badge"></span></div><div class="tst"></div><div class="bar"><div class="q"></div><span class="sp"></span></div>';
+    d.body.innerHTML = '<video autoplay playsinline></video><div class="top"><span class="nm"></span><span class="sp"></span><span class="badge"></span></div><div class="tst"></div><button class="pp"></button><div class="bar"><div class="q"></div><span class="sp"></span></div>';
     d.querySelector('.nm').textContent = d.title;
     const q = d.querySelector('.q'), bar = d.querySelector('.bar');
     for (const [k, l] of [['auto', T('qauto')], ['hd', T('qorig')], ['720', '720p'], ['sd', 'SD']]) { if (k === '720' && !(this.hd instanceof ChainStream)) continue; const b = d.createElement('button'); b.dataset.q = k; b.textContent = l; b.title = T('quality'); b.onclick = () => { this._setQ(k); this._dpUi(); }; q.appendChild(b); }
@@ -1647,6 +1648,9 @@ class FastCameraCard extends HTMLElement {
         b.onpointerdown = () => { b._held = true; this._ctlSet(x, true); }; b.onpointerup = b.onpointercancel = b.onpointerleave = up; }
       else b.onclick = () => { this._dpCtl(x); this._dpUi(); }; }
     mk('snap', R.querySelector('.bar [data-a=snap]')).onclick = () => this._act('snap');
+    // big pause / play in the middle, like a video player: pause stops the camera streams (no traffic), the last frame stays; space does the same
+    const pp = d.querySelector('.pp'); pp.onclick = () => { try { if (this._msPaused || (this._pb && this.pbV.paused)) { navigator.mediaSession && (navigator.mediaSession.playbackState = 'playing'); this._msResume(); } else { navigator.mediaSession && (navigator.mediaSession.playbackState = 'paused'); this._msPause(); } } finally { this._dpUi(); } };
+    d.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); pp.onclick(); } });
     let ut; d.addEventListener('pointermove', () => { d.body.classList.add('ui'); clearTimeout(ut); ut = setTimeout(() => d.body.classList.remove('ui'), 2500); });
     this._dpw = pw; this._dpv = d.querySelector('video'); this._dpSrc = null; this._dpArm = null; this._dpSilent = false;
     pw.addEventListener('pagehide', () => { this._dpw = null; this._dpSilent = false; this._dpUncap(); [this.subV, this.hdV].forEach(v => { v.muted = this.muted; }); if (this.pbV) this.pbV.muted = this.muted; if (this._dpv) this._dpv.srcObject = null; this._dpv = null; this._dpSrc = null; this._pipEnd(); });
@@ -1676,6 +1680,8 @@ class FastCameraCard extends HTMLElement {
       b.classList.toggle('arm', this._dpArm === a);
       const p = this._dpIco(src); if (p && b._p !== p) { b._p = p; b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${p}"/></svg>`; }
       else if (!p && !b._p && !b.textContent) b.textContent = (b.title || a).slice(0, 12); });
+    { const pp = d.querySelector('.pp'), paused = !!this._msPaused || (!!this._pb && !!this.pbV?.paused); d.body.classList.toggle('paused', paused);
+      if (pp._s !== paused) pp.title = paused ? T('play') : T('pause'), pp._s = paused, pp.innerHTML = `<svg viewBox="0 0 24 24"><path d="${paused ? 'M8,5.14V19.14L19,12.14L8,5.14Z' : 'M14,19H18V5H14M6,19H10V5H6V19Z'}"/></svg>`; }
     d.querySelector('.badge').textContent = this._pb ? '▶ REC' : this._dpSrc === this.hdV ? 'HD' : 'SD';
     if (this._dpv) this._dpv.muted = this.muted || !!this._dpSilent;
     if (this._dpSilent) this._audio(); else [this.subV, this.hdV, this.pbV].forEach(v => { if (v) v.muted = true; });   /* sound from one place only: the window, or the card until the window may play it */ }
