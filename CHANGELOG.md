@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.33.23 — 09.12.2026
+
+The card now speaks Ukrainian.
+
+### Added
+- Ukrainian interface: with Home Assistant set to Ukrainian, the card, its menus, messages and visual editor, and the integration's setup and repair texts are in Ukrainian.
+
 ## 1.33.22 — 09.12.2026
 
 A tidier menu in the popup.
