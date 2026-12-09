@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.33.19 — 09.12.2026
+
+The popup's close button moved up.
+
+### Changed
+- On the desktop the popup's close button (✕) now sits above the window's top right corner, like in Material lightboxes, instead of beside the button strip.
+
 ## 1.33.18 — 08.12.2026
 
 Updates with a backup, like add-ons.
