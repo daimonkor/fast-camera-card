@@ -1084,7 +1084,7 @@ class FastCameraCard extends HTMLElement {
       @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.back{background:rgba(0,0,0,.6)}}
       .box:is(.exp,.zoom):not(.norec):not(.notl){--pnl:var(--tlh,72px)}
       .no720 [data-a=q720]{display:none}
-      .box.exp{--pnl:0px;--ew:min(96vw,1100px,calc((88dvh - var(--pnl)) / var(--arh,.5625)));width:var(--ew);height:calc(var(--ew) * var(--arh,.5625) + var(--pnl));aspect-ratio:auto;
+      .box.exp{--pnl:0px;--ew:min(calc(100vw - 64px),calc((100dvh - 64px - var(--pnl)) / var(--arh,.5625)));width:var(--ew);height:calc(var(--ew) * var(--arh,.5625) + var(--pnl));aspect-ratio:auto;
         border-radius:var(--ha-card-border-radius,16px);background:var(--card-background-color,#1c1c1e);box-shadow:0 24px 64px rgba(0,0,0,.4),0 0 0 1px rgba(255,255,255,.06);animation:fcc-pop .18s ease-out}
       .box.exp:not(.norec):not(.notl){--pnl:var(--tlh,72px)}
       /* the picture sits at the top edge: a big corner radius would clip the camera OSD (name / clock in the corners) */
@@ -1228,7 +1228,7 @@ class FastCameraCard extends HTMLElement {
     // any viewport change re-fits the popup
     this._mq = this._mq || matchMedia('(orientation: landscape)');
     this._orient = this._orient || (() => this._onOrient(this._mq.matches));
-    this._refit = this._refit || (() => { this._tinyChk(); if (this.mode === 'zoom') this._zoomBox(); this._clamp(); this._apply(); });
+    this._refit = this._refit || (() => { if (!this.box) return; this._tinyChk(); if (this.mode === 'zoom') this._zoomBox(); this._clamp(); this._apply(); });
     this._mq.addEventListener?.('change', this._orient); addEventListener('resize', this._refit); window.visualViewport?.addEventListener('resize', this._refit); }
   _tinyChk() { const vv = window.visualViewport, w = vv?.width || innerWidth, h = vv?.height || innerHeight;
     const t = (this.mode === 'full' || matchMedia('(display-mode: picture-in-picture)').matches) && w <= 480 && h <= 280;
@@ -2227,9 +2227,9 @@ class FastCameraCard extends HTMLElement {
     return v ? v.videoWidth / v.videoHeight : this.img.naturalWidth ? this.img.naturalWidth / this.img.naturalHeight : dflt; }
   _zoomBox() { const vv = window.visualViewport, vw = vv?.width || innerWidth, vh = vv?.height || innerHeight, pn = this._pnl();
     const ar = this._ar(16 / 9);
-    // phone: the whole screen, like the Reolink player; desktop / tablet: a window over the page (≤ 70% wide, 1000 px, 80% high) at the picture's aspect
+    // phone: the whole screen, like the Reolink player; desktop / tablet: a window over the page as big as the screen allows (32 px margins) at the picture's aspect
     // desktop: the buttons sit in a strip above the picture (never over the camera's own name / clock stamp), ✕ at the strip's right end (Material 3 windowed dialog)
-    const phone = vw <= 600 && vh > vw, hd = phone ? 0 : 52, W = Math.round(phone ? vw : Math.min(vw * 0.7, 1000, (vh * 0.8 - pn - hd) * ar)), H = Math.round(phone ? vh : W / ar + pn), L = Math.round((vw - W) / 2), T0 = Math.round((vh - H - hd) / 2) + hd;
+    const phone = vw <= 600 && vh > vw, hd = phone ? 0 : 52, W = Math.round(phone ? vw : Math.min(vw - 64, (vh - 64 - pn - hd) * ar)), H = Math.round(phone ? vh : W / ar + pn), L = Math.round((vw - W) / 2), T0 = Math.round((vh - H - hd) / 2) + hd;
     this.box.classList.toggle('zpc', !phone);
     Object.assign(this.box.style, { left: L + 'px', top: T0 + 'px', width: W + 'px', height: H + 'px' });
     this.box.style.setProperty('--zl', L + 'px'); this.box.style.setProperty('--zt', T0 + 'px'); this.box.style.setProperty('--zw', W + 'px'); }
