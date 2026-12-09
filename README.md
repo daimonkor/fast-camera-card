@@ -286,6 +286,48 @@ Load: only the quality being watched is encoded (another one starts when the pla
 
 **Privacy.** Everything stays inside Home Assistant: ffmpeg gets recordings through Home Assistant (signed short-lived links) or the Frigate integration, stream links are random and expire, and camera passwords are hidden in the log.
 
+### Showing the streams as they are on 4G, step by step
+
+Goal: on a slow link the card does not shrink or re-encode anything, it shows exactly what the camera and the recorder give. Settings are **per card**: repeat this for every camera card.
+
+1. Open the dashboard → ✏️ **Edit dashboard** → click the camera card → the card editor opens.
+2. Section **Video (works without Frigate)**:
+   - **SD transport (camera entity)** → `WebRTC` (`sd_mode: webrtc`). If you watch in the Home Assistant app on iOS / macOS, pick `HLS` instead: that app has no WebRTC.
+   - **HD transport (camera entity)** → `WebRTC` (`hd_mode: webrtc`), or `HLS` for the same reason.
+   - **Auto: drop to SD on a slow link** → off (`slow_link: false`). This is not ffmpeg: in Auto the card switches an opened view from the original back to the camera's sub-stream when the link can't keep up. Off = the original stays, even if it stutters.
+   - For a **Frigate camera** leave both transports on `Auto`: Frigate's live video never goes through ffmpeg; only the last switch matters.
+3. At the bottom of the editor → **Show code editor** and add the recordings line (it has no field in the visual editor):
+   ```yaml
+   nvr:
+     quality: hd      # recordings start as the original, never the light stream
+   ```
+4. **Save.**
+
+The whole card then looks like this:
+
+```yaml
+type: custom:fast-camera-card
+entity: camera.driveway
+sd_mode: webrtc      # tile: the camera's own stream (hls in the HA app on iOS / macOS)
+hd_mode: webrtc      # opened view: the camera's own main stream, no 720p copy
+slow_link: false     # opened view: stay on the original on a slow link (not ffmpeg)
+nvr:
+  quality: hd        # recordings: the original, passed through untouched
+```
+
+What you see on 4G after that:
+
+| Where | What plays | On a slow link |
+|---|---|---|
+| Tile | the camera's sub-stream as is (a camera with one stream: its only stream) | loads slower, no light copy |
+| Opened view / fullscreen | the camera's main stream as is | stays on it, may stutter |
+| Recording after a timeline tap | Frigate's own recording / the camera's own file | first frame can take tens of seconds |
+| Resolution badge | the real size of what plays, e.g. `2048×1536` | — |
+
+`Default quality` (`quality`) stays **Auto**: the tile plays the sub-stream and the opened view the original. `Original` (`quality: hd`) would play the main stream on the tile too, which is heavy on 4G.
+
+What still touches ffmpeg, and why: see the table and the list below.
+
 ### Turning ffmpeg off
 
 There is no single "off" switch: ffmpeg runs only when the card asks for a light copy, and three card options make sure it never asks. Set them per card: `sd_mode` and `hd_mode` are in the visual editor, section **Video** (SD / HD transport); `nvr.quality` is YAML only (the editor's code view):
