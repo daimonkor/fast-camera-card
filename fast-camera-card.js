@@ -1009,7 +1009,7 @@ class FastCameraCard extends HTMLElement {
       .zpc .bar{position:fixed;left:var(--zl);top:calc(var(--zt) - 52px);width:var(--zw);right:auto;height:52px;box-sizing:border-box;padding:6px 8px;align-items:center;flex-wrap:nowrap;background:var(--card-background-color,#1c1c1e);border-radius:var(--ha-card-border-radius,16px) var(--ha-card-border-radius,16px) 0 0;border-bottom:1px solid var(--divider-color,rgba(255,255,255,.08));box-shadow:0 -8px 40px rgba(0,0,0,.35),0 0 0 1px rgba(255,255,255,.06);pointer-events:auto;opacity:1!important}
       .zpc .bar button{filter:none;color:var(--primary-text-color,#fff)}.zpc .bar button:hover{background:rgba(127,127,127,.16)}
       .zpc .ui::before{display:none}
-      .zpc .zclose{position:fixed;left:calc(var(--zl) + var(--zw) + 12px);top:calc(var(--zt) - 52px);width:40px;height:40px;min-width:40px;padding:0;border-radius:50%;justify-content:center;background:rgba(30,30,32,.72)!important;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff!important;box-shadow:0 2px 10px rgba(0,0,0,.4),0 0 0 1px rgba(255,255,255,.12)}
+      .zpc .zclose{position:fixed;left:calc(var(--zl) + var(--zw) - 40px);top:max(8px,calc(var(--zt) - 52px - 52px));width:40px;height:40px;min-width:40px;padding:0;border-radius:50%;justify-content:center;background:rgba(30,30,32,.72)!important;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff!important;box-shadow:0 2px 10px rgba(0,0,0,.4),0 0 0 1px rgba(255,255,255,.12)}
       .zpc .zclose:hover{background:rgba(60,60,64,.85)!important}
       .zpc .menu{top:8px}
       .box.zoom.zpc{animation:fcc-in .18s ease-out}   /* no scale-in: a transform would move the fixed header / ✕ for a moment */
@@ -2228,8 +2228,8 @@ class FastCameraCard extends HTMLElement {
   _zoomBox() { const vv = window.visualViewport, vw = vv?.width || innerWidth, vh = vv?.height || innerHeight, pn = this._pnl();
     const ar = this._ar(16 / 9);
     // phone: the whole screen, like the Reolink player; desktop / tablet: a window over the page (≤ 70% wide, 1000 px, 80% high) at the picture's aspect
-    // desktop: the buttons sit in a strip above the picture (never over the camera's own name / clock stamp), ✕ outside the window at its top right
-    const phone = vw <= 600 && vh > vw, hd = phone ? 0 : 52, W = Math.round(phone ? vw : Math.min(vw * 0.7, 1000, (vh * 0.8 - pn - hd) * ar)), H = Math.round(phone ? vh : W / ar + pn), L = Math.round((vw - W) / 2), T0 = Math.round((vh - H - hd) / 2) + hd;
+    // desktop: the buttons sit in a strip above the picture (never over the camera's own name / clock stamp), ✕ outside the window above its top right corner (Material lightbox style)
+    const phone = vw <= 600 && vh > vw, hd = phone ? 0 : 52, W = Math.round(phone ? vw : Math.min(vw * 0.7, 1000, (Math.min(vh * 0.8, vh - 120) - pn - hd) * ar)), H = Math.round(phone ? vh : W / ar + pn), L = Math.round((vw - W) / 2), T0 = Math.round((vh - H - hd) / 2) + hd;
     this.box.classList.toggle('zpc', !phone);
     Object.assign(this.box.style, { left: L + 'px', top: T0 + 'px', width: W + 'px', height: H + 'px' });
     this.box.style.setProperty('--zl', L + 'px'); this.box.style.setProperty('--zt', T0 + 'px'); this.box.style.setProperty('--zw', W + 'px'); }
