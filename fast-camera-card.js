@@ -1146,7 +1146,7 @@ class FastCameraCard extends HTMLElement {
       .view video,.view img{position:relative;flex:1;width:100%;min-height:0;object-fit:contain;pointer-events:auto;background:#000;opacity:1}
     </style>
     <div class="back"></div><ha-card><img class="ghost" alt=""><div class="held-ic"><ha-icon icon="mdi:arrow-expand"></ha-icon><span>${T('opened')}</span></div><div class="box">
-      <div class="stage"><img><video class="sub" muted playsinline poster="${NOPOSTER}"></video><video class="hd" muted playsinline poster="${NOPOSTER}"></video><canvas class="pbf"></canvas><video class="pbv" muted playsinline poster="${NOPOSTER}"></video><video class="pbq" muted playsinline poster="${NOPOSTER}"></video></div>
+      <div class="stage"><img><video class="sub" muted playsinline poster="${NOPOSTER}"></video><video class="hd" muted playsinline poster="${NOPOSTER}"></video><canvas class="pbf"></canvas><video class="pbv" muted playsinline poster="${NOPOSTER}"></video><video class="pbq" muted playsinline poster="${NOPOSTER}"></video><video class="pipv" muted playsinline poster="${NOPOSTER}"></video></div>
       <div class="ld"><div class="pg"></div></div><div class="pbt"></div>
       <div class="off-ov"><div class="ic"><ha-icon icon="mdi:video-off-outline"></ha-icon></div><div class="t1">${T('noSignal')}</div><div class="t2"></div><button data-a="retry"><ha-icon icon="mdi:refresh"></ha-icon>&nbsp;${T('retry')}</button></div>
       <div class="tb"></div>
@@ -1197,7 +1197,7 @@ class FastCameraCard extends HTMLElement {
     this.muted = true; this.z = { s: 1, x: 0, y: 0 };   // real start value comes from `muted` in _start
     r.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); this._act(b.dataset.a); this._showUi(this._menuOn || !!this._popK); }));
     if (!(document.pictureInPictureEnabled && HTMLVideoElement.prototype.requestPictureInPicture)) $('.box').dataset.pip = window.externalAppV2 || window.externalApp ? 'app' : 'no';   // HA Android app: no web PiP API, the app itself does PiP from fullscreen
-    if (window.documentPictureInPicture && /Firefox\//.test(navigator.userAgent)) this.shadowRoot.querySelectorAll('video').forEach(v => v.setAttribute('disablepictureinpicture', ''));   // Firefox: hide its own PiP toggle on the video (bare window, no quality / buttons) — the card's PiP button opens ours
+    if (/Firefox\//.test(navigator.userAgent) && HTMLVideoElement.prototype.requestPictureInPicture) this.shadowRoot.querySelectorAll('video:not(.pipv)').forEach(v => v.setAttribute('disablepictureinpicture', ''));   // Firefox 153+: hide its own PiP toggle on the card's videos — it would put the tile's SD video into a window that never moves to HD; the card's PiP button opens ours (Document PiP, or the proxy window of _ffPip)
     $('.box').addEventListener('pointerdown', e => { if (this._popK && !e.composedPath().some(x => x.classList?.contains('pop') || (x.dataset?.a && x.dataset.a === this._popK))) { e.stopPropagation(); this._pop(null); } }, true);   // a tap outside closes the slider
     { const p = $('.pop'), rg = p.querySelector('input'), unit = () => this._popVal(this._popK).unit;
       ['pointerdown', 'pointerup', 'pointermove', 'dblclick', 'wheel', 'touchstart', 'touchmove'].forEach(t => p.addEventListener(t, e => e.stopPropagation()));
@@ -1209,6 +1209,7 @@ class FastCameraCard extends HTMLElement {
     $('.box').addEventListener('pointerdown', e => { if (this._menuOn && !e.composedPath().some(x => x.classList?.contains('menu') || x.dataset?.a === 'more')) { e.stopPropagation(); this._menu(false); } }, true);   // a tap outside closes the menu (and does nothing else)
     [this.subV, this.hdV, $('video.pbv'), $('video.pbq')].forEach(v => v.addEventListener('leavepictureinpicture', () => { if (this._pipSwap) return;   // our own swap sub ↔ HD, PiP stays open
       setTimeout(() => { if (this._pipSwap || this._inPip()) return; this._pipEnd(); }, 0); }));
+    $('video.pipv').addEventListener('leavepictureinpicture', () => { if (!this._ffp) return; this._ffOff(); this._audio(); this._pipEnd(); });   // Firefox proxy PiP window closed
     r.querySelectorAll('[data-ptz]').forEach(b => {
       const [action, argument] = b.dataset.ptz.split(':');
       const go = e => { e.preventDefault(); e.stopPropagation(); this._ptz(action, argument); this._showUi(true); };   // keep UI while held
@@ -1549,7 +1550,7 @@ class FastCameraCard extends HTMLElement {
   _menu(on) { this._menuOn = on; this.shadowRoot.querySelector('.menu').classList.toggle('on', on); this.shadowRoot.querySelector('[data-a=more]').classList.toggle('act', on); this._showUi(on); }
   _toast(t, ms = 2200) { const pt = this._dpw?.document.querySelector('.tst'); if (pt) { pt.textContent = t; pt.classList.add('on'); clearTimeout(this._dptt); this._dptt = setTimeout(() => pt.classList.remove('on'), ms); }
     const e = this.shadowRoot.querySelector('.toast'); e.textContent = t; e.classList.add('on'); clearTimeout(this._tt); this._tt = setTimeout(() => e.classList.remove('on'), ms); }
-  _inPip() { if (this._dpw) return true; const p = this.shadowRoot.pictureInPictureElement;   /* document's one is retargeted to the outer host */ return !!p && [this.subV, this.hdV, this.pbV].includes(p); }
+  _inPip() { if (this._dpw) return true; const p = this.shadowRoot.pictureInPictureElement;   /* document's one is retargeted to the outer host */ return !!p && [this.subV, this.hdV, this.pbV, this._ffp].includes(p); }
   // the video on screen now: recording, HD, or the sub-stream
   _curVideo() { if (this._pb) return this.pbV; if (this.hd?.live && this.hdV.videoWidth) return this.hdV; return this.subV; }
   // picture in picture: HA Android app → its own activity PiP from fullscreen (unchanged);
@@ -1562,8 +1563,18 @@ class FastCameraCard extends HTMLElement {
       const v = this._curVideo(); if (!v.videoWidth) return this._toast(T('loading'));
       if (window.documentPictureInPicture && (v.srcObject || v.captureStream || v.mozCaptureStream)) { try { return await this._docPip(v); } catch (e) { console.info('fast-camera-card: document PiP not available, native PiP', e); this._toast('PiP: ' + (e.message || e), 4000); } }
       if (!window.isSecureContext && !this._pipHttpHint) { this._pipHttpHint = true; this._toast(T('pipHttp'), 6000); }   // http: browsers give the window with our buttons (Document PiP) to https pages only
+      if (/Firefox\//.test(navigator.userAgent)) { if (await this._ffPip(v)) return; v.removeAttribute('disablepictureinpicture'); }   // Firefox: proxy window that follows SD → HD; refused → the plain one on the video itself
       await v.requestPictureInPicture(); this._pipStart();
     } catch (e) { console.warn('fast-camera-card pip', e); this._toast(T('error') + ': ' + (e.message || e)); } }
+  // Firefox native PiP: its window can't be moved to another <video> without a fresh click (the sub → HD swap in _pipSync is refused there and the window stays on SD),
+  // so the window shows a hidden proxy <video> of our own, fed like the Document PiP one (_dpFeed): what plays now, then HD / a recording as soon as they play
+  async _ffPip(v) { const pv = this.shadowRoot.querySelector('video.pipv'); if (!pv?.requestPictureInPicture) return false;
+    this._dpv = pv; this._dpSrc = null; this._dpKey = null; this._dpFeed(v);
+    if (!pv.srcObject) { this._ffOff(); return false; }
+    if (pv.readyState < 1) await new Promise(ok => { const t = setTimeout(ok, 3000); pv.addEventListener('loadedmetadata', () => { clearTimeout(t); ok(); }, { once: true }); });   // PiP needs metadata; a stream gives it in ~0.1 s, well inside the click's activation
+    try { await pv.requestPictureInPicture(); } catch (e) { console.info('fast-camera-card: Firefox proxy PiP refused, plain PiP', e); this._ffOff(); return false; }
+    this._ffp = pv; this._audio(); this._pipStart(); return true; }
+  _ffOff() { this._ffp = null; this._dpUncap(); const pv = this.shadowRoot.querySelector('video.pipv'); if (pv) { pv.pause(); pv.srcObject = null; } if (this._dpv === pv) this._dpv = null; this._dpSrc = null; this._dpKey = null; this._dpSilent = false; }
   _pipStart() { this._pipHd = true; this._msOn(); if (!this._pb && this._wantHd() && !this.hd?.live) this._startHd(); this._pipSync(); }
   _pipEnd() { this._pipHd = false; this._msOff(); clearInterval(this._pipIv); this._pipIv = null;
     if (!this._pb && !this._wantHd()) { clearInterval(this._hdChk); this.hd?.stop(); this._st(); this._ld(); }
@@ -1591,7 +1602,7 @@ class FastCameraCard extends HTMLElement {
   _pipSync() { if (!this._inPip()) return;
     const tick = () => { if (!this._inPip()) { clearInterval(this._pipIv); this._pipIv = null; return; }
       if (this._msPaused) return; const want = this._curVideo();
-      if (this._dpw) { this._dpFeed(want); return this._dpUi(); }
+      if (this._dpw || this._ffp) { this._dpFeed(want); return this._dpUi(); }   // our own window / Firefox proxy: just feed it the best video
       const cur = this.shadowRoot.pictureInPictureElement; if (cur === want || this._pipSwap || !want.videoWidth) return;
       this._pipSwap = true; Promise.resolve(want.requestPictureInPicture()).catch(() => {}).finally(() => { this._pipSwap = false; }); };   // swap without a gesture while PiP is open (spec); refused → stays as is
     tick(); if (!this._pipIv) this._pipIv = setInterval(tick, 700); }
@@ -2163,7 +2174,8 @@ class FastCameraCard extends HTMLElement {
   _pbDrop(n) { if (this._pbNext === n) this._pbNext = null; n?.hls?.destroy(); if (n?.pb && n.pb !== this._pbCur) this.eng?.drop(n.pb); const q = this.pbQ; q.onplaying = q.onloadedmetadata = q.onprogress = null; q.pause(); q.removeAttribute('src'); q.load(); }
   // sound follows what is on screen (like YouTube / UniFi Protect): the recording while one plays, else the live stream — never both;
   // the Document PiP window, when open, is the only one with sound (_dpUi)
-  _audio(gesture) { if (this._dpw && !this._dpSilent) return; const pb = !!this._pb, clip = this.view?.classList.contains('on');
+  _audio(gesture) { if (this._dpw && !this._dpSilent) return;
+    if (this._ffp && !this._dpSilent) { [this.subV, this.hdV, this.pbV].forEach(v => { if (v) v.muted = true; }); this._ffp.muted = this.muted; return; }   // Firefox proxy PiP: sound from the window only const pb = !!this._pb, clip = this.view?.classList.contains('on');
     [this.subV, this.hdV].forEach(v => { v.muted = this.muted || pb || clip; if (gesture && !v.muted) v.play().catch(() => {}); });
     if (this.pbV) { this.pbV.muted = this.muted || !pb || clip; if (gesture && !this.pbV.muted && this.pbV.src && this.pbV.paused && !this._pbUserPaused) this.pbV.play().catch(() => {}); }
     if (this.vv) this.vv.muted = this.muted || !clip; }
