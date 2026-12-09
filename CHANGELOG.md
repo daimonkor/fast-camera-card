@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.33.21 — 09.12.2026
+
+A bigger camera popup on the desktop.
+
+### Changed
+- On the desktop the camera popup and the expanded view now fill the browser window, leaving a small margin, instead of stopping at a fixed width.
+
 ## 1.33.20 — 09.12.2026
 
 The popup's close button is now inside its header.
