@@ -1,0 +1,26 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Fast Camera Card",
+        "description": "Додає легкий потік запису для повільної мережі (4G): Home Assistant на льоту перекодовує записи Frigate у 360p–720p через ffmpeg."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Уже налаштовано."
+    }
+  },
+  "issues": {
+    "restart_required": {
+      "title": "Fast Camera Card: потрібен перезапуск",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Перезапустити Home Assistant",
+            "description": "Встановлено Fast Camera Card {new} (замість {old}). Перезапустіть Home Assistant, щоб він запрацював."
+          }
+        }
+      }
+    }
+  }
+}

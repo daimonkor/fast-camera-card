@@ -84,7 +84,7 @@ Nothing else to install: the video conversion for slow links uses the ffmpeg tha
 **Buttons** for the camera's floodlight, siren, two-way audio (talk through the camera's speaker) or any other Home Assistant entity, such as a gate or a lock.
 See [Buttons on the picture](#buttons-on-the-picture-controls).
 
-The interface follows the Home Assistant language (English, Russian).
+The interface follows the Home Assistant language (English, Russian, Ukrainian; other languages get English).
 
 ## Pick your setup
 
