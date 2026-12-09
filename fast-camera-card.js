@@ -1551,7 +1551,9 @@ class FastCameraCard extends HTMLElement {
   _menu(on) { this._menuOn = on; this.shadowRoot.querySelector('.menu').classList.toggle('on', on); this.shadowRoot.querySelector('[data-a=more]').classList.toggle('act', on); this._showUi(on); }
   _toast(t, ms = 2200) { const pt = this._dpw?.document.querySelector('.tst'); if (pt) { pt.textContent = t; pt.classList.add('on'); clearTimeout(this._dptt); this._dptt = setTimeout(() => pt.classList.remove('on'), ms); }
     const e = this.shadowRoot.querySelector('.toast'); e.textContent = t; e.classList.add('on'); clearTimeout(this._tt); this._tt = setTimeout(() => e.classList.remove('on'), ms); }
-  _inPip() { if (this._dpw) return true; const p = this.shadowRoot.pictureInPictureElement;   /* document's one is retargeted to the outer host */ return !!p && [this.subV, this.hdV, this.pbV, this._ffp].includes(p); }
+  _inPip() { if (this._dpw || this._ffp) return true;   // Firefox proxy: tracked by us — Firefox has no ShadowRoot.pictureInPictureElement
+    if (this.shadowRoot.pictureInPictureElement === undefined) return document.pictureInPictureElement === this;   // Firefox: no ShadowRoot.pictureInPictureElement, the document's one is this card (retargeted)
+    const p = this.shadowRoot.pictureInPictureElement;   /* document's one is retargeted to the outer host */ return !!p && [this.subV, this.hdV, this.pbV, this._ffp].includes(p); }
   // the video on screen now: recording, HD, or the sub-stream
   _curVideo() { if (this._pb) return this.pbV; if (this.hd?.live && this.hdV.videoWidth) return this.hdV; return this.subV; }
   // picture in picture: HA Android app → its own activity PiP from fullscreen (unchanged);
@@ -1573,7 +1575,7 @@ class FastCameraCard extends HTMLElement {
   async _ffPip(v) { const pv = this.shadowRoot.querySelector('video.pipv'); if (!pv?.requestPictureInPicture) return false;
     this._dpv = pv; this._dpSrc = null; this._dpKey = null; this._dpFeed(v);
     if (!pv.srcObject) { this._ffOff(); return false; }
-    if (pv.readyState < 1) await new Promise(ok => { const t = setTimeout(ok, 3000); pv.addEventListener('loadedmetadata', () => { clearTimeout(t); ok(); }, { once: true }); });   // PiP needs metadata; a stream gives it in ~0.1 s, well inside the click's activation
+    for (let i = 0; i < 70 && !(pv.videoWidth && pv.srcObject?.getVideoTracks().length); i++) { await new Promise(ok => setTimeout(ok, 50)); if (i === 30 && !pv.srcObject?.getVideoTracks().length && this._dpv === pv) { this._dpKey = null; this._dpT = 0; this._dpFeed(v); } }   // PiP needs a video track with a frame: Firefox's mozCaptureStream of an MSE video adds the track a moment later ("Video element has no video track"); ≤3.5 s, inside the click's 5 s activation
     try { await pv.requestPictureInPicture(); } catch (e) { console.info('fast-camera-card: Firefox proxy PiP refused, plain PiP', e); this._ffOff(); return false; }
     this._ffp = pv; this._audio(); this._pipStart(); return true; }
   _ffOff() { this._ffp = null; this._dpUncap(); const pv = this.shadowRoot.querySelector('video.pipv'); if (pv) { pv.pause(); pv.srcObject = null; } if (this._dpv === pv) this._dpv = null; this._dpSrc = null; this._dpKey = null; this._dpSilent = false; }
@@ -1602,7 +1604,8 @@ class FastCameraCard extends HTMLElement {
   _msOff() { if (this._msPaused) { this._msPaused = false; this._start(); } const ms = navigator.mediaSession; if (!ms) return; for (const a of ["play", "pause", "togglemicrophone"]) { try { ms.setActionHandler(a, null); } catch (_) {} } }
   // keep the PiP picture on the best video: HD once it plays (and the quality wants it), else the sub-stream; recordings as they are
   _pipSync() { if (!this._inPip()) return;
-    const tick = () => { if (!this._inPip()) { clearInterval(this._pipIv); this._pipIv = null; return; }
+    const tick = () => { if (this._ffp && document.pictureInPictureElement === null) { this._ffOff(); this._audio(); this._pipEnd(); }   // Firefox window closed without a leave event
+      if (!this._inPip()) { clearInterval(this._pipIv); this._pipIv = null; return; }
       if (this._msPaused) return; const want = this._curVideo();
       if (this._dpw || this._ffp) { this._dpFeed(want); return this._dpUi(); }   // our own window / Firefox proxy: just feed it the best video
       const cur = this.shadowRoot.pictureInPictureElement; if (cur === want || this._pipSwap || !want.videoWidth) return;
@@ -1683,14 +1686,16 @@ class FastCameraCard extends HTMLElement {
     const keyOf = x => x ? x.srcObject || x.currentSrc : null;
     const hasA = x => x.srcObject instanceof MediaStream ? x.srcObject.getAudioTracks().length > 0 : (x.webkitAudioDecodedByteCount ?? (x.mozHasAudio ? 1 : 0)) > 0 || !!x.audioTracks?.length;
     const au = this._pb || hasA(v) ? v : this.subV !== v && this.subV.videoWidth && hasA(this.subV) ? this.subV : v;
-    const live = pv.srcObject?.getVideoTracks?.().some(t => t.readyState === 'live');
+    const live = pv.srcObject?.getVideoTracks?.().some(t => t.readyState === 'live') || (this._dpSrc === v && Date.now() - (this._dpT || 0) < 2500);   // a fresh capture: Firefox adds its video track a moment later — don't re-capture meanwhile
     const key = keyOf(v) + '|' + keyOf(au);
     if (this._dpSrc === v && live && this._dpKey === key) return;
     this._dpUncap();
     const ms = this._dpMs(v); if (!ms) return;
     const am = au === v ? ms : this._dpMs(au);
     const out = new MediaStream([...ms.getVideoTracks(), ...(am || ms).getAudioTracks()]);
-    this._dpSrc = v; this._dpKey = key; pv.srcObject = out; pv.muted = this.muted;
+    const late = (src, kind) => src.addEventListener?.('addtrack', e => { if (e.track.kind === kind && pv.srcObject === out && !out.getTrackById(e.track.id)) out.addTrack(e.track); });   // Firefox's mozCaptureStream adds its tracks a moment later: follow them
+    late(ms, 'video'); late(am || ms, 'audio');
+    this._dpSrc = v; this._dpKey = key; this._dpT = Date.now(); pv.srcObject = out; pv.muted = this.muted;
     pv.play().catch(() => { if (this.muted) return; this._dpSilent = true; pv.muted = true; pv.play().catch(() => {}); this._dpUi(); });   // the window may not start with sound: the card keeps playing it until a click in the window
     this._dpUi(); }
   // photo of the current frame, full resolution: recording frame / HD frame / a fresh full-size camera picture (the sub-stream is small)
