@@ -1693,12 +1693,13 @@ class FastCameraCard extends HTMLElement {
     const am = au === v ? ms : this._dpMs(au), tr = [...ms.getVideoTracks(), ...(am || ms).getAudioTracks()];
     // Firefox proxy PiP: a new srcObject on the PiP video closes Firefox's window, so the same MediaStream stays and only its tracks are swapped
     const keep = !!this._ffp && pv === this._ffp && pv.srcObject instanceof MediaStream, out = keep ? pv.srcObject : new MediaStream(tr);
-    if (keep) { const was = out.getTracks(); tr.forEach(t => { if (!out.getTrackById(t.id)) out.addTrack(t); }); was.forEach(t => { if (!tr.includes(t) && tr.some(n => n.kind === t.kind)) out.removeTrack(t); }); }
+    if (keep) { out.getTracks().forEach(t => { if (!tr.includes(t) && tr.some(n => n.kind === t.kind)) out.removeTrack(t); }); tr.forEach(t => { if (!out.getTrackById(t.id)) out.addTrack(t); }); }   // old one out FIRST: Firefox picks a newly added video track only while none is selected (else the window freezes on the old one)
     const gen = this._dpGen = (this._dpGen || 0) + 1;
     const late = (src, kind) => src.addEventListener?.('addtrack', e => { if (this._dpGen !== gen || e.track.kind !== kind || pv.srcObject !== out || out.getTrackById(e.track.id)) return;
-      out.addTrack(e.track); if (keep && kind === 'video') out.getVideoTracks().forEach(t => { if (t !== e.track) out.removeTrack(t); }); });   // Firefox's mozCaptureStream adds its tracks a moment later: follow them
+      if (keep && kind === 'video') out.getVideoTracks().forEach(t => out.removeTrack(t)); out.addTrack(e.track); });   // Firefox's mozCaptureStream adds its tracks a moment later: follow them
     late(ms, 'video'); late(am || ms, 'audio');
     old.forEach(m => m.getTracks().forEach(t => t.stop()));   // the previous capture, once the new one is in
+    if (this._ffp || pv.classList.contains('pipv')) console.info(`[fcc] pip feed ${v.className} ${v.videoWidth}x${v.videoHeight} keep=${keep} tracks=${out.getTracks().map(t => t.kind[0] + ':' + t.readyState).join(',')}`);
     this._dpSrc = v; this._dpKey = key; this._dpT = Date.now(); if (!keep) pv.srcObject = out; pv.muted = this.muted;
     pv.play().catch(() => { if (this.muted) return; this._dpSilent = true; pv.muted = true; pv.play().catch(() => {}); this._dpUi(); });   // the window may not start with sound: the card keeps playing it until a click in the window
     this._dpUi(); }
