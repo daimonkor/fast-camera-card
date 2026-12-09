@@ -1012,6 +1012,7 @@ class FastCameraCard extends HTMLElement {
       .zpc .zclose{position:static;margin-left:4px;width:40px;height:40px;min-width:40px;padding:0;border-radius:50%;justify-content:center;background:transparent!important;color:var(--primary-text-color,#fff)!important;flex:none}   /* Material 3 windowed dialog: ✕ inside the header, at its trailing end */
       .zpc .zclose:hover{background:rgba(127,127,127,.16)!important}
       .zpc .menu{top:8px}
+      .box:is(.zoom,.full) .menu [data-a=exp]{display:none}   /* already in the popup / fullscreen: «Развернуть» would only swap one big view for another */
       .box.zoom.zpc{animation:fcc-in .18s ease-out}   /* no scale-in: a transform would move the fixed header / ✕ for a moment */
       /* timeline (Frigate recordings) — in the expanded / fullscreen / pinch views, not on the tile */
       .tl{position:absolute;left:6px;right:6px;bottom:6px;display:none;flex-direction:column;gap:6px;padding:6px;border-radius:14px;background:#000000b8;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 2px 12px #0008}   /* one dark panel: readable over snow / sky */
