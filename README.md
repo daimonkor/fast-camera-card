@@ -12,7 +12,7 @@ A camera card for Home Assistant that shows a picture **at once** and then makes
 Everything goes through Home Assistant, so it works at home, remotely and over HTTPS. All you need is a camera entity.
 Frigate and the Reolink integration are optional: with them you also get recordings, a timeline and events.
 
-Документация на русском: [docs/README.ru.md](docs/README.ru.md)
+Документация на русском: [docs/README.ru.md](docs/README.ru.md) · Українською: [docs/README.uk.md](docs/README.uk.md)
 
 ## Contents
 
@@ -21,7 +21,11 @@ Frigate and the Reolink integration are optional: with them you also get recordi
 - [Pick your setup](#pick-your-setup)
 - [Buttons on the picture (`controls:`)](#buttons-on-the-picture-controls)
 - [All options](#all-options)
+- [Slow connection: light stream from Home Assistant](#slow-connection-4g-weak-wi-fi-light-stream-from-home-assistant)
+- [What ffmpeg does here, in plain words](#what-ffmpeg-does-here-in-plain-words)
+- [Updates with a backup, like add-ons](#updates-with-a-backup-like-add-ons)
 - [Frigate: how the card talks to it, and safe setup](#frigate-how-the-card-talks-to-it-and-safe-setup)
+- [Help, bugs and ideas](#help-bugs-and-ideas)
 - [Development and releases](#development-and-releases)
 
 ## Quick start
@@ -43,14 +47,18 @@ Frigate and the Reolink integration are optional: with them you also get recordi
 3. Open the card in the **visual editor**. Every option is there, grouped, and it shows what the automatic choices resolve to.
    The YAML keeps only what you changed.
 
-Needs Home Assistant **2024.11** or newer.
+Needs Home Assistant **2024.11** or newer (the **Create backup** switch on updates needs Home Assistant's backup system from 2025.1).
+Nothing else to install: the video conversion for slow links uses the ffmpeg that is already inside Home Assistant (see [below](#what-ffmpeg-does-here-in-plain-words)).
 
 ## What you get
 
 **Video**
 - Snapshot → live → HD, with automatic reconnect when the tab comes back or a stream stalls; a "no signal" screen with Retry.
-- HD over WebRTC through Home Assistant (about 1 s), falling back to MSE / HLS by itself.
-- **Quality** in the ⋮ menu: Auto (live on the tile, HD when opened, SD on a slow link), HD or SD. Remembered per camera on each device.
+- Loading shows only a thin bar at the bottom of the picture, never a spinner over it.
+- HD over WebRTC through Home Assistant (about 1 s), falling back to MSE / HLS by itself; for a camera without Frigate, a 720p copy from the integration is the last resort.
+- **Quality** in the ⋮ menu: **Auto** (sub-stream on the tile, the original when opened, SD on a slow link), **Original** (the camera's full quality, never re-encoded, no automatic fallback), **720p** (a copy made by the integration, for cameras not in Frigate) or **SD**. A quality picked by hand lasts while the view is open; closing it goes back to the card's `quality`.
+- The **resolution badge** in the bottom corner shows the real size of the picture that plays now (e.g. `2048×1536`).
+- **Recovers by itself after a Home Assistant restart**: while HA starts the card shows loading instead of an error, then picks Frigate and the streams up again without a page reload.
 - Digital zoom 1× / 2× / 4×, pinch, mouse wheel, drag to pan. The pinch works like in phone camera apps (Reolink): the picture stays under your fingers, two fingers pan while zooming, it springs back at the edges, a swipe glides on, a double tap on a zoomed picture returns to 1×. A pinch on the tile opens a player popup over the page (whole frame); the next pinch zooms; the picture is letterboxed in it and zooming fills the black bands first, like the Reolink app.
 - **Save photo** of the current frame in full resolution, as `Camera_YYYY-MM-DD_HH-MM-SS.jpg`.
 - **Picture in picture**. On an HTTPS dashboard in desktop Chrome / Edge / Firefox it gets its own window with Auto / HD / SD, sound, microphone, the `controls:` buttons (floodlight, siren… — ones that ask for confirmation need a second tap) and photo. Opening it keeps the sound on. Over plain http browsers only give their bare video window. In Chrome on Android the PiP window has pause (stops the stream, no traffic) and microphone. In the Home Assistant app the mini window shows the sound / quality state; the app does not let a page add buttons there.
@@ -59,12 +67,15 @@ Needs Home Assistant **2024.11** or newer.
 - Sound on / off.
 
 **Opened views**
-- Tap shows or hides the buttons. Double tap expands. Tap outside or `Esc` closes.
-- Expanded and fullscreen views look like a phone video player: the picture on top, buttons and timeline below, the page dimmed behind.
-  On a phone held upright the expanded view is a bottom sheet; turning the phone sideways goes fullscreen. The system Back gesture closes the view.
+- Tap shows or hides the buttons. A double tap or a pinch on the tile opens the camera popup (whole frame, with the timeline). A click on the dimmed page around it or `Esc` closes it.
+- **On a desktop** the popup fills the browser window up to a 32 px margin and follows the picture's shape (no black bands at the sides). Its buttons sit in a header strip above the picture, so they never cover the camera's name and clock; the close button ✕ is the last button of that strip, at the right end, as in Material 3 dialogs.
+- **On a phone** the popup takes the whole screen height; the expanded view held upright is a bottom sheet; turning the phone sideways goes fullscreen. The system Back gesture (Android, also in the Home Assistant app) closes the view.
+- Opened views look like a phone video player: the picture on top, buttons and timeline below, the page dimmed behind. "Expand" is not in the ⋮ menu where the picture is already as big as it gets (popup, fullscreen).
 
 **Recordings** (with Frigate or the Reolink integration)
 - **Timeline** in the opened views: drag back in time, ⟲10 / ⟳10 s, 1–8× speed, pinch to zoom the scale from 10 minutes to 4 days, pick any day of the archive, LIVE to come back.
+  In live, ⟳10 s and the speed are shown greyed out (they work only in a recording); ⟲10 s jumps into the recording. A window over two days shows a short date range (`07.12 – 08.12`).
+- **A tap on the timeline** shows a still of that moment at once, then the video; gaps are skipped to the next recording. On a slow link the recording comes as a light stream, see [Slow connection](#slow-connection-4g-weak-wi-fi-light-stream-from-home-assistant).
 - Coloured **event marks** (person, vehicle, animal, sound, motion). A tap plays the event from 2 s before and shows its card: snapshot, time, zone, length, recognised name or plate, Frigate's GenAI description.
   The legend under the timeline is a filter.
 - **Events gallery** in the ⋮ menu; a tap plays the clip.
@@ -79,7 +90,7 @@ The interface follows the Home Assistant language (English, Russian).
 
 | Setup | What you get | What it needs |
 |---|---|---|
-| **Any camera entity** (Reolink, ONVIF, generic…) | live video, HD, photo, picture in picture, quality switch when the camera has a main / sub pair (`*_clear` / `*_main`) | nothing else |
+| **Any camera entity** (Reolink, ONVIF, generic…) | live video, HD, photo, picture in picture, quality switch (a main / sub pair `*_clear` / `*_main`, or the integration's 720p / 540p copy for a camera with one stream) | nothing else |
 | **Frigate camera** — recommended with Frigate | all of the above **plus** timeline, recordings, events with clips, PTZ | the [Frigate integration](https://github.com/blakeblackshear/frigate-hass-integration) |
 | **Reolink camera**, no Frigate | all of the first row **plus** timeline and recordings from the camera's SD card / NVR, events with clips, optical zoom | the Reolink integration (built into HA) |
 | **Just streams**, no entity | live and HD from RTSP URLs or go2rtc stream names, photo, quality switch | the Frigate integration (its go2rtc pulls the URL) |
@@ -198,7 +209,7 @@ Entities that report no state (a Reolink siren, buttons, scripts) are lit by the
 | `quality` | `auto` | `auto`, `hd` (shown as Original: the camera's own full quality), `720` (a 720p copy encoded by the Fast Camera server, for cameras not in Frigate) or `sd`; a quality picked in the ⋮ menu or on the timeline lasts while the view is open; closing it goes back to this one. A quality chosen by hand is kept, with no automatic fallback |
 | `slow_link` | `true` | In `auto`, drop HD to SD when the connection can't keep up (retries after 2 minutes) |
 | `snapshot` / `snapshot_height` | `true` / `360` | Show a still picture before live video; its height in px (`0` = full size) |
-| `sd_mode` / `hd_mode` | `auto` | Transport for camera entities: `auto`, `webrtc`, `mse`, `hls` |
+| `sd_mode` / `hd_mode` | `auto` | Transport for camera entities: `auto`, `webrtc`, `mse`, `hls`; `sd_mode: light` = the integration's 540p copy on the tile (a camera with one stream) |
 | **Recordings** — the `nvr:` block, ignored with `backend: ha` | | |
 | `nvr.timeline` | `true` | Timeline in the opened views |
 | `nvr.timeline_window` | `3600` | Seconds shown when the timeline opens |
@@ -206,6 +217,7 @@ Entities that report no state (a Reolink siren, buttons, scripts) are lit by the
 | `nvr.events` / `nvr.media_limit` | `true` / `60` | Events gallery in the ⋮ menu and how many events it holds |
 | `nvr.ptz` / `nvr.ptz_zoom` | `auto` | PTZ arrows / optical zoom: `auto` (what the recorder reports), `true`, `false` |
 | `nvr.instance` | from the entity | Frigate only: the integration's `instance_id` |
+| `nvr.quality` | `auto` | Recording quality when a recording starts: `auto`, `hd` (Original) or `sd` (the light stream) |
 | **What to show** | | |
 | `show_mute`, `show_photo`, `show_pip`, `show_fullscreen` | `true` | Top bar buttons |
 | `show_menu`, `show_expand`, `show_zoom`, `show_quality`, `show_events` | `true` | The ⋮ menu and its items; ⋮ hides itself when empty |
@@ -240,10 +252,10 @@ More: [docs/configuration.md](docs/configuration.md) · [docs/setup.md](docs/set
 
 ## Slow connection (4G, weak Wi-Fi): light stream from Home Assistant
 
-The repository also has a small Home Assistant integration, `custom_components/fast_camera`. With it, Home Assistant re-encodes recordings to a light stream on the fly with its own ffmpeg (360p / 540p / 720p, 0.3–1 Mbit/s instead of ~3 Mbit/s of the original):
+The Fast Camera Card integration (`custom_components/fast_camera`, installed with the card) has a small server part. With it, Home Assistant re-encodes recordings to a light stream on the fly with its own ffmpeg (360p / 540p / 720p, 0.3–1.5 Mbit/s instead of 3–4 Mbit/s of the original). How it works: [What ffmpeg does here](#what-ffmpeg-does-here-in-plain-words).
 
 - **A tap on the timeline** shows a still of that moment at once (~0.2–0.4 s), then the video starts in 540p (~2–3 s on 1 Mbit/s).
-- **Quality button** while a recording plays: **Auto** (starts light, goes up to HD when the measured connection allows, down when it stalls), **HD** (always the original, waits on a slow link), **SD** (always the light stream). Remembered on the device; `nvr: { quality: auto | hd | sd }` sets the default.
+- **Quality button** while a recording plays: **Auto** (starts light, goes up to the original only on a steady measured connection, about 5 Mbit/s or more; down when it stalls), **Original** (always the recorder's own video, waits on a slow link), **SD** (always the light stream). A choice lasts while the view is open; `nvr: { quality: auto | hd | sd }` sets the default.
 - **One player per recording, like YouTube**, for any source (a Frigate hour, a Reolink file, any Home Assistant media-source recording). The quality changes inside the same buffer, with no pause and no grey frames. Only the level being watched is encoded. A camera that records its own light copy (Reolink sub-stream files) plays that copy and nothing is encoded.
 - **When loading takes longer than a second**, the still shows what it is waiting for: "The camera is looking for the recording on its card…" (Reolink), "Compressing for a slow connection…" or "The camera is sending the video · 350 KB/s".
 - **Gaps are skipped.** A tap where nothing was recorded plays the next recording. With nothing recorded after that moment, the card goes live.
@@ -253,6 +265,26 @@ The repository also has a small Home Assistant integration, `custom_components/f
 It is part of the Fast Camera Card integration (see Quick start): nothing extra to install or configure.
 
 Load: only the quality being watched is encoded (another one starts when the player switches), at twice real time after a quick start, at low priority so Home Assistant itself stays responsive; the encoder stops once it is 30 s ahead of the viewer, and on HD nothing is encoded. At most 3 recording streams and 2 live streams run at once; a stream nobody watches stops after 30 s.
+
+## What ffmpeg does here, in plain words
+
+**ffmpeg** is the standard free program for converting video. Home Assistant already has it inside (it uses it for cameras and streams), so Fast Camera Card adds nothing to install: its server part runs the same ffmpeg. Only on a Home Assistant Core install in a Python venv must ffmpeg be installed on the system yourself.
+
+**Why it is needed.** Cameras record in full quality, for example 2048×1536 at 3–4 Mbit/s. On home Wi-Fi that plays at once. Over 4G, a weak Wi-Fi or remote access through a relay (Tailscale, Nabu Casa) the link often carries 1 Mbit/s or less, and the original then loads for a long time or stutters. ffmpeg makes a smaller copy of the same video while you watch (360p, 540p or 720p, 0.3–1.5 Mbit/s), and that copy plays without waiting. On a fast link nothing is converted: the original plays as it is.
+
+**How it works**, for a tap on the timeline:
+
+1. **A still at once.** The card asks the integration for a frame of that moment. ffmpeg reads a few seconds of the recording, takes one frame and returns a small JPEG, shown in about 0.2–0.4 s.
+2. **One player with a quality ladder**, like YouTube. The integration gives the card a playlist (HLS) with the levels 360 / 540 / 720 and the original. Each level is the recording cut into 2-second pieces.
+3. **Pieces are made on demand.** When the player asks for a piece of a light level, ffmpeg starts at that point: it reads the recording from the recorder (a Frigate recording, a Reolink file through Home Assistant, any media-source file), decodes it once, makes the picture smaller, removes a little noise and encodes H.264 with a key frame every 2 s and mono AAC sound. The pieces go to a temporary folder, and Home Assistant serves them through its own web server with its own login.
+4. **The player picks the level.** It measures how fast pieces arrive and moves up or down inside the same buffer, without a pause or a grey frame. On **Original** the recorder's own pieces pass through unchanged and ffmpeg does not run.
+5. **It stops by itself.** ffmpeg stops once it is 30 s ahead of what you watch, or when nobody has asked for 30 s; the temporary files are deleted after 2 minutes.
+
+**Live video** needs ffmpeg only for a camera with one stream (no sub-stream): the tile then plays a light 540p copy, and an opened view uses a 720p copy if WebRTC and HLS show no picture. A camera with a sub-stream, or a Frigate camera, plays live without ffmpeg.
+
+**Load on Home Assistant.** Software encoding (x264, "superfast") on Home Assistant's own processor, no video card needed. So that Home Assistant itself stays responsive, ffmpeg runs at a low priority, reads the recording at most at twice real time after a quick start, encodes only the level being watched, and at most 3 recording and 2 live conversions run at once. One light stream takes roughly half to one processor core.
+
+**Privacy.** Everything stays inside Home Assistant: ffmpeg gets recordings through Home Assistant (signed short-lived links) or the Frigate integration, stream links are random and expire, and camera passwords are hidden in the log.
 
 ## Updates with a backup, like add-ons
 
@@ -289,6 +321,13 @@ The `viewer` role covers everything the card uses. You only lose admin-only inte
 
 `url` makes the browser fetch straight from Frigate's port 5000. That port has no login, the browser blocks it on an HTTPS dashboard,
 and it stops working once the port is closed. Use it only on a trusted LAN; the normal setup above is better.
+
+## Help, bugs and ideas
+
+- First look at [docs/troubleshooting.md](docs/troubleshooting.md).
+- Bugs and ideas go to [GitHub Issues](https://github.com/daimonkor/fast-camera-card/issues). Please write: the version (Settings → Updates, or the `fast-camera-card 1.x.y` line in the browser console), the Home Assistant version, the camera kind (Frigate / Reolink / other), the device and app (browser, Home Assistant app on Android / iOS), at home or remote, and what you did and what you saw.
+- Useful logs: Settings → System → Logs filtered by `fast_camera`, and the browser console lines that start with `fast-camera-card` or `[fcc]`.
+- Don't paste camera passwords or `rtsp://user:pass@…` links; replace them with `***`.
 
 ## Development and releases
 
