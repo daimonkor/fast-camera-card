@@ -1196,8 +1196,9 @@ class FastCameraCard extends HTMLElement {
     [this.subV, this.hdV, $('video.pbv'), $('video.pbq')].forEach(v => ['resize', 'loadedmetadata'].forEach(n => v.addEventListener(n, () => { if (this.mode === 'exp') this._arUpd(); else if (this.mode === 'zoom') this._refit?.(); })))   /* zoom popup: the window follows the aspect of the picture that plays (live SD 16:9 → original 4:3, a recording) */;
     this.muted = true; this.z = { s: 1, x: 0, y: 0 };   // real start value comes from `muted` in _start
     r.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); this._act(b.dataset.a); this._showUi(this._menuOn || !!this._popK); }));
-    if (!(document.pictureInPictureEnabled && HTMLVideoElement.prototype.requestPictureInPicture) && !window.documentPictureInPicture) $('.box').dataset.pip = window.externalAppV2 || window.externalApp ? 'app' : 'no';   // HA Android app: no web PiP API, the app itself does PiP from fullscreen
-    if (/Firefox\//.test(navigator.userAgent) && (HTMLVideoElement.prototype.requestPictureInPicture || window.documentPictureInPicture)) this.shadowRoot.querySelectorAll('video:not(.pipv)').forEach(v => v.setAttribute('disablepictureinpicture', ''));   // Firefox 153+: hide its own PiP toggle on the card's videos — it would put the tile's SD video into a window that never moves to HD; the card's PiP button opens ours (Document PiP, or the proxy window of _ffPip)
+    const vPip = !!HTMLVideoElement.prototype.requestPictureInPicture && document.pictureInPictureEnabled !== false;   // Firefox 153+ has the call but may leave pictureInPictureEnabled undefined (seen on 161 over http)
+    if (!vPip && !window.documentPictureInPicture) $('.box').dataset.pip = window.externalAppV2 || window.externalApp ? 'app' : 'no';   // HA Android app: no web PiP API, the app itself does PiP from fullscreen
+    if (/Firefox\//.test(navigator.userAgent) && (vPip || window.documentPictureInPicture)) this.shadowRoot.querySelectorAll('video:not(.pipv)').forEach(v => v.setAttribute('disablepictureinpicture', ''));   // Firefox 153+: hide its own PiP toggle on the card's videos — it would put the tile's SD video into a window that never moves to HD; the card's PiP button opens ours (Document PiP, or the proxy window of _ffPip)
     $('.box').addEventListener('pointerdown', e => { if (this._popK && !e.composedPath().some(x => x.classList?.contains('pop') || (x.dataset?.a && x.dataset.a === this._popK))) { e.stopPropagation(); this._pop(null); } }, true);   // a tap outside closes the slider
     { const p = $('.pop'), rg = p.querySelector('input'), unit = () => this._popVal(this._popK).unit;
       ['pointerdown', 'pointerup', 'pointermove', 'dblclick', 'wheel', 'touchstart', 'touchmove'].forEach(t => p.addEventListener(t, e => e.stopPropagation()));
@@ -1565,7 +1566,8 @@ class FastCameraCard extends HTMLElement {
       if (!window.isSecureContext && !this._pipHttpHint) { this._pipHttpHint = true; this._toast(T('pipHttp'), 6000); }   // http: browsers give the window with our buttons (Document PiP) to https pages only
       if (/Firefox\//.test(navigator.userAgent)) { if (await this._ffPip(v)) return; v.removeAttribute('disablepictureinpicture'); }   // Firefox: proxy window that follows SD → HD; refused → the plain one on the video itself
       await v.requestPictureInPicture(); this._pipStart();
-    } catch (e) { console.warn('fast-camera-card pip', e); this._toast(T('error') + ': ' + (e.message || e)); } }
+    } catch (e) { console.warn('fast-camera-card pip', e); this._toast(T('error') + ': ' + (e.message || e));
+      if (/Firefox\//.test(navigator.userAgent)) this.shadowRoot.querySelectorAll('video[disablepictureinpicture]').forEach(x => x.removeAttribute('disablepictureinpicture')); } }   // our PiP failed in Firefox → give its own toggle back
   // Firefox native PiP: its window can't be moved to another <video> without a fresh click (the sub → HD swap in _pipSync is refused there and the window stays on SD),
   // so the window shows a hidden proxy <video> of our own, fed like the Document PiP one (_dpFeed): what plays now, then HD / a recording as soon as they play
   async _ffPip(v) { const pv = this.shadowRoot.querySelector('video.pipv'); if (!pv?.requestPictureInPicture) return false;
