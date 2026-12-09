@@ -61,6 +61,7 @@ Nothing else to install: the video conversion for slow links uses the ffmpeg tha
 - **Recovers by itself after a Home Assistant restart**: while HA starts the card shows loading instead of an error, then picks Frigate and the streams up again without a page reload.
 - Digital zoom 1× / 2× / 4×, pinch, mouse wheel, drag to pan. The pinch works like in phone camera apps (Reolink): the picture stays under your fingers, two fingers pan while zooming, it springs back at the edges, a swipe glides on, a double tap on a zoomed picture returns to 1×. A pinch on the tile opens a player popup over the page (whole frame); the next pinch zooms; the picture is letterboxed in it and zooming fills the black bands first, like the Reolink app.
 - **Save photo** of the current frame in full resolution, as `Camera_YYYY-MM-DD_HH-MM-SS.jpg`.
+- **Record video** of what the card shows (live or a recording being played): ● starts, a red `● 01:23` timer runs at the bottom, ■ (or a tap on the timer) stops and saves `Camera_YYYY-MM-DD_HH-MM-SS.mp4` (WebM where the browser cannot write MP4). The SD → HD switch and quality changes during the recording do not break the file; sound is recorded when the stream has it. Recording is done in the browser, so it sends nothing extra over a slow link; it stops by itself after 30 minutes. On a phone the file goes to the share sheet (Gallery, Telegram…), in the HA app to its downloads.
 - **Picture in picture**. On an HTTPS dashboard in desktop Chrome / Edge / Firefox it gets its own window with Auto / HD / SD, sound, microphone, the `controls:` buttons (floodlight, siren… — ones that ask for confirmation need a second tap) and photo. Opening it keeps the sound on. Over plain http browsers only give their own video window: it switches to HD a few seconds after opening and has pause (stops the stream, no traffic) and sound; the microphone stays on the card. In the Home Assistant app the mini window shows the sound / quality state; the app does not let a page add buttons there.
 - **Phone fullscreen** keeps the buttons clear of the camera cutout (portrait and landscape).
 - **Home Assistant macOS / iOS app**: its web view has no MediaSource / WebRTC, so live video goes over HA HLS there (camera entities; a card that only has a go2rtc stream name cannot play in it).
@@ -219,7 +220,7 @@ Entities that report no state (a Reolink siren, buttons, scripts) are lit by the
 | `nvr.instance` | from the entity | Frigate only: the integration's `instance_id` |
 | `nvr.quality` | `auto` | Recording quality when a recording starts: `auto`, `hd` (Original) or `sd` (the light stream) |
 | **What to show** | | |
-| `show_mute`, `show_photo`, `show_pip`, `show_fullscreen` | `true` | Top bar buttons |
+| `show_mute`, `show_photo`, `show_record`, `show_pip`, `show_fullscreen` | `true` | Top bar buttons |
 | `show_menu`, `show_expand`, `show_zoom`, `show_quality`, `show_events` | `true` | The ⋮ menu and its items; ⋮ hides itself when empty |
 | `show_name`, `show_status`, `show_timeline` | `true` | Camera name, resolution badge (bottom corner, the size of the picture that plays now), timeline |
 | **Behaviour** | | |
