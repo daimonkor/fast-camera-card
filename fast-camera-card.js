@@ -1604,8 +1604,7 @@ class FastCameraCard extends HTMLElement {
   _msOff() { if (this._msPaused) { this._msPaused = false; this._start(); } const ms = navigator.mediaSession; if (!ms) return; for (const a of ["play", "pause", "togglemicrophone"]) { try { ms.setActionHandler(a, null); } catch (_) {} } }
   // keep the PiP picture on the best video: HD once it plays (and the quality wants it), else the sub-stream; recordings as they are
   _pipSync() { if (!this._inPip()) return;
-    const tick = () => { if (this._ffp && document.pictureInPictureElement === null) { this._ffOff(); this._audio(); this._pipEnd(); }   // Firefox window closed without a leave event
-      if (!this._inPip()) { clearInterval(this._pipIv); this._pipIv = null; return; }
+    const tick = () => { if (!this._inPip()) { clearInterval(this._pipIv); this._pipIv = null; return; }
       if (this._msPaused) return; const want = this._curVideo();
       if (this._dpw || this._ffp) { this._dpFeed(want); return this._dpUi(); }   // our own window / Firefox proxy: just feed it the best video
       const cur = this.shadowRoot.pictureInPictureElement; if (cur === want || this._pipSwap || !want.videoWidth) return;
@@ -1689,13 +1688,18 @@ class FastCameraCard extends HTMLElement {
     const live = pv.srcObject?.getVideoTracks?.().some(t => t.readyState === 'live') || (this._dpSrc === v && Date.now() - (this._dpT || 0) < 2500);   // a fresh capture: Firefox adds its video track a moment later — don't re-capture meanwhile
     const key = keyOf(v) + '|' + keyOf(au);
     if (this._dpSrc === v && live && this._dpKey === key) return;
-    this._dpUncap();
-    const ms = this._dpMs(v); if (!ms) return;
-    const am = au === v ? ms : this._dpMs(au);
-    const out = new MediaStream([...ms.getVideoTracks(), ...(am || ms).getAudioTracks()]);
-    const late = (src, kind) => src.addEventListener?.('addtrack', e => { if (e.track.kind === kind && pv.srcObject === out && !out.getTrackById(e.track.id)) out.addTrack(e.track); });   // Firefox's mozCaptureStream adds its tracks a moment later: follow them
+    const old = this._dpCaps || []; this._dpCaps = [];
+    const ms = this._dpMs(v); if (!ms) { this._dpCaps = old; return; }
+    const am = au === v ? ms : this._dpMs(au), tr = [...ms.getVideoTracks(), ...(am || ms).getAudioTracks()];
+    // Firefox proxy PiP: a new srcObject on the PiP video closes Firefox's window, so the same MediaStream stays and only its tracks are swapped
+    const keep = !!this._ffp && pv === this._ffp && pv.srcObject instanceof MediaStream, out = keep ? pv.srcObject : new MediaStream(tr);
+    if (keep) { const was = out.getTracks(); tr.forEach(t => { if (!out.getTrackById(t.id)) out.addTrack(t); }); was.forEach(t => { if (!tr.includes(t) && tr.some(n => n.kind === t.kind)) out.removeTrack(t); }); }
+    const gen = this._dpGen = (this._dpGen || 0) + 1;
+    const late = (src, kind) => src.addEventListener?.('addtrack', e => { if (this._dpGen !== gen || e.track.kind !== kind || pv.srcObject !== out || out.getTrackById(e.track.id)) return;
+      out.addTrack(e.track); if (keep && kind === 'video') out.getVideoTracks().forEach(t => { if (t !== e.track) out.removeTrack(t); }); });   // Firefox's mozCaptureStream adds its tracks a moment later: follow them
     late(ms, 'video'); late(am || ms, 'audio');
-    this._dpSrc = v; this._dpKey = key; this._dpT = Date.now(); pv.srcObject = out; pv.muted = this.muted;
+    old.forEach(m => m.getTracks().forEach(t => t.stop()));   // the previous capture, once the new one is in
+    this._dpSrc = v; this._dpKey = key; this._dpT = Date.now(); if (!keep) pv.srcObject = out; pv.muted = this.muted;
     pv.play().catch(() => { if (this.muted) return; this._dpSilent = true; pv.muted = true; pv.play().catch(() => {}); this._dpUi(); });   // the window may not start with sound: the card keeps playing it until a click in the window
     this._dpUi(); }
   // photo of the current frame, full resolution: recording frame / HD frame / a fresh full-size camera picture (the sub-stream is small)
