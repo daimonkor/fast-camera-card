@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.33.26 — 09.12.2026
+
+Record a video clip straight from the card.
+
+### Added
+- A record button next to the photo button: tap ● and a red timer (● 00:42) counts at the bottom of the picture; tap ■ or the timer and the clip is saved as Camera_YYYY-MM-DD_HH-MM-SS.mp4 (WebM in browsers that cannot write MP4). The switch to HD or a quality change during the recording does not break the file, and sound is recorded when the camera sends it. On a phone the clip opens the share sheet, in the HA app it goes to downloads. A recording stops by itself after 30 minutes. It can be hidden with `show_record: false`.
+
 ## 1.33.25 — 09.12.2026
 
 Pause is back in Chrome's picture-in-picture window.
