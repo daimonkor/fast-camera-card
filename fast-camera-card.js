@@ -2187,7 +2187,8 @@ class FastCameraCard extends HTMLElement {
   // sound follows what is on screen (like YouTube / UniFi Protect): the recording while one plays, else the live stream — never both;
   // the Document PiP window, when open, is the only one with sound (_dpUi)
   _audio(gesture) { if (this._dpw && !this._dpSilent) return;
-    if (this._ffp && !this._dpSilent) { [this.subV, this.hdV, this.pbV].forEach(v => { if (v) v.muted = true; }); this._ffp.muted = this.muted; return; }   // Firefox proxy PiP: sound from the window only const pb = !!this._pb, clip = this.view?.classList.contains('on');
+    if (this._ffp && !this._dpSilent) { [this.subV, this.hdV, this.pbV].forEach(v => { if (v) v.muted = true; }); this._ffp.muted = this.muted; return; }   /* Firefox proxy PiP: sound from the window only */
+    const pb = !!this._pb, clip = this.view?.classList.contains('on');
     [this.subV, this.hdV].forEach(v => { v.muted = this.muted || pb || clip; if (gesture && !v.muted) v.play().catch(() => {}); });
     if (this.pbV) { this.pbV.muted = this.muted || !pb || clip; if (gesture && !this.pbV.muted && this.pbV.src && this.pbV.paused && !this._pbUserPaused) this.pbV.play().catch(() => {}); }
     if (this.vv) this.vv.muted = this.muted || !clip; }

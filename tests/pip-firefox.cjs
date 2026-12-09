@@ -1,7 +1,7 @@
 /* Firefox picture-in-picture: the window must move from SD to HD once HD plays (Firefox refuses to move PiP to another <video> without a fresh click).
    Emulated in Chromium: Firefox UA, no Document PiP (http), requestPictureInPicture needs user activation, HD comes 6 s after the click.
    Also emulated: Firefox closes the PiP window when the PiP video gets a new srcObject.
-   Run: xvfb-run -a node tests/pip-firefox.cjs fast-camera-card.js   (CHROME=1 → plain Chrome path for comparison; CHROME_BIN = browser path)
+   Run: xvfb-run -a node tests/pip-firefox.cjs fast-camera-card.js   (CHROME=1 → Chrome Document PiP, CHROME=http → Chrome native PiP, for comparison; CHROME_BIN = browser path)
    Expected: "after 8 s: pipv 2048x1536" (before the fix: "sub 640x480"). */
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs');
@@ -21,6 +21,7 @@ const srv = http.createServer((q, r) => { if (q.url.startsWith('/card.js')) { r.
 (async () => {
   const b = await chromium.launch({ headless: false, executablePath: process.env.CHROME_BIN, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = process.env.CHROME ? await b.newContext() : await b.newContext({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:146.0) Gecko/20100101 Firefox/146.0' });
+  if (process.env.CHROME === 'http') await ctx.addInitScript(() => { Object.defineProperty(window, 'documentPictureInPicture', { value: undefined }); });   // Chrome over http: native video PiP
   if (!process.env.CHROME) await ctx.addInitScript(() => { delete window.documentPictureInPicture; Object.defineProperty(Document.prototype, 'pictureInPictureEnabled', { get: () => undefined }); Object.defineProperty(window, 'documentPictureInPicture', { value: undefined });
     const so = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'srcObject');   // Firefox closes its PiP window when the PiP video gets a new srcObject
     Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', { configurable: true, get() { return so.get.call(this); }, set(v) { if (this.getRootNode().pictureInPictureElement === this && v !== so.get.call(this)) document.exitPictureInPicture(); so.set.call(this, v); } });
@@ -35,6 +36,7 @@ const srv = http.createServer((q, r) => { if (q.url.startsWith('/card.js')) { r.
   const st = () => p.evaluate(() => { if (card._dpw) return 'docpip ' + (card._dpSrc?.className) + ' ' + card._dpv?.videoWidth; const e = card.shadowRoot.pictureInPictureElement; return e ? `${e.className} ${e.videoWidth}x${e.videoHeight}` : 'none'; });
   await p.waitForTimeout(400); console.log('after click:', await st());
   await p.waitForTimeout(8000); console.log('after 8 s:', await st(), 'hd live', await p.evaluate(() => card.hd.live), 'sub muted', await p.evaluate(() => card.subV.muted));
+  console.log('sound on:', await p.evaluate(() => { card._act('mute'); const w = card._ffp || card._dpv || card.shadowRoot.pictureInPictureElement; return `card muted ${card.muted}, window muted ${w && w.muted}, sub muted ${card.subV.muted}`; }));
   await p.evaluate(() => card._dpw ? card._dpw.close() : document.exitPictureInPicture()); await p.waitForTimeout(500);
   console.log('after exit:', await st(), 'inPip', await p.evaluate(() => card._inPip()), 'hd live', await p.evaluate(() => card.hd.live), 'pipv src', await p.evaluate(() => !!card.shadowRoot.querySelector('video.pipv')?.srcObject));
   await b.close(); srv.close();
