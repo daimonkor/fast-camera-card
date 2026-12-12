@@ -13,9 +13,9 @@ const I18N = {
         ed_backend: 'Recorder (engine)', o_frigate: 'Frigate', o_reolink: 'Reolink (SD card / NVR)', o_ha: 'None — live only', edh_backend_auto: 'auto now: ',
         ed_entity: 'Camera entity', ed_title: 'Title', ed_sd: 'SD source (tile)', ed_hd: 'HD source (opened)', ed_quality: 'Default quality', ed_slow_link: 'Auto: drop to SD on a slow link',
         ed_snapshot: 'Still picture before video', ed_snapshot_height: 'Still picture height, px (0 = full)', ed_sd_mode: 'SD transport (camera entity)', ed_hd_mode: 'HD transport (camera entity)',
-        ed_timeline: 'Recordings timeline', ed_timeline_window: 'Timeline window on open', ed_archive_days: 'Archive depth, days (0 = the whole archive)', ed_events: 'Events gallery', ed_media_limit: 'Events in the gallery', ed_known_sub_labels: 'Known objects (sub labels)', edh_known_sub_labels: 'comma-separated, e.g. my_truck — own colour and a «Known» chip on the timeline',
+        ed_timeline: 'Recordings timeline', ed_timeline_window: 'Timeline window on open', ed_archive_days: 'Archive depth, days (0 = the whole archive)', ed_events: 'Events gallery', ed_media_limit: 'Events in the gallery', ed_known_sub_labels: 'Known objects (sub labels)', edh_known_sub_labels: 'comma-separated, a name after = if you like: my_truck=Truck — own colour, a «Known» chip on the timeline and «when last seen» on the tile',
         ed_ptz: 'PTZ arrows', ed_ptz_zoom: 'Optical zoom ±', ed_double_tap: 'Double tap', ed_pinch_popup: 'Pinch on the tile opens a zoom popup', ed_rotate_fullscreen: 'Landscape phone → fullscreen', ed_muted: 'Start muted', ed_ui_timeout: 'Hide controls after, s (0 = never)',
-        ed_show_name: 'Camera name', ed_show_status: 'Resolution badge', ed_show_mute: 'Sound button', ed_show_photo: 'Photo button', ed_show_pip: 'Picture-in-picture button', ed_show_fullscreen: 'Fullscreen button', ed_show_menu: '⋮ menu', ed_show_expand: '⋮ Expand', ed_show_events: '⋮ Events', ed_show_zoom: '⋮ Digital zoom', ed_show_quality: '⋮ Quality', ed_show_timeline: 'Recordings timeline', sec_show: 'What to show',
+        ed_show_name: 'Camera name', ed_show_status: 'Resolution badge', ed_show_mute: 'Sound button', ed_show_photo: 'Photo button', ed_show_pip: 'Picture-in-picture button', ed_show_fullscreen: 'Fullscreen button', ed_show_menu: '⋮ menu', ed_show_expand: '⋮ Expand', ed_show_events: '⋮ Events', ed_show_zoom: '⋮ Digital zoom', ed_show_quality: '⋮ Quality', ed_show_timeline: 'Recordings timeline', ed_show_known: 'Known objects: when last seen', knSeen: 'last seen', knNever: 'not seen yet', knYday: 'yesterday', sec_show: 'What to show',
         ed_instance: 'Frigate instance id (Frigate only)', ed_hide_grace: 'Keep streams after the page is hidden, s', ed_offline_after: '"No signal" after, s', ed_url: 'Direct Frigate URL (unauthenticated, LAN only)',
         sec_video: 'Video (works without Frigate)', sec_frigate: 'Recordings and events — from the recorder', sec_frigate_off: 'Recordings and events — off (no recorder)', sec_controls: 'Controls', sec_advanced: 'Advanced',
         edh_sd: 'camera.xxx (any HA camera) — or, with Frigate: a go2rtc stream name / rtsp://… — empty = automatic', edh_hd: 'same choices — empty = automatic', auto_is: 'now: ',
@@ -31,9 +31,9 @@ const I18N = {
         ed_backend: 'Запись (движок)', o_frigate: 'Frigate', o_reolink: 'Reolink (SD-карта / NVR)', o_ha: 'Нет — только живое видео', edh_backend_auto: 'авто сейчас: ',
         ed_entity: 'Камера', ed_title: 'Название', ed_sd: 'SD-источник (плитка)', ed_hd: 'HD-источник (развёрнуто)', ed_quality: 'Качество по умолчанию', ed_slow_link: 'Авто: переходить на SD при слабой связи',
         ed_snapshot: 'Снимок до видео', ed_snapshot_height: 'Высота снимка, px (0 = полный)', ed_sd_mode: 'Транспорт SD (для сущности камеры)', ed_hd_mode: 'Транспорт HD (для сущности камеры)',
-        ed_timeline: 'Таймлайн записей', ed_timeline_window: 'Окно таймлайна при открытии', ed_archive_days: 'Глубина архива, дней (0 = весь архив)', ed_events: 'Галерея событий', ed_media_limit: 'Событий в галерее', ed_known_sub_labels: 'Известные объекты (подписи)', edh_known_sub_labels: 'через запятую, например gruzovik — свой цвет и чип «Свои» на таймлайне',
+        ed_timeline: 'Таймлайн записей', ed_timeline_window: 'Окно таймлайна при открытии', ed_archive_days: 'Глубина архива, дней (0 = весь архив)', ed_events: 'Галерея событий', ed_media_limit: 'Событий в галерее', ed_known_sub_labels: 'Известные объекты (подписи)', edh_known_sub_labels: 'через запятую, имя после = по желанию: gruzovik=Грузовик — свой цвет, чип «Свои» на таймлайне и «когда видели» на плитке',
         ed_ptz: 'Стрелки PTZ', ed_ptz_zoom: 'Оптический зум ±', ed_double_tap: 'Двойной тап', ed_pinch_popup: 'Щипок по плитке открывает окно зума', ed_rotate_fullscreen: 'Телефон горизонтально → весь экран', ed_muted: 'Без звука при старте', ed_ui_timeout: 'Скрывать кнопки через, с (0 = никогда)',
-        ed_show_name: 'Название камеры', ed_show_status: 'Значок разрешения', ed_show_mute: 'Кнопка звука', ed_show_photo: 'Кнопка фото', ed_show_pip: 'Кнопка «картинка в картинке»', ed_show_fullscreen: 'Кнопка «весь экран»', ed_show_menu: 'Меню ⋮', ed_show_expand: '⋮ Развернуть', ed_show_events: '⋮ События', ed_show_zoom: '⋮ Цифровой зум', ed_show_quality: '⋮ Качество', ed_show_timeline: 'Таймлайн записей', sec_show: 'Что показывать',
+        ed_show_name: 'Название камеры', ed_show_status: 'Значок разрешения', ed_show_mute: 'Кнопка звука', ed_show_photo: 'Кнопка фото', ed_show_pip: 'Кнопка «картинка в картинке»', ed_show_fullscreen: 'Кнопка «весь экран»', ed_show_menu: 'Меню ⋮', ed_show_expand: '⋮ Развернуть', ed_show_events: '⋮ События', ed_show_zoom: '⋮ Цифровой зум', ed_show_quality: '⋮ Качество', ed_show_timeline: 'Таймлайн записей', ed_show_known: 'Свои: когда видели', knSeen: 'видели', knNever: 'ещё не видели', knYday: 'вчера', sec_show: 'Что показывать',
         ed_instance: 'Instance id интеграции Frigate (только Frigate)', ed_hide_grace: 'Держать потоки после ухода со страницы, с', ed_offline_after: '«Нет сигнала» через, с', ed_url: 'Прямой адрес Frigate (без авторизации, только локалка)',
         sec_video: 'Видео (работает и без Frigate)', sec_frigate: 'Записи и события — из выбранного движка', sec_frigate_off: 'Записи и события — выключены (движка нет)', sec_controls: 'Управление', sec_advanced: 'Дополнительно',
         edh_sd: 'camera.xxx (любая камера HA) — или, с Frigate: имя потока go2rtc / rtsp://… — пусто = автоматически', edh_hd: 'те же варианты — пусто = автоматически', auto_is: 'сейчас: ',
@@ -49,9 +49,9 @@ const I18N = {
         ed_backend: 'Запис (рушій)', o_frigate: 'Frigate', o_reolink: 'Reolink (SD-карта / NVR)', o_ha: 'Немає — лише живе відео', edh_backend_auto: 'авто зараз: ',
         ed_entity: 'Камера', ed_title: 'Назва', ed_sd: 'SD-джерело (плитка)', ed_hd: 'HD-джерело (розгорнуто)', ed_quality: 'Якість за замовчуванням', ed_slow_link: 'Авто: переходити на SD у повільній мережі',
         ed_snapshot: 'Знімок до відео', ed_snapshot_height: 'Висота знімка, px (0 = повний)', ed_sd_mode: 'Транспорт SD (для сутності камери)', ed_hd_mode: 'Транспорт HD (для сутності камери)',
-        ed_timeline: 'Таймлайн записів', ed_timeline_window: 'Вікно таймлайна під час відкриття', ed_archive_days: 'Глибина архіву, днів (0 = увесь архів)', ed_events: 'Галерея подій', ed_media_limit: 'Подій у галереї', ed_known_sub_labels: 'Відомі об’єкти (підписи)', edh_known_sub_labels: 'через кому, наприклад gruzovik — свій колір і чип «Свої» на таймлайні',
+        ed_timeline: 'Таймлайн записів', ed_timeline_window: 'Вікно таймлайна під час відкриття', ed_archive_days: 'Глибина архіву, днів (0 = увесь архів)', ed_events: 'Галерея подій', ed_media_limit: 'Подій у галереї', ed_known_sub_labels: 'Відомі об’єкти (підписи)', edh_known_sub_labels: 'через кому, ім’я після = за бажанням: gruzovik=Вантажівка — свій колір, чип «Свої» на таймлайні та «коли бачили» на плитці',
         ed_ptz: 'Стрілки PTZ', ed_ptz_zoom: 'Оптичний зум ±', ed_double_tap: 'Подвійний тап', ed_pinch_popup: 'Щипок по плитці відкриває вікно зуму', ed_rotate_fullscreen: 'Телефон горизонтально → увесь екран', ed_muted: 'Без звуку на старті', ed_ui_timeout: 'Ховати кнопки через, с (0 = ніколи)',
-        ed_show_name: 'Назва камери', ed_show_status: 'Значок роздільності', ed_show_mute: 'Кнопка звуку', ed_show_photo: 'Кнопка фото', ed_show_pip: 'Кнопка «картинка в картинці»', ed_show_fullscreen: 'Кнопка «увесь екран»', ed_show_menu: 'Меню ⋮', ed_show_expand: '⋮ Розгорнути', ed_show_events: '⋮ Події', ed_show_zoom: '⋮ Цифровий зум', ed_show_quality: '⋮ Якість', ed_show_timeline: 'Таймлайн записів', sec_show: 'Що показувати',
+        ed_show_name: 'Назва камери', ed_show_status: 'Значок роздільності', ed_show_mute: 'Кнопка звуку', ed_show_photo: 'Кнопка фото', ed_show_pip: 'Кнопка «картинка в картинці»', ed_show_fullscreen: 'Кнопка «увесь екран»', ed_show_menu: 'Меню ⋮', ed_show_expand: '⋮ Розгорнути', ed_show_events: '⋮ Події', ed_show_zoom: '⋮ Цифровий зум', ed_show_quality: '⋮ Якість', ed_show_timeline: 'Таймлайн записів', ed_show_known: 'Свої: коли бачили', knSeen: 'бачили', knNever: 'ще не бачили', knYday: 'вчора', sec_show: 'Що показувати',
         ed_instance: 'Instance id інтеграції Frigate (лише Frigate)', ed_hide_grace: 'Тримати потоки після виходу зі сторінки, с', ed_offline_after: '«Немає сигналу» через, с', ed_url: 'Пряма адреса Frigate (без авторизації, лише локальна мережа)',
         sec_video: 'Відео (працює й без Frigate)', sec_frigate: 'Записи та події — з обраного рушія', sec_frigate_off: 'Записи та події — вимкнені (рушія немає)', sec_controls: 'Керування', sec_advanced: 'Додатково',
         edh_sd: 'camera.xxx (будь-яка камера HA) — або, з Frigate: ім’я потоку go2rtc / rtsp://… — порожньо = автоматично', edh_hd: 'ті самі варіанти — порожньо = автоматично', auto_is: 'зараз: ',
@@ -454,6 +454,7 @@ const FCC_DEFAULTS = {
   show_zoom: true,          // ⋮ → digital zoom 1× / 2× / 4×
   show_quality: true,       // ⋮ → quality Auto / HD / SD
   show_timeline: true,      // recordings timeline in the opened views
+  show_known: true,         // tile: one chip per known_sub_labels entry — its last picture and when it was seen; tap = that moment in the recording
 };
 // recorder options (the backend engine) — written in YAML as one `nvr:` block; `frigate:` and flat keys still accepted
 const FCC_NVR = { timeline: 'show_timeline', timeline_window: 'timeline_window', archive_days: 'archive_days', events: 'show_events',
@@ -461,9 +462,11 @@ const FCC_NVR = { timeline: 'show_timeline', timeline_window: 'timeline_window',
 // show_* key → what it hides
 const FCC_SHOW = { show_name: '.name', show_status: '.st', show_mute: '[data-a=mute]', show_photo: '[data-a=snap]', show_record: '[data-a=rec]', show_pip: '[data-a=pip]',
   show_fullscreen: '[data-a=full]', show_menu: '[data-a=more]', show_expand: '.menu [data-a=exp]', show_events: '.menu [data-a=media]',
-  show_zoom: '.menu .mz:not(.mq)', show_quality: '.menu .mq', show_timeline: '.tl' };
-// known_sub_labels: a YAML list or "a, b" → trimmed names (compared without case)
-const fccSubList = v => (Array.isArray(v) ? v : String(v ?? '').split(',')).map(x => String(x ?? '').trim()).filter(Boolean);
+  show_zoom: '.menu .mz:not(.mq)', show_quality: '.menu .mq', show_timeline: '.tl', show_known: '.kn' };
+// known_sub_labels with display names: [a, b] | "a=Truck, b" | { a: Truck } → Map(lower-case label → name shown)
+const fccKnownMap = v => { const m = new Map(), add = (k, n) => { k = String(k ?? '').trim(); if (k) m.set(k.toLowerCase(), String(n ?? '').trim() || k); };
+  if (v && typeof v === 'object' && !Array.isArray(v)) { for (const [k, n] of Object.entries(v)) add(k, n); return m; }
+  for (const x of Array.isArray(v) ? v : String(v ?? '').split(',')) { if (x && typeof x === 'object') { for (const [k, n] of Object.entries(x)) add(k, n); continue; } const [k, n] = String(x ?? '').split('='); add(k, n); } return m; };
 const fccBlock = c => { const o = x => x && typeof x === 'object' ? x : null, a = o(c.frigate), b = o(c.nvr); return a || b ? { ...a, ...b } : null; };
 // sd / hd when not set: Frigate camera → `<camera>_sub` + the entity (WebRTC, fallback stream `<camera>`);
 // other camera → the entity + its `*_clear` / `*_main` sibling if there is one; no entity → hd = sd
@@ -510,6 +513,7 @@ function fccAuto(h, c) {
 //                         then chains the next ones from the media end, each as long as the measured link allows (_pbPre)
 //   events(limit)       → [{ id, start, label, sub, clip: bool, thumb: bool, raw }] newest first
 //   media(ev, kind)     → url for 'thumb' | 'clip' | 'snapshot'  (+ kind of the clip: hls / mp4)
+//   lastSeen(subs)      → { sub: event | null } — the newest event with each sub label (lower case); default: from events(200)
 //   ptzCaps()           → { pt, zoom } ;  ptz(action, arg) — only the engine's own services
 // wall time y-m-d h:m:s in an IANA zone (HA's time zone) → epoch seconds; no zone → the browser's
 function fccWall(tz, y, mo, d, hh = 0, mi = 0, ss = 0) {
@@ -539,6 +543,8 @@ class FccEngineHA {   // live only
     this._tcl = { at: Date.now(), p }; p.then(v => { if (this._tcl?.p === p) this._tcl.ok = !!v; }); return p; }
   drop(pb) { if (pb?.sid) this.h.callWS({ type: 'fast_camera/transcode/stop', sid: pb.sid }).catch(() => {}); }
   async events() { return []; }
+  async lastSeen(subs) { const ev = await this.events(200).catch(() => []), out = {};
+    for (const s of subs) out[s] = ev.find(e => String(e.sub || '').trim().toLowerCase() === s) || null; return out; }
   async media() { return null; }
   async ptzCaps() { return { pt: false, zoom: false }; }
   ptz() {}
@@ -625,6 +631,12 @@ class FccEngineFrigate extends FccEngineHA {
   async events(limit) {
     const ev = fccJ(await this.h.callWS({ type: 'frigate/events/get', instance_id: this.card.inst, cameras: [this.card.cam], limit }));
     return (ev || []).map(e => ({ id: e.id, start: e.start_time, label: e.label || '', sub: Array.isArray(e.sub_label) ? e.sub_label[0] : e.sub_label || '', clip: !!e.has_clip, thumb: true, raw: e })); }
+  // one small query per label (the recorder filters by sub label); a recorder that refuses the filter → the generic way
+  async lastSeen(subs) { const out = {};
+    try { await Promise.all(subs.map(async s => { const ev = fccJ(await this.h.callWS({ type: 'frigate/events/get', instance_id: this.card.inst, cameras: [this.card.cam], sub_labels: [s], limit: 1 })) || [];
+      const e = ev.find(x => String(Array.isArray(x.sub_label) ? x.sub_label[0] : x.sub_label || '').toLowerCase() === s);
+      out[s] = e ? { id: e.id, start: e.start_time, end: e.end_time, label: e.label || '', sub: s, clip: !!e.has_clip, thumb: true, raw: e } : null; })); return out; }
+    catch (_) { return super.lastSeen(subs); } }
   async media(e, kind) {
     const id = encodeURIComponent(e.id), b = this.card.base;
     if (b) return { url: `${b.http}/api/events/${id}/${kind === 'thumb' ? 'thumbnail.webp' : kind === 'clip' ? 'clip.mp4' : 'snapshot.jpg'}`, kind: 'mp4' };
@@ -860,7 +872,7 @@ class FastCameraCard extends HTMLElement {
     for (const k in FCC_SHOW) b.classList.toggle('h-' + k, c[k] === false);
     b.classList.toggle('norecv', !FastCameraCard.recOk());   // no MediaRecorder here: no record button
     this._ctlResolve();
-    this._ptzCaps(); this._menuVis();
+    this._ptzCaps(); this._menuVis(); this._knStart();
     // a source is: camera.xxx → WebRTC through HA (fallback MSE for Frigate cameras, HLS otherwise); anything else (go2rtc stream name or URL) → MSE through the HA Frigate proxy
     const mse = v => new MseStream(v, src => this._wsUrl(src), null);
     const mk = (video, spec, mode, onStall) => {
@@ -1030,6 +1042,10 @@ class FastCameraCard extends HTMLElement {
       .zoomv{position:absolute;left:8px;bottom:8px;display:flex;flex-direction:column;gap:6px}
       .zoomv button{pointer-events:auto}
       .name{position:absolute;left:8px;bottom:8px;z-index:2;color:#fff;background:#0008;padding:2px 8px;border-radius:10px;font:500 12px Roboto,sans-serif}
+      .kn{position:absolute;left:8px;bottom:34px;z-index:2;display:flex;flex-wrap:wrap;gap:4px;max-width:calc(100% - 16px)}
+      .kn button{display:flex;align-items:center;gap:6px;height:26px;padding:0 9px 0 3px;border:0;border-radius:13px;background:#000a;color:#fff;font:500 11px Roboto,sans-serif;cursor:pointer;font-variant-numeric:tabular-nums}
+      .kn img{position:static;inset:auto;opacity:1;filter:none;transform:none;flex:none;width:20px;height:20px;border-radius:10px;object-fit:cover;background:#fff3}.kn button.never{opacity:.6;cursor:default}.kn i{font-style:normal;opacity:.75}
+      :is(.full,.exp,.zoom) .kn,.ui.on ~ .kn{display:none}
       .ui.on ~ .name{display:none}.ui.on ~ .st{right:auto;left:8px}   /* tile with controls up: the badge takes the name's corner (zoom ± / PTZ use the right one) */
       .st{position:absolute;right:8px;bottom:8px;z-index:2;color:#fff;font:11px Roboto,sans-serif;font-variant-numeric:tabular-nums;background:#0008;padding:1px 6px;border-radius:8px;opacity:.8;pointer-events:none}
       .hdtag{display:none}.full .hdtag{display:block}
@@ -1204,7 +1220,7 @@ class FastCameraCard extends HTMLElement {
       </div>
       <div class="gal"><div class="ghead"><button data-g="close" title="${T('live')}"><ha-icon icon="mdi:cctv"></ha-icon></button><span class="t">${T('events')}</span><button data-g="reload" title="${T('reload')}"><ha-icon icon="mdi:refresh"></ha-icon></button></div><div class="grid"></div></div>
       <div class="view"><div class="ghead"><button data-g="back" title="${T('toEvents')}"><ha-icon icon="mdi:arrow-left"></ha-icon></button><span class="t"></span><button data-g="close" title="Live"><ha-icon icon="mdi:cctv"></ha-icon></button></div><video controls playsinline poster="${NOPOSTER}"></video><img></div>
-      <div class="name"></div><button class="tkb" data-a="talk" title="${T('talkStop')}"><ha-icon icon="mdi:microphone"></ha-icon><canvas width="120" height="28"></canvas></button><div class="st"></div><div class="fl"></div><div class="toast"></div><div class="evc"><img alt=""><div><b></b><span></span></div></div>
+      <div class="name"></div><div class="kn"></div><button class="tkb" data-a="talk" title="${T('talkStop')}"><ha-icon icon="mdi:microphone"></ha-icon><canvas width="120" height="28"></canvas></button><div class="st"></div><div class="fl"></div><div class="toast"></div><div class="evc"><img alt=""><div><b></b><span></span></div></div>
     </div></ha-card>`;
     const $ = s => r.querySelector(s);
     this.card = $('ha-card'); this.box = $('.box'); this.backEl = $('.back'); this.backEl.addEventListener('click', () => { if ((this.mode !== 'zoom' || this.box.classList.contains('zpc')) && Date.now() - (this._openedAt || 0) > 500) this._setMode('tile'); });  /* Android fires a ghost click right after a double-tap — ignore it */
@@ -1304,7 +1320,7 @@ class FastCameraCard extends HTMLElement {
           for (let i = 0; i < d.length; i += 4) t += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
           lum = t / (36 * 255) * ((x1 - x0) * (y1 - y0)) / (o.width * o.height); } } catch (_) { lum = 0.5; }   // unreadable frame: keep the dark pill
       el.classList.toggle('lt', lum < 0.22); } }
-  disconnectedCallback() { if (this._recR) this._rec(false); clearTimeout(this._fpT); this._fpT = null; if (FCC_BUSY === this) fccBusy(this, false); window.removeEventListener('fcc-busy', this._busy); clearInterval(this._ozIv); if (this._hist) { this._hist = null; this._histUnwait(); removeEventListener('popstate', this._onPop); } document.removeEventListener('visibilitychange', this._vis); this._mq?.removeEventListener?.('change', this._orient); removeEventListener('resize', this._refit); window.visualViewport?.removeEventListener('resize', this._refit); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._vvKey = null; this._vvHls?.destroy(); this._vvHls = null; this._stopAll(); }
+  disconnectedCallback() { clearInterval(this._knIv); if (this._recR) this._rec(false); clearTimeout(this._fpT); this._fpT = null; if (FCC_BUSY === this) fccBusy(this, false); window.removeEventListener('fcc-busy', this._busy); clearInterval(this._ozIv); if (this._hist) { this._hist = null; this._histUnwait(); removeEventListener('popstate', this._onPop); } document.removeEventListener('visibilitychange', this._vis); this._mq?.removeEventListener?.('change', this._orient); removeEventListener('resize', this._refit); window.visualViewport?.removeEventListener('resize', this._refit); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._vvKey = null; this._vvHls?.destroy(); this._vvHls = null; this._stopAll(); }
 
   _start() { if (!this.c || !this._hass || document.visibilityState !== 'visible') return; if (!this._kind) { this._resolve(); if (this.c.muted === false && this.muted) this._act('mute'); }
     this._snapshot(false); this._startSub(); if (this._wantHd()) this._startHd(); }
@@ -1941,8 +1957,25 @@ class FastCameraCard extends HTMLElement {
       const l = ranges[ranges.length - 1]; if (l && g[0] - l[1] < Math.max(3, this._win / 600)) l[1] = Math.max(l[1], g[1]); else ranges.push([...g]); }
     this._tl = { from, now, ranges, ev: ev || [] }; this._tlDraw();
   }
+  // known objects on the tile: per known_sub_labels entry its newest event (engine lastSeen) — picture + when; tap = that moment in the recording.
+  // "seen at 18:40", never "gone": a recorder may not detect a parked car at night, so the last sighting can be hours old while it is still there
+  _knStart() { clearInterval(this._knIv); const el = this.shadowRoot.querySelector('.kn'), m = fccKnownMap(this.c.known_sub_labels);
+    if (!el) return; if (!m.size || !this.eng?.caps.events || this.c.show_known === false) { el.replaceChildren(); return; }
+    this._knLoad(); this._knIv = setInterval(() => { if (document.visibilityState === 'visible' && this.isConnected) this._knLoad(); }, 60000); }
+  async _knLoad() { const el = this.shadowRoot.querySelector('.kn'), m = fccKnownMap(this.c.known_sub_labels), eng = this.eng; if (!m.size || !eng) return;
+    const r = await eng.lastSeen([...m.keys()]).catch(() => null); if (!r || eng !== this.eng) return;
+    const at = t => { const d = new Date(t * 1000), now = new Date(), hm = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), y = new Date(now); y.setDate(y.getDate() - 1);
+      return d.toDateString() === now.toDateString() ? hm : d.toDateString() === y.toDateString() ? `${T('knYday')} ${hm}` : `${fullDate(t)} ${hm}`; };
+    this._knImg ||= new Map();
+    el.replaceChildren(...[...m].map(([k, name]) => { const e = r[k], b = document.createElement('button'), img = document.createElement('img'), tx = document.createElement('span'), w = document.createElement('i');
+      tx.textContent = name; w.textContent = e ? at(+e.start) : T('knNever'); b.append(img, tx, w); b.title = e ? `${name} · ${T('knSeen')} ${at(+e.start)}` : `${name} · ${T('knNever')}`;
+      ['pointerdown', 'pointerup', 'click', 'dblclick'].forEach(n => b.addEventListener(n, ev => ev.stopPropagation()));
+      if (!e) { b.classList.add('never'); img.style.display = 'none'; return b; }
+      const c = this._knImg.get(e.id); if (c) img.src = c; else if (e.thumb) eng.media(e, 'thumb').then(x => { if (x?.url) { this._knImg.set(e.id, x.url); img.src = x.url; } }).catch(() => {});
+      b.addEventListener('click', () => { this._setMode('exp'); setTimeout(() => this._evJump({ ...e, kind: 'known' }), 250); });
+      return b; })); }
   // is the event's sub label one of known_sub_labels (e.g. the owner's own truck from Frigate classification)?
-  _subKnown() { const s = new Set(fccSubList(this.c.known_sub_labels).map(x => x.toLowerCase())); return e => !!s.size && s.has(String(e.sub || '').trim().toLowerCase()); }
+  _subKnown() { const m = fccKnownMap(this.c.known_sub_labels), f = e => !!m.size && m.has(String(e.sub || '').trim().toLowerCase()); f.nameOf = e => m.get(String(e.sub || '').trim().toLowerCase()) || e.sub; return f; }
   _tlX(t) { const { from, now } = this._tl || { from: 0, now: 1 }; return Math.max(0, Math.min(100, (t - from) / (now - from) * 100)); }
   _tlT(clientX) { if (!this._tl) return Date.now() / 1000; const r = this.trk.getBoundingClientRect(), { from, now } = this._tl; return from + Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * (now - from); }
   _tlDraw() {
@@ -1998,7 +2031,7 @@ class FastCameraCard extends HTMLElement {
   // events of one kind, newest first; each tap on its legend chip steps one event back in time
   _evJump(e) { const t = +e.start; this._evCard(e); this._showUi(); this._seek(t - 2); }   // 2 s before the event
   _evCard(e) { const c = this.shadowRoot.querySelector('.evc'), img = c.querySelector('img'), t = +e.start;
-    const k = T('k_' + fccKind(e.label)), lbl = e.label && T('k_' + fccKind(e.label)).toLowerCase() !== e.label.toLowerCase() && fccKind(e.label) === 'other' ? e.label : '', who = e.kind === 'known' ? `${T('k_known')}: ${e.sub}` : e.sub || k;
+    const k = T('k_' + fccKind(e.label)), lbl = e.label && T('k_' + fccKind(e.label)).toLowerCase() !== e.label.toLowerCase() && fccKind(e.label) === 'other' ? e.label : '', who = e.kind === 'known' ? `${T('k_known')}: ${this._subKnown().nameOf(e)}` : e.sub || k;
     const dur = e.end > t ? Math.max(1, Math.round(e.end - t)) + ' ' + T('sec') : '';
     c.querySelector('b').textContent = [new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }), who, lbl, (e.zones || []).join(', '), dur].filter(Boolean).join(' · ');
     c.querySelector('span').textContent = e.desc || '';
@@ -2312,7 +2345,7 @@ class FastCameraCard extends HTMLElement {
       for (const e of ev) {
         const d = new Date(e.start * 1000), today = new Date().toDateString() === d.toDateString();
         const tm = (today ? '' : fullDate(d.getTime() / 1000) + ' ') + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        const lab = String(e.sub || e.label || ''), L = (kn(e) ? T('k_known') + ' · ' : '') + lab.charAt(0).toUpperCase() + lab.slice(1);
+        const lab = String(e.sub || e.label || ''), L = kn(e) ? T('k_known') + ' · ' + kn.nameOf(e) : lab.charAt(0).toUpperCase() + lab.slice(1);
         const it = document.createElement('div'); it.className = 'it ' + String(e.label || '').split(' ')[0].replace(/[^\w-]/g, '');   // recorder text never goes in as HTML
         const img = document.createElement('img'); img.loading = 'lazy';
         if (e.thumb) this.eng.media(e, 'thumb').then(m => { if (m) img.src = m.url; }).catch(() => {}); else it.classList.add('nothumb');
@@ -2512,7 +2545,7 @@ class FastCameraCardEditor extends HTMLElement {
     this._f.hass = this._hh();
     const full = { ...FCC_DEFAULTS, ...c }, ob = fccBlock(c); if (c.timeline === false && c.show_timeline == null) full.show_timeline = false; if (c.events === false && c.show_events == null) full.show_events = false; if (ob) for (const [k, flat] of Object.entries(FCC_NVR)) if (ob[k] !== undefined) full[flat] = ob[k];
     const frig = {}; for (const [k, flat] of Object.entries(FCC_NVR)) frig[k] = full[flat];
-    Object.assign(frig, { ptz: t(frig.ptz), ptz_zoom: t(frig.ptz_zoom), timeline_window: String(frig.timeline_window ?? FCC_DEFAULTS.timeline_window), instance: frig.instance || '', known_sub_labels: Array.isArray(frig.known_sub_labels) ? fccSubList(frig.known_sub_labels).join(', ') : String(frig.known_sub_labels || '') });
+    Object.assign(frig, { ptz: t(frig.ptz), ptz_zoom: t(frig.ptz_zoom), timeline_window: String(frig.timeline_window ?? FCC_DEFAULTS.timeline_window), instance: frig.instance || '', known_sub_labels: typeof frig.known_sub_labels === 'string' ? frig.known_sub_labels : [...fccKnownMap(frig.known_sub_labels)].map(([k, n]) => n.toLowerCase() === k ? k : `${k}=${n}`).join(', ') });
     this._f.data = { ...full, backend: this._backend(), nvr: frig };
     this._ctlEditor();
   }
@@ -2601,7 +2634,7 @@ class FastCameraCardEditor extends HTMLElement {
     const b = x => x === 'on' ? true : x === 'off' ? false : 'auto', o = { ...this._c, ...v };
     // recorder options → one `nvr:` block with only what differs from the defaults
     const f = { ...(v.nvr || {}), ptz: b(v.nvr?.ptz), ptz_zoom: b(v.nvr?.ptz_zoom), timeline_window: +(v.nvr?.timeline_window ?? FCC_DEFAULTS.timeline_window) }, blk = {};
-    if (!fccSubList(f.known_sub_labels).length) f.known_sub_labels = undefined;   // kept as typed ("a, b" — the card reads a string or a list); a comma mid-typing must survive the re-render
+    if (!fccKnownMap(f.known_sub_labels).size) f.known_sub_labels = undefined;   // kept as typed ("a, b" — the card reads a string or a list); a comma mid-typing must survive the re-render
     for (const [k, flat] of Object.entries(FCC_NVR)) { delete o[flat]; const val = f[k];
       if (val === undefined || val === '' || val === null || (flat in FCC_DEFAULTS && val === FCC_DEFAULTS[flat])) continue; blk[k] = val; }
     if (typeof o.frigate !== 'string') delete o.frigate; delete o.nvr; delete o.timeline; delete o.events; if (Object.keys(blk).length) o.nvr = blk;

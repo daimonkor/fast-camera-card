@@ -40,7 +40,8 @@ nvr:                          # recordings / events / PTZ of the backend engine 
   archive_days: 0             # 0 = whole archive
   events: true
   media_limit: 60             # events in the gallery
-  known_sub_labels: [my_truck] # sub labels of known objects: own colour + «Known» legend chip, the name in the event card; default: none
+  known_sub_labels:           # sub labels of known objects: own colour + «Known» legend chip, the name in the event card; default: none
+    my_truck: Truck           #   label: name shown (a plain list [my_truck] works too)
   ptz: auto                   # auto | true | false
   ptz_zoom: auto
   instance: frigate           # Frigate only (default: from the entity)
