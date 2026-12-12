@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.33.28 — 12.12.2026
+
+The ⋮ menu now opens right under its button, in the desktop popup and on the tile.
+
+### Fixed
+- The ⋮ menu opened at the right edge of the picture (under fullscreen and ✕); now it drops down right under ⋮.
+
 ## 1.33.27 — 12.12.2026
 
 Your own car (or any object Frigate recognises by name) is marked as «Known» on the timeline.
