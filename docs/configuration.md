@@ -40,6 +40,7 @@ nvr:                          # recordings / events / PTZ of the backend engine 
   archive_days: 0             # 0 = whole archive
   events: true
   media_limit: 60             # events in the gallery
+  hide_sub_labels: [my_truck] # events with these sub labels are hidden in the card (timeline, legend, gallery); default: none
   ptz: auto                   # auto | true | false
   ptz_zoom: auto
   instance: frigate           # Frigate only (default: from the entity)
