@@ -1175,8 +1175,8 @@ class FastCameraCard extends HTMLElement {
           <button data-a="snap" title="${T('snap')}"><ha-icon icon="mdi:camera-outline"></ha-icon></button>
           <button data-a="rec" title="${T('rec')}"><ha-icon icon="mdi:record-rec"></ha-icon></button>
           <button data-a="pip" title="${T('pip')}"><ha-icon icon="mdi:picture-in-picture-bottom-right"></ha-icon></button>
-          <button data-a="more" title="${T('more')}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button>
           <button data-a="full" title="${T('full')}"><ha-icon icon="mdi:fullscreen"></ha-icon></button>
+          <button data-a="more" title="${T('more')}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button>
           <button data-a="close" class="zclose" title="${T('close')}"><ha-icon icon="mdi:close"></ha-icon></button>
         </div>
         <div class="menu"><div class="mctl"></div>
@@ -1573,13 +1573,13 @@ class FastCameraCard extends HTMLElement {
       || (c.show_events !== false && !b.classList.contains('noevents')) || (c.show_quality !== false && !b.classList.contains('nohd')) || (this._ctls || []).some(x => x.mb && !x.mb.hidden);
     this.shadowRoot.querySelector('[data-a=more]').classList.toggle('empty', !any); }
   _menu(on) { this._menuOn = on; this.shadowRoot.querySelector('.menu').classList.toggle('on', on); this.shadowRoot.querySelector('[data-a=more]').classList.toggle('act', on); this._showUi(on); if (on) this._menuAt(); }
-  // the ⋮ menu drops down right under the ⋮ button (right edges aligned), kept inside the picture with an 8 px margin
+  // the ⋮ menu drops down right under the ⋮ button (right edges aligned), kept inside the picture (4 px margin, like the bar)
   _menuAt() {
     const R = this.shadowRoot, m = R.querySelector('.menu'), b = R.querySelector('[data-a=more]'), u = m?.parentElement;
     if (!m || !b || !u) return; m.style.top = m.style.right = '';
     const br = b.getBoundingClientRect(), ur = u.getBoundingClientRect(); if (!br.width || !ur.width) return;
     const mw = m.getBoundingClientRect().width || 200;
-    m.style.right = Math.max(8, Math.min(ur.width - mw - 8, ur.right - br.right)) + 'px';
+    m.style.right = Math.max(4, Math.min(ur.width - mw - 4, ur.right - br.right)) + 'px';
     m.style.top = Math.max(4, br.bottom - ur.top + 4) + 'px';
   }
   _toast(t, ms = 2200) { const pt = this._dpw?.document.querySelector('.tst'); if (pt) { pt.textContent = t; pt.classList.add('on'); clearTimeout(this._dptt); this._dptt = setTimeout(() => pt.classList.remove('on'), ms); }
