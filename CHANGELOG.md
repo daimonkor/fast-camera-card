@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.33.27 — 12.12.2026
+
+Your own car (or any object Frigate recognises by name) is marked as «Known» on the timeline.
+
+### Added
+- Known objects: list the sub labels you know in `nvr.known_sub_labels` (editor: «Known objects (sub labels)»), for example `gruzovik` from Frigate object classification. Their events get a white mark on the timeline and their own «Known» legend chip with a count (tap it to hide / show them), and are no longer counted as Vehicle or Person. The event card says «Known: gruzovik», the gallery «Known · Gruzovik». Nothing is removed, and Frigate alerts and notifications are not affected.
+
 ## 1.33.26 — 09.12.2026
 
 Record a video clip straight from the card.
