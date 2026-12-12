@@ -1272,7 +1272,7 @@ class FastCameraCard extends HTMLElement {
     // any viewport change re-fits the popup
     this._mq = this._mq || matchMedia('(orientation: landscape)');
     this._orient = this._orient || (() => this._onOrient(this._mq.matches));
-    this._refit = this._refit || (() => { if (!this.box) return; this._tinyChk(); if (this.mode === 'zoom') this._zoomBox(); this._clamp(); this._apply(); });
+    this._refit = this._refit || (() => { if (!this.box) return; this._tinyChk(); if (this.mode === 'zoom') this._zoomBox(); this._clamp(); this._apply(); if (this._menuOn) this._menuAt(); });
     this._mq.addEventListener?.('change', this._orient); addEventListener('resize', this._refit); window.visualViewport?.addEventListener('resize', this._refit); }
   _tinyChk() { const vv = window.visualViewport, w = vv?.width || innerWidth, h = vv?.height || innerHeight;
     const t = (this.mode === 'full' || matchMedia('(display-mode: picture-in-picture)').matches) && w <= 480 && h <= 280;
@@ -1572,7 +1572,16 @@ class FastCameraCard extends HTMLElement {
   _menuVis() { const c = this.c, b = this.box, any = c.show_expand !== false || c.show_zoom !== false
       || (c.show_events !== false && !b.classList.contains('noevents')) || (c.show_quality !== false && !b.classList.contains('nohd')) || (this._ctls || []).some(x => x.mb && !x.mb.hidden);
     this.shadowRoot.querySelector('[data-a=more]').classList.toggle('empty', !any); }
-  _menu(on) { this._menuOn = on; this.shadowRoot.querySelector('.menu').classList.toggle('on', on); this.shadowRoot.querySelector('[data-a=more]').classList.toggle('act', on); this._showUi(on); }
+  _menu(on) { this._menuOn = on; this.shadowRoot.querySelector('.menu').classList.toggle('on', on); this.shadowRoot.querySelector('[data-a=more]').classList.toggle('act', on); this._showUi(on); if (on) this._menuAt(); }
+  // the ⋮ menu drops down right under the ⋮ button (right edges aligned), kept inside the picture with an 8 px margin
+  _menuAt() {
+    const R = this.shadowRoot, m = R.querySelector('.menu'), b = R.querySelector('[data-a=more]'), u = m?.parentElement;
+    if (!m || !b || !u) return; m.style.top = m.style.right = '';
+    const br = b.getBoundingClientRect(), ur = u.getBoundingClientRect(); if (!br.width || !ur.width) return;
+    const mw = m.getBoundingClientRect().width || 200;
+    m.style.right = Math.max(8, Math.min(ur.width - mw - 8, ur.right - br.right)) + 'px';
+    m.style.top = Math.max(4, br.bottom - ur.top + 4) + 'px';
+  }
   _toast(t, ms = 2200) { const pt = this._dpw?.document.querySelector('.tst'); if (pt) { pt.textContent = t; pt.classList.add('on'); clearTimeout(this._dptt); this._dptt = setTimeout(() => pt.classList.remove('on'), ms); }
     const e = this.shadowRoot.querySelector('.toast'); e.textContent = t; e.classList.add('on'); clearTimeout(this._tt); this._tt = setTimeout(() => e.classList.remove('on'), ms); }
   _inPip() { if (this._dpw || this._ffp) return true;   // Firefox proxy: tracked by us — Firefox has no ShadowRoot.pictureInPictureElement
