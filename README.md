@@ -216,7 +216,7 @@ Entities that report no state (a Reolink siren, buttons, scripts) are lit by the
 | `nvr.timeline_window` | `3600` | Seconds shown when the timeline opens |
 | `nvr.archive_days` | `0` | How far back you can go; `0` = to the oldest recording |
 | `nvr.events` / `nvr.media_limit` | `true` / `60` | Events gallery in the ⋮ menu and how many events it holds |
-| `nvr.hide_sub_labels` | none | Events whose sub label is in this list (e.g. `[my_truck]` from Frigate object classification) are not shown in the card: no timeline mark, not counted in the legend, not in the gallery. The recording stays; Frigate alerts and notifications are not affected. Case-insensitive |
+| `nvr.known_sub_labels` | none | Sub labels of objects you know (e.g. `[my_truck]` from Frigate object classification). Their events are marked as **Known**: own colour on the timeline, a separate «Known» legend chip with its count (tap to hide / show), «Known: my_truck» in the event card and the gallery. Nothing is removed; Frigate alerts and notifications are not affected. Case-insensitive |
 | `nvr.ptz` / `nvr.ptz_zoom` | `auto` | PTZ arrows / optical zoom: `auto` (what the recorder reports), `true`, `false` |
 | `nvr.instance` | from the entity | Frigate only: the integration's `instance_id` |
 | `nvr.quality` | `auto` | Recording quality when a recording starts: `auto`, `hd` (Original) or `sd` (the light stream) |
