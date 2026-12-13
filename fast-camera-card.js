@@ -2125,7 +2125,7 @@ class FastCameraCard extends HTMLElement {
       if (this._pbCur?.abr && n !== 'hd') { this._abrApply(); this._pqUi(); return; }   // the same player, no reload
       const lv = this._lvFor(); if (this._pb && (lv === 'abr' || this._pbCur?.abr)) { this._pqUi(); return this._seek(this._pbNow() ?? this._pb.t0, true); }   /* to / from the multi-quality player: restart at the playhead */ this._pqUi(lv); if (this._pb && lv !== (this._pbCur?.lv || 'hd')) this._qSwap(lv); }   // the other quality loads beside, the current one plays on
     else if (a === 'rate') { const r = [1, 2, 4, 8], n = r[(r.indexOf(this._rate || 1) + 1) % r.length]; this._rate = n; this.pbV.playbackRate = this.pbV.defaultPlaybackRate = n;   /* (default: a new source from hls.js resets the speed to it) */
-      this._rateBuf(); this._rateUi(); }
+      this._rateBuf(); this._rateUi(); this._rateLv(); }
     // − / +: the window twice as long / short (10 min … the whole archive), around the playhead when it is in view, else at the right edge
     else if (a === 'zin' || a === 'zout') this._tlZoom(this._win * (a === 'zin' ? 0.5 : 2));   // around the centre line
     else if (a === 'win') { const w = [3600, 21600, 86400, this._archSpan()].filter((x, i, l) => i < 3 || x > l[2]); this._tlZoom(w.find(x => x > this._win * 1.01 + 60) || w[0]); }   // (the archive span grows with the clock: a tolerance, or it would match itself again)
@@ -2157,6 +2157,12 @@ class FastCameraCard extends HTMLElement {
       const lv = fccLvPick('sd', L.slice(0, mx + 1).filter(x => x !== 'hd')), i = Math.max(0, L.indexOf(lv));
       return this._abrWarm(L[i], Math.floor(this.pbV.currentTime / 2), () => { if (this._qMode() === m) { h.autoLevelCapping = i; h.currentLevel = i; h.loadLevel = -1; } }); }
     h.autoLevelCapping = Math.max(0, Math.min(cur, mx)); if (h.manualLevel !== -1) h.loadLevel = -1; }   // automatic again, up step by step (_abrUp)
+  // fast playback in Auto: HA's encoder makes ~2× real time on its 2 cores, the recorder's original needs no encoding — so at 2×–8× take
+  // the original when the link carries it at that speed (Wi-Fi / LAN). In the same player, from the next segment: what is buffered plays on, no pause
+  _rateHd() { const h = this._pbHls, p = this._pbCur, r = this._rate || 1; if (!h || !p?.abr || r <= 1 || this._qMode() !== 'auto') return false;
+    const hd = p.levels.indexOf('hd'), bw = fccBw() ?? h.bandwidthEstimate; return hd >= 0 && bw > 0 && bw >= FCC_LV.hd * 1000 * Math.min(r, 4) ? hd : false; }
+  _rateLv() { const h = this._pbHls, hd = this._rateHd(); if (hd === false || h.autoLevelCapping === hd) return;
+    this._abrW?.ac.abort(); this._abrW = null; h.autoLevelCapping = hd; h.nextLoadLevel = hd; }
   _abrUp() { const h = this._pbHls, p = this._pbCur, v = this.pbV; if (!h || !p?.abr || this._abrW || this._qMode() === 'hd') return;
     const L = p.levels, cap = h.autoLevelCapping, nx = cap + 1; if (cap < 0 || nx > this._abrMax(L, this._qMode()) || performance.now() < (this._abrHold || 0)) return;   // not in the first 10 s after a tap, nor 20 s after a step down
     const bw = fccBw(), b = v.buffered, ct = v.currentTime; let end = ct; for (let i = 0; i < b.length; i++) if (ct >= b.start(i) - 0.1 && ct <= b.end(i)) end = b.end(i);
@@ -2271,7 +2277,7 @@ class FastCameraCard extends HTMLElement {
   _pbRun(k, v, endW0, end) {
     const endW = () => { const m = this._pbKey === k && this._pb?.map, l = m?.[m.length - 1]; return l ? l[0] + l[2] : endW0; };   // grows once the real length is known
     this._audio(); v.playbackRate = v.defaultPlaybackRate = this._rate || 1;
-    v.onplaying = () => { if (this._pbKey !== k) return; clearTimeout(this._wT); clearInterval(this._wI); v.playbackRate = this._rate || 1; this._rateBuf(); this._ppIcon();
+    v.onplaying = () => { if (this._pbKey !== k) return; clearTimeout(this._wT); clearInterval(this._wI); v.playbackRate = this._rate || 1; this._rateBuf(); this._rateLv(); this._ppIcon();
       const shown = () => { if (this._pbKey !== k) return; this.box.classList.remove('wait', 'pbfz', 'pbdim'); this._pbOldDone(); this._pbStat(k); };
       if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => requestAnimationFrame(shown)); else { const t0 = v.currentTime, f = () => { if (v.currentTime > t0 + 0.05) { v.removeEventListener('timeupdate', f); shown(); } }; v.addEventListener('timeupdate', f); } };
     v.onpause = () => this._ppIcon();
@@ -2280,7 +2286,7 @@ class FastCameraCard extends HTMLElement {
       if ((this._rate || 1) > 1) { const b = v.buffered, ct = v.currentTime; let ah = 0; for (let i = 0; i < b.length; i++) if (ct >= b.start(i) - 0.1 && ct <= b.end(i)) ah = b.end(i) - ct;   // fast playback: as fast as the download keeps up —
         // the fastest of 1/2/4/8× the buffer holds for ~1 s of wall time (up: ~2 s), so a slow link plays at its real pace (2×, 4×) instead of 8 → 1 → 8 jumps
         const cur = v.playbackRate, r = v.duration - ct < 3 ? this._rate : [1, 2, 4, 8].filter(x => x <= this._rate).reduce((m, x) => ah >= x * (x > cur ? 2 : 1) ? x : m, 1);
-        if (cur !== r) v.playbackRate = r; this._rateUi(); }
+        if (cur !== r) v.playbackRate = r; this._rateUi(); if (r < this._rate) this._rateLv(); }   // slower than chosen: the original, if the link has grown
       { const a = this._pbAt, b = v.buffered;   // link speed in "seconds of recording per second" from this piece's download
         if (a && a.k === k && !a.r && !this._pbCur?.live && v.duration > 0 && isFinite(v.duration) && b.length && b.end(b.length - 1) >= v.duration - 0.3) { a.r = v.duration / Math.max(0.2, ((a.done || performance.now()) - a.at) / 1000); this._pbR = a.r; } }   // (light stream: its download waits for the encoder — the link is measured per segment instead)
       const b = v.buffered, cp = this._pbCur, len = cp?.map?.reduce((x, m) => x + m[2], 0) || 0;
