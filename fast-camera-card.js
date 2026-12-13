@@ -1067,6 +1067,9 @@ class FastCameraCard extends HTMLElement {
         .full:not(.norec):not(.notl) .ui::after{height:calc(var(--tlh,72px) + 44px + var(--gb))} }
       .tlb{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.tlb .sp{flex:1}
       .tld{display:flex;align-items:center;gap:6px;margin-left:auto}   /* narrow screens: ‹ date › and the window size wrap to a second line on the right */
+      /* … always below 820 px, not by what the row happens to hold: a row that wrapped when the speed / quality / time appeared made the panel
+         taller, and the popup (sized from picture + panel) jumped by a row's height */
+      .tlb{container-type:inline-size}@container (max-width:820px){.tld{flex-basis:100%;justify-content:flex-end}}
       .tlb button{height:32px;min-width:32px;padding:0 9px}
       .tlb .dn{min-width:26px;padding:0 2px}
 .tlb .pq{width:6.2em;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.tlb button:disabled{opacity:.35}

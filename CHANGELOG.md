@@ -17,7 +17,7 @@ The timeline now slides along while a recording plays, can be dragged in time, a
 - − / + buttons next to the window length zoom the timeline out / in (×2), around the playhead when it is in view. Pinch and mouse wheel still work.
 
 ### Fixed
-- The popup no longer jumps in size by ~50 px while you watch: the event legend row keeps its place when no events are in view, and the playing time (with or without a date) no longer pushes the button row onto a second line.
+- The popup no longer jumps in size by ~50 px while you watch: the event legend row keeps its place when no events are in view, and in a popup narrower than 820 px the date / zoom controls always sit on their own line (before, the row wrapped only when the speed, quality or time appeared).
 
 ## 1.33.29 — 12.12.2026
 

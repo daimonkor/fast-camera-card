@@ -67,8 +67,9 @@ async function run(b, vp, tag) {
   await p.evaluate(() => card._showUi(true)); await p.waitForTimeout(300); await p.screenshot({ path: path.join(outDir, `tl-live-${tag}.png`) });
   // the panel keeps its height whatever the row shows (time with a date or none, legend chips or none): the popup does not jump
   { const H = await p.evaluate(async () => { const R = card.shadowRoot, tl = R.querySelector('.tl'), tt = R.querySelector('.tlt'), lg = R.querySelector('.lgd'), out = [], f = () => new Promise(r => requestAnimationFrame(() => r(tl.offsetHeight)));
-      for (const [t, on] of [['', false], ['12:00:03 · 12.12.2026', true], ['', true], ['22:27:29', false]]) { tt.textContent = t; lg.classList.toggle('on', on); if (on && !lg.innerHTML) lg.innerHTML = '<button><i></i>x</button>'; out.push(await f()); }
-      card._tlDraw(); return out; });
+      const pq = R.querySelector('[data-t=pq]'); pq.textContent = 'A · 1080p';
+      for (const [t, on] of [['', false], ['12:00:03 · 12.12.2026', true], ['', true], ['22:27:29', false]]) { tt.textContent = t; lg.classList.toggle('on', on); pq.hidden = !on; if (on && !lg.innerHTML) lg.innerHTML = '<button><i></i>x</button>'; out.push(await f()); }
+      pq.hidden = true; card._tlDraw(); return out; });
     check(tag + ' panel height stable', new Set(H).size === 1, H); }
   console.log(tag, 'loads', await p.evaluate(() => loads)); await p.close();
 }
