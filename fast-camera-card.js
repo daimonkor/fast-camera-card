@@ -1093,6 +1093,7 @@ class FastCameraCard extends HTMLElement {
       .trk .evs>i.person{background:#ff9800}.trk .evs>i.car,.trk .evs>i.vehicle{background:#4caf50}.trk .evs>i.dog,.trk .evs>i.cat,.trk .evs>i.animal,.trk .evs>i.pet{background:#ab47bc}
       .trk .tks>i{position:absolute;bottom:1px;transform:translateX(-50%);color:#ffffffeb;font:600 11px Roboto,sans-serif;font-style:normal;white-space:nowrap;text-shadow:0 1px 2px #000}
       .trk .tks>b{position:absolute;top:0;bottom:0;width:1px;background:#ffffff26}
+      .trk>:is(.rec,.evs,.tks){position:absolute;inset:0;contain:strict;pointer-events:none}   /* each layer lays out on its own: a redraw of the marks does not re-lay the panel */
       .trk .ph{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#ffeb3b;box-shadow:0 0 0 1px #000a,0 0 8px #ffeb3b;right:0}
       .box:not(.pb) .trk .ph{background:#e53935;box-shadow:0 0 6px #e53935}
       .trk .hv{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #000a;display:none}
@@ -1254,7 +1255,8 @@ class FastCameraCard extends HTMLElement {
     { const lg = $('.lgd'); ['pointerdown', 'pointerup', 'dblclick'].forEach(n => lg.addEventListener(n, e => e.stopPropagation()));
       lg.addEventListener('click', e => { e.stopPropagation(); const b = e.composedPath().find(x => x.dataset?.k); if (!b) return; const off = this._evOff();
         off.has(b.dataset.k) ? off.delete(b.dataset.k) : off.add(b.dataset.k); try { localStorage.setItem('fcc-evoff', JSON.stringify([...off])); } catch (_) {} this._tlDraw(); }); }
-    if (window.ResizeObserver) new ResizeObserver(() => { const h = $('.tl').offsetHeight; if (!h) return; const was = parseFloat(this.box.style.getPropertyValue('--tlh')); this.box.style.setProperty('--tlh', h + 'px'); if (this.mode === 'zoom' && Math.abs(was - h) > 1) this._refit?.(); }).observe($('.tl'));   /* zoom popup: the panel grew (legend chips, a wrapped row) → the window grows with it, the picture keeps its size, no side bands */
+    if (window.ResizeObserver) new ResizeObserver(() => { const h = $('.tl').offsetHeight; if (!h) return; const was = parseFloat(this.box.style.getPropertyValue('--tlh')); this.box.style.setProperty('--tlh', h + 'px'); if (this.mode === 'zoom' && Math.abs(was - h) > 1) this._refit?.(); }).observe($('.tl'));
+    if (window.ResizeObserver) new ResizeObserver(en => { this._trkW = en[0].contentRect.width || this._trkW; }).observe($('.trk'));   // the track width for drawing, without a forced layout per frame   /* zoom popup: the panel grew (legend chips, a wrapped row) → the window grows with it, the picture keeps its size, no side bands */
     { const d = $('input.dayp'); ['pointerdown', 'pointerup', 'click'].forEach(n => d.addEventListener(n, e => e.stopPropagation()));
       d.addEventListener('change', () => { if (!d.value) return; const [y, m, dd] = d.value.split('-').map(Number); this._pickDay(new Date(y, m - 1, dd, 12).getTime() / 1000); this._showUi(); }); }
     r.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); this._tlAct(b.dataset.t); this._showUi(); }));   // timeline buttons restart the hide timer, they do not pin the controls
@@ -1938,7 +1940,7 @@ class FastCameraCard extends HTMLElement {
     else { from = Math.max(from, now - this._archSpan() - 3600); this._tlFix = [from, from + w]; }
     this._tlWin = w; this.shadowRoot.querySelector('[data-t=win]').textContent = FastCameraCard.winLabel(w); this._dayLabel();
     this._tlUser = performance.now() + 4000;   // the user moves the window: no sliding (_tlFollow) for a moment
-    if (this._tl) { this._tl.from = from; this._tl.now = Math.min(end, now); this._tlDraw(); } this.trk?.classList.add('tlld');   // the sweep until the new window's data is in
+    if (this._tl) { this._tl.from = from; this._tl.now = Math.min(end, now); this._tlDrawSoon(); } this.trk?.classList.add('tlld');   // the sweep until the new window's data is in
     clearTimeout(this._tlZt); this._tlZt = setTimeout(() => this._tlLoad(), 350); }
   async _tlLoad() {
     if (!this.eng?.caps.timeline || this.base || !this.c.show_timeline) return;
@@ -1984,16 +1986,23 @@ class FastCameraCard extends HTMLElement {
   _subKnown() { const s = new Set(fccSubList(this.c.known_sub_labels).map(x => x.toLowerCase())); return e => !!s.size && s.has(String(e.sub || '').trim().toLowerCase()); }
   _tlX(t) { const { from, now } = this._tl || { from: 0, now: 1 }; return Math.max(0, Math.min(100, (t - from) / (now - from) * 100)); }
   _tlT(clientX) { if (!this._tl) return Date.now() / 1000; const r = this.trk.getBoundingClientRect(), { from, now } = this._tl; return from + Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * (now - from); }
+  // a pinch / drag / wheel sends 60–120 moves a second: draw once per frame with the latest window (a slow phone fell behind and lagged)
+  _tlDrawSoon() { if (!this._tlRaf) this._tlRaf = requestAnimationFrame(() => { this._tlRaf = 0; this._tlDraw(); }); }
   _tlDraw() {
+    if (this._tlRaf) { cancelAnimationFrame(this._tlRaf); this._tlRaf = 0; }
     const tl = this._tl; if (!tl) return; const R = this.shadowRoot, pct = v => v.toFixed(3) + '%';
     const rg = tl.lrec ? tl.ranges.map((r, i, l) => i === l.length - 1 ? [r[0], tl.now] : r) : tl.ranges;   // continuous recording reaches now
     R.querySelector('.rec').innerHTML = rg.filter(([a, b]) => b > tl.from && a < tl.now).map(([a, b]) => `<i style="left:${pct(this._tlX(a))};width:${pct(this._tlX(b) - this._tlX(a))}"></i>`).join('');
     const safe = x => String(x || '').replace(/[^\w-]/g, '');   // labels come from the recorder — never as HTML
-    const off = this._evOff(); R.querySelector('.evs').innerHTML = tl.ev.filter(e => !off.has(fccEvK(e)) && +e.start >= tl.from && +e.start <= tl.now).map(e => `<i class="${safe(e.label)} k-${fccEvK(e)}" style="left:${pct(this._tlX(+e.start || 0))}" title="${safe(e.label)}"></i>`).join('');
+    // one mark per kind per 2 px: a busy day has hundreds of events on a 360 px phone timeline, most drawn on top of each other
+    const off = this._evOff(), W = (this._trkW || 400) / 2, seen = new Set();
+    R.querySelector('.evs').innerHTML = tl.ev.filter(e => { if (off.has(fccEvK(e)) || +e.start < tl.from || +e.start > tl.now) return false; const k = fccEvK(e) + Math.round(this._tlX(+e.start) * W / 100); if (seen.has(k)) return false; seen.add(k); return true; })
+      .map(e => `<i class="${safe(e.label)} k-${fccEvK(e)}" style="left:${pct(this._tlX(+e.start || 0))}" title="${safe(e.label)}"></i>`).join('');
     // legend = filter: one chip per kind seen in the window, with a count; tap hides / shows that kind on the timeline (remembered)
     const cnt = {}; for (const e of tl.ev) if (+e.start >= tl.from && +e.start <= tl.now) { const k = fccEvK(e); cnt[k] = (cnt[k] || 0) + 1; }
     const lg = R.querySelector('.lgd'), ks = FCC_KINDS.filter(k => cnt[k]); lg.classList.toggle('on', ks.length > 0);
-    lg.innerHTML = ks.map(k => `<button data-k="${k}" class="k-${k}${off.has(k) ? ' off' : ''}" aria-pressed="${!off.has(k)}" title="${T('evCnt')}"><i></i>${T('k_' + k)}</button>`).join('');
+    const lh = ks.map(k => `<button data-k="${k}" class="k-${k}${off.has(k) ? ' off' : ''}" aria-pressed="${!off.has(k)}" title="${T('evCnt')}"><i></i>${T('k_' + k)}</button>`).join('');
+    if (lg._h !== lh) lg.innerHTML = lg._h = lh;   // (unchanged chips are not rebuilt on every frame of a pinch)
     const span = tl.now - tl.from, step = [60, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400].find(x => span / x <= 6) || 86400;
     const fmt = t => { const d = new Date(t * 1000); return step >= 43200 && d.getHours() === 0 ? d.toLocaleDateString([], { day: '2-digit', month: '2-digit', year: '2-digit' }) : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
     let tks = ''; const tz = new Date().getTimezoneOffset() * 60; for (let t = Math.ceil((tl.from - tz) / step) * step + tz; t < tl.now - step / 3; t += step) { const x = this._tlX(t); if (x > 4 && x < 96) tks += `<b style="left:${pct(x)}"></b><i style="left:${pct(x)}">${fmt(t)}</i>`; }
