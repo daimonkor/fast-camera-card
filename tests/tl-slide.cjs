@@ -34,6 +34,9 @@ async function run(b, vp, tag) {
   await p.waitForTimeout(1200); let a = await st(p); check(tag + ' before 80 %: no slide', a.fix && Math.abs(a.endAgo - 2400) < 3, a);
   await p.waitForTimeout(9000); let b1 = await st(p); check(tag + ' past 80 %: slides, playhead ≈ 80 %', b1.fix && b1.endAgo < 2395 && b1.x > 0.79 && b1.x < 0.83, b1);
   await p.evaluate(() => card._showUi(true)); await p.waitForTimeout(300); await p.screenshot({ path: path.join(outDir, `tl-slide-${tag}.png`) });
+  // a playhead left at 95 % (a tap near the edge) eases back to 80 % while playing, the window moving forward only
+  await p.evaluate(() => { const tl = card._tl; simT = tl.from + 0.95 * (tl.now - tl.from); card._tlUser = 0; }); const e0 = await st(p);
+  await p.waitForTimeout(4000); const e1 = await st(p); check(tag + ' playhead near the edge eases back toward 80 %', e1.x < 0.86 && e1.x >= 0.79 && e1.from > e0.from, { x0: e0.x, x1: e1.x });
   // the user zooms: no slide for 4 s
   await p.evaluate(() => card._tlAct('zout')); const z0 = await st(p); check(tag + ' − doubles the window', Math.abs(z0.w - 2400) < 2, z0);
   await p.waitForTimeout(2000); const z1 = await st(p); check(tag + ' no slide right after a zoom', Math.abs(z1.from - z0.from) < 0.5, { z0: z0.from, z1: z1.from });
