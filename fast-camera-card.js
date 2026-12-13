@@ -1152,7 +1152,7 @@ class FastCameraCard extends HTMLElement {
       :is(.exp,.zoom) .tlt{color:var(--primary-text-color,#fff);text-shadow:none}
       :is(.exp,.zoom) .trk{height:44px;border-radius:10px;background:color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent);box-shadow:none}
       :is(.exp,.zoom) .trk .rec>i{bottom:16px;background:color-mix(in srgb,var(--primary-color,#03a9f4) 38%,transparent);box-shadow:inset 0 -2px 0 var(--primary-color,#03a9f4)}
-      :is(.exp,.zoom) .trk .tks>i{color:var(--secondary-text-color,#9e9e9e);text-shadow:none;font-weight:500}
+      :is(.exp,.zoom) .trk .tks>i{color:var(--primary-text-color,#e1e1e1);opacity:.8;text-shadow:none;font-weight:500;font-size:13px}@media (min-width:900px) and (pointer:fine){:is(.exp,.zoom) .trk .tks>i{font-size:14px}}
       :is(.exp,.zoom) .trk .tks>b{background:var(--divider-color,rgba(255,255,255,.1))}
       :is(.exp,.zoom) .trk .evs>i{top:5px;height:18px;width:5px;margin-left:-2.5px;border-radius:3px;box-shadow:none}
       /* event colours (marks + legend) */
@@ -1990,7 +1990,7 @@ class FastCameraCard extends HTMLElement {
     const lg = R.querySelector('.lgd'), ks = FCC_KINDS.filter(k => cnt[k]); lg.classList.toggle('on', ks.length > 0);
     const lh = ks.map(k => `<button data-k="${k}" class="k-${k}${off.has(k) ? ' off' : ''}" aria-pressed="${!off.has(k)}" title="${T('evCnt')}"><i></i>${T('k_' + k)}</button>`).join('');
     if (lg._h !== lh) lg.innerHTML = lg._h = lh;   // (unchanged chips are not rebuilt on every frame of a pinch)
-    const span = tl.now - tl.from, step = [60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400].find(x => span / x <= 6) || 86400;
+    const span = tl.now - tl.from, nLab = Math.max(5, Math.min(12, Math.floor((this._trkW || 400) / 64))), step = [60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400].find(x => span / x <= nLab) || 86400;   /* labels as dense as the width allows: ~64 px apart (desktop 10 min = every minute, phone = every 2 min) */
     const fmt = t => { const d = new Date(t * 1000); return step >= 43200 && d.getHours() === 0 ? d.toLocaleDateString([], { day: '2-digit', month: '2-digit', year: '2-digit' }) : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
     let tks = ''; const tz = new Date().getTimezoneOffset() * 60; for (let t = Math.ceil((tl.from - tz) / step) * step + tz; t <= tl.now; t += step)   /* every tick inside the window (the edge ones are cut by x) */ { const x = this._tlX(t); if (x > 4 && x < 96) tks += `<b style="left:${pct(x)}"></b><i style="left:${pct(x)}">${fmt(t)}</i>`; }
     R.querySelector('.tks').innerHTML = tks; this._tlHead();
