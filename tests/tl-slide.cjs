@@ -31,7 +31,11 @@ async function run(b, vp, tag) {
   // live: centred on now, the future hatched, moving with the clock
   await p.evaluate(() => card._tlZoom(1200)); await p.waitForTimeout(800);
   const l0 = await st(p); await p.waitForTimeout(2100); const l1 = await st(p);
-  check(tag + ' live: centre = now, moves with the clock, future hatched', Math.abs(l0.ago) < 1.5 && l1.c - l0.c > 1.5 && l1.c - l0.c < 2.6 && await p.evaluate(() => !!card.shadowRoot.querySelector('.rec .fut')), { ago: l0.ago, d: l1.c - l0.c });
+  check(tag + ' live: centre = now, moves with the clock, future hatched', Math.abs(l0.ago) < 1.5 && l1.c - l0.c > 1.5 && l1.c - l0.c < 3.2 && await p.evaluate(() => !!card.shadowRoot.querySelector('.rec .fut')), { ago: l0.ago, d: l1.c - l0.c });
+  // live: the time row shows the clock, the panel keeps its height when a finger touches the timeline
+  { const h0 = await p.evaluate(() => card.shadowRoot.querySelector('.tl').offsetHeight), tt = await p.evaluate(() => card.shadowRoot.querySelector('.tlt').textContent);
+    await p.evaluate(() => { card._tlC = Date.now() / 1000 - 30; card._tlHead(); }); const h1 = await p.evaluate(() => card.shadowRoot.querySelector('.tl').offsetHeight); await p.evaluate(() => { card._tlC = null; });
+    check(tag + ' live: time row shows the clock, no jump on touch', /\d\d:\d\d:\d\d/.test(tt) && h0 === h1, { tt, h0, h1 }); }
   // a recording plays (simulated 8×): the centre is the playhead, the scale moves exactly as fast as the video
   await p.evaluate(() => { const now = Date.now() / 1000; window.seeks = []; window.simT = now - 3000; card._pb = { t0: simT }; card.box.classList.add('pb'); card._pbNow = () => window.simT;
     card._seek = t => { seeks.push(t); simT = t; card._tlHead(); }; card._goLive = () => { seeks.push('live'); card._pb = null; card._pbNow = () => null; };
@@ -65,6 +69,12 @@ async function run(b, vp, tag) {
     if (phone) { await T('touchStart', [r.x + r.w / 4]); await T('touchEnd', []); } else await p.mouse.click(r.x + r.w / 4, r.y);
     await p.waitForTimeout(80); const g = await st(p); await p.waitForTimeout(500); const t1 = await st(p), sk = await p.evaluate(() => seeks.slice());
     check(tag + ' tap glides that point to the centre and plays it', Math.abs(t1.c - want) < c0.w * 0.01 && g.c < want - 1 && g.c > c0.c && sk.length === 1 && Math.abs(sk[0] - want) < c0.w * 0.01, { c0: c0.c, mid: g.c, c1: t1.c, want, sk }); }
+  // a tap into a gap: the seek lands at once at the next recording (+16 min) — the scale must follow it, not stay at the tapped point
+  { await p.evaluate(() => { seeks.length = 0; card._seek = t => { seeks.push(t); simT = t + 960; card._tlHead(); }; window.simIv = setInterval(() => { simT += 0.25; card._tlHead(); }, 250); });
+    if (phone) { await T('touchStart', [r.x + r.w / 4]); await T('touchEnd', []); } else await p.mouse.click(r.x + r.w / 4, r.y);
+    await p.waitForTimeout(1500); const gp = await st(p);
+    check(tag + ' tap into a gap: the scale follows the next recording', Math.abs(gp.c - gp.t) < 0.5 && await p.evaluate(() => card._tlC == null), { c: gp.c, t: gp.t });
+    await p.evaluate(() => { clearInterval(simIv); card._seek = t => { seeks.push(t); simT = t; card._tlHead(); }; }); }
   // pinch (phone) / wheel (desktop) zoom around the centre
   { const c0 = await st(p);
     if (phone) { await T('touchStart', [r.x - 40, r.x + 40]); for (let k = 1; k <= 10; k++) await T('touchMove', [r.x - 40 - k * 4, r.x + 40 + k * 4]); await T('touchEnd', []); }

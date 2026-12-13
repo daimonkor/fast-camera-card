@@ -1083,7 +1083,6 @@ class FastCameraCard extends HTMLElement {
       .tlt{color:#fff;font:600 13px Roboto,sans-serif;text-shadow:0 1px 3px #000;border-radius:16px;padding:7px 6px;font-variant-numeric:tabular-nums;white-space:nowrap;flex:1 1 0;min-width:5.4em;overflow:hidden;text-overflow:ellipsis}.tlt:empty{visibility:hidden}
       /* the playing time keeps one place in the row, with or without a date: a row that wrapped / unwrapped as it changed made the panel (and the popup) jump */
       .tlb button{white-space:nowrap}
-      .tlt:empty{display:none}
       .trk{position:relative;height:36px;border-radius:8px;background:#0b0f14eb;overflow:hidden;touch-action:none;cursor:grab;box-shadow:inset 0 0 0 1px #ffffff33,0 1px 6px #0009}
       .trk.tlld::after{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(100deg,transparent 20%,#ffffff1f 45%,#90caf947 50%,#ffffff1f 55%,transparent 80%);background-size:250% 100%;animation:fcc-tlld 1.2s ease-in-out infinite}
       .trk.tlld .rec>i{opacity:.55;transition:opacity .2s}
@@ -1965,8 +1964,8 @@ class FastCameraCard extends HTMLElement {
   // the scale moves with the time on screen (exactly as fast as the video / the clock); not while the user holds or moves it.
   // A seek lands a moment later: the centre stays where the user put it until the video reports a time near it (or 10 s pass)
   _tlFollow() { if (!this._tl || !this.mode || this.mode === 'tile') return;
-    if (this._tlC != null) { if (this._tlGest || this._tlAnim) return; const t = this._pbNow();
-      const v = this.pbV, moved = t != null && this._tlPendT != null && Math.abs(t - this._tlPendT) > 0.5 && !v.paused && !v.seeking && !this.box.classList.contains('wait');   // playing from the new place (a gap: from the next recording)
+    if (this._tlC != null) { if (this._tlGest || this._tlAnim) return; const t = this._pbNow(); if (!this._tlPend) this._tlPend = 1;   // (nothing pending any more: follow the video again)
+      const v = this.pbV, moved = t != null && this._tlPendT != null && Math.abs(t - this._tlPendT) > 0.5 && !v.seeking && !this.box.classList.contains('wait');   // playing from the new place (a gap: from the next recording)
       if (!(this._tlPend && ((t != null && Math.abs(t - this._tlC) < 3) || moved || (t == null && !this._pb) || performance.now() > this._tlPend))) return;
       this._tlC = null; this._tlPend = 0; }
     this._tlMove(); }
@@ -1997,7 +1996,7 @@ class FastCameraCard extends HTMLElement {
     R.querySelector('.tks').innerHTML = tks; this._tlHead();
   }
   _tlHead() { const ph = this.shadowRoot.querySelector('.ph'); if (!this._tlFw) { this._tlFw = true; try { this._tlFollow(); } finally { this._tlFw = false; } } ph.style.left = '50%';
-    const t = this._tlC ?? this._pbNow();
+    const t = this._tlC ?? this._pbNow() ?? (this.mode && this.mode !== 'tile' ? Date.now() / 1000 : null);   // live: the clock (the row never empties, the panel does not jump)
     this.shadowRoot.querySelector('.tlt').textContent = t == null ? '' : new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) +
       (new Date(t * 1000).toDateString() !== new Date().toDateString() ? ' · ' + fullDate(t) : ''); }
   // wall-clock time of the frame on screen: VOD glues recorded segments together, so walk the segment map
@@ -2056,10 +2055,9 @@ class FastCameraCard extends HTMLElement {
       const ev = this._evNear(e.clientX), to = clampC(ev ? +ev.start - 2 : this._tlT(e.clientX)), from = this._tlCen(), t0 = performance.now();
       if (ev) this._evCard(ev);
       this._tlC = from; this._tlPend = performance.now() + 8000; this._tlPendT = this._pbNow(); if (now() - to < 5) { this._tlC = null; this._tlPend = 0; this._goLive(); this._tlMove(); return; }
-      this._seek(to);
       const glide = () => { const k = Math.min(1, (performance.now() - t0) / 300), q = 1 - Math.pow(1 - k, 3); this._tlC = from + (to - from) * q; this._tlMove(); this._tlHead();
         this._tlAnim = k < 1 ? requestAnimationFrame(glide) : 0; };
-      this._tlAnim = requestAnimationFrame(glide); };
+      this._tlAnim = requestAnimationFrame(glide); this._seek(to); };   // (the glide is on before the seek: a seek that lands at once, e.g. over a gap, must not be undone by it)
     trk.addEventListener('pointerup', end); trk.addEventListener('pointercancel', end);
   }
   // events of one kind, newest first; each tap on its legend chip steps one event back in time
@@ -2105,7 +2103,7 @@ class FastCameraCard extends HTMLElement {
       if (this._pb && (!this._pbSt?.frame || this.box.classList.contains('wait'))) { this._pqUi(); return this._seek((this._pbSt?.frame ? this._pbNow() : this._pbSt?.t) ?? this._pb.t0, true); }   // still loading / stalled: start again in the new quality at once (no waiting for what was asked before)
       if (this._pbCur?.abr && n !== 'hd') { this._abrApply(); this._pqUi(); return; }   // the same player, no reload
       const lv = this._lvFor(); if (this._pb && (lv === 'abr' || this._pbCur?.abr)) { this._pqUi(); return this._seek(this._pbNow() ?? this._pb.t0, true); }   /* to / from the multi-quality player: restart at the playhead */ this._pqUi(lv); if (this._pb && lv !== (this._pbCur?.lv || 'hd')) this._qSwap(lv); }   // the other quality loads beside, the current one plays on
-    else if (a === 'rate') { const r = [1, 2, 4, 8], n = r[(r.indexOf(this._rate || 1) + 1) % r.length]; this._rate = n; this.pbV.playbackRate = n;
+    else if (a === 'rate') { const r = [1, 2, 4, 8], n = r[(r.indexOf(this._rate || 1) + 1) % r.length]; this._rate = n; this.pbV.playbackRate = this.pbV.defaultPlaybackRate = n;   /* (default: a new source from hls.js resets the speed to it) */
       this.shadowRoot.querySelector('[data-t=rate]').textContent = n + '×'; }
     // − / +: the window twice as long / short (10 min … the whole archive), around the playhead when it is in view, else at the right edge
     else if (a === 'zin' || a === 'zout') this._tlZoom(this._win * (a === 'zin' ? 0.5 : 2));   // around the centre line
@@ -2251,7 +2249,7 @@ class FastCameraCard extends HTMLElement {
   // play the loaded piece in v; once it plays, load the next piece in the background (motion clips are short: no wait between them)
   _pbRun(k, v, endW0, end) {
     const endW = () => { const m = this._pbKey === k && this._pb?.map, l = m?.[m.length - 1]; return l ? l[0] + l[2] : endW0; };   // grows once the real length is known
-    this._audio(); v.playbackRate = this._rate || 1;
+    this._audio(); v.playbackRate = v.defaultPlaybackRate = this._rate || 1;
     v.onplaying = () => { if (this._pbKey !== k) return; clearTimeout(this._wT); clearInterval(this._wI); v.playbackRate = this._rate || 1; this._ppIcon();
       const shown = () => { if (this._pbKey !== k) return; this.box.classList.remove('wait', 'pbfz', 'pbdim'); this._pbOldDone(); this._pbStat(k); };
       if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => requestAnimationFrame(shown)); else { const t0 = v.currentTime, f = () => { if (v.currentTime > t0 + 0.05) { v.removeEventListener('timeupdate', f); shown(); } }; v.addEventListener('timeupdate', f); } };
@@ -2364,7 +2362,7 @@ class FastCameraCard extends HTMLElement {
     this.shadowRoot.querySelector('.evc')?.classList.remove('on');
     this._pbKey = null; this._pbOldDone(); if (this._pbNext) this._pbDrop(this._pbNext); if (this._pbCur) { this.eng?.drop(this._pbCur); this._pbCur = null; } clearTimeout(this._stallT); this._pbHls?.destroy(); this._pbHls = null; const v = this.pbV; v.onended = v.ontimeupdate = v.onplaying = v.onloadedmetadata = null; v.removeAttribute('src'); v.load();
     const was = !!this._pb; this._pb = null; if (was) fccBusy(this, false); this.box.classList.remove('pb', 'pbfz', 'pbdim'); this._tlHead(); this._audio();
-    this._rate = 1; v.playbackRate = 1; { const rb = this.shadowRoot.querySelector('[data-t=rate]'); if (rb) rb.textContent = '1×'; }   // back to live → playback speed resets to 1×
+    this._rate = 1; v.playbackRate = v.defaultPlaybackRate = 1; { const rb = this.shadowRoot.querySelector('[data-t=rate]'); if (rb) rb.textContent = '1×'; }   // back to live → playback speed resets to 1×
     if (was && !quiet) { this._start(); this._showUi(); } else if (was) { this._snapshot(false); this._startSub(); this.ui.classList.remove('on'); clearTimeout(this._uit); }   // quiet = closing: don't leave controls pinned
   }
   async _openMedia() { this.gal.classList.add('on'); this.ui.classList.remove('on'); await this._loadEvents(); }
