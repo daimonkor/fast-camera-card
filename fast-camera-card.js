@@ -1097,7 +1097,7 @@ class FastCameraCard extends HTMLElement {
       .box:not(.pb) .trk .ph{background:#e53935;box-shadow:0 0 6px #e53935}
       .trk .hv{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #000a;display:none}
       .trk .hv span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%)}
-      .trk.drag .hv{display:block}.trk.drag{cursor:grabbing}
+      .trk .mag{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#ffd54f;box-shadow:0 0 10px #ffd54f;display:none;pointer-events:none;z-index:2}.trk.drag .hv{display:block}.trk.drag{cursor:grabbing}
       .trk .rec>b.fut{position:absolute;top:0;bottom:0;right:0;background:repeating-linear-gradient(135deg,#ffffff0d 0 4px,transparent 4px 9px)}
       video.pbv{z-index:2}.pb video.pbv{opacity:1}video.pbq{z-index:0;opacity:0!important;pointer-events:none}.pbold{z-index:1;opacity:1!important;pointer-events:none}.pbv.pbnew{opacity:0!important}   /* pbq = the next recording, loaded in the background */
       @keyframes fcc-blink{50%{opacity:.25}}   /* ptz / ptz_zoom: auto | true | false */
@@ -2022,10 +2022,23 @@ class FastCameraCard extends HTMLElement {
     const W = () => trk.getBoundingClientRect().width || 1, now = () => Date.now() / 1000;
     const label = t => now() - t < 5 ? T('live') : new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + (new Date(t * 1000).toDateString() !== new Date().toDateString() ? ' · ' + fullDate(t) : '');
     const clampC = c => Math.max(now() - this._archSpan(), Math.min(now(), c));
-    const setC = c => { this._tlC = clampC(c); hv.style.left = '50%'; lab.textContent = label(this._tlC); this._tlMove(); this._tlHead(); };
+    // snap: released in a gap within ~20 px of a recording edge → that edge (the end: its last 3 s; the start: from it). Farther: as before (the next recording / live)
+    const snapAt = t => { const tl = this._tl; if (!tl || t == null || now() - t < 5) return null; let pv = null, nx = null;
+      for (const r of tl.ranges) { if (t >= r[0] && t < r[1]) return null; if (r[1] <= t) pv = r; else if (!nx) nx = r; }
+      const px = 20 / W() * this._win, dp = pv ? t - pv[1] : Infinity, dn = nx ? nx[0] - t : Infinity; if (Math.min(dp, dn) > px) return null;
+      return dp < dn ? Math.max(pv[0], pv[1] - 3) : nx[0]; };
+    const mag = trk.querySelector('.mag') || trk.appendChild(Object.assign(document.createElement('div'), { className: 'mag' }));
+    const showMag = t => { if (t == null || !this._tl) { mag.style.display = 'none'; return; } mag.style.left = this._tlX(t) + '%'; mag.style.display = 'block'; };   // while dragging: the edge it will stick to
+    const setC = c => { this._tlC = clampC(c); hv.style.left = '50%'; lab.textContent = label(this._tlC); this._tlMove(); this._tlHead(); showMag(this._tlGest || this._tlAnim ? snapAt(this._tlC) : null); };
     const stopAnim = () => { if (this._tlAnim) { cancelAnimationFrame(this._tlAnim); this._tlAnim = 0; } };
     // play from the centre: a moment a little later lands the video there and the scale follows it again
-    const commit = () => { trk.classList.remove('drag'); const t = this._tlC; if (t == null) return; this._tlPend = performance.now() + 8000; this._tlPendT = this._pbNow();
+    const commit = () => { trk.classList.remove('drag'); showMag(null); const t0 = this._tlC; if (t0 == null) return; const sn = snapAt(t0);
+      if (sn != null && Math.abs(sn - t0) > 0.3) { const a0 = performance.now(); this._tlPend = performance.now() + 8000;   // glide to the edge (0.3 s), then play there
+        const gl = () => { const k = Math.min(1, (performance.now() - a0) / 300); this._tlC = t0 + (sn - t0) * (1 - Math.pow(1 - k, 3)); this._tlMove(); this._tlHead();
+          if (k < 1) this._tlAnim = requestAnimationFrame(gl); else { this._tlAnim = 0; go(sn); } };
+        stopAnim(); this._tlAnim = requestAnimationFrame(gl); return; }
+      go(t0); };
+    const go = t => { this._tlC = t; this._tlPend = performance.now() + 8000; this._tlPendT = this._pbNow();
       if (now() - t < 5) { pause = false; this._tlC = null; this._tlPend = 0; this._goLive(); this._tlMove(); } else { this._seek(t); if (pause) { pause = false; this.pbV.play().catch(() => {}); } } this._showUi(); };
     let pause = false; const hold = () => { if (this._pb && !this.pbV.paused) { pause = true; this.pbV.pause(); } };
     const pts = new Map(); let pz = null, g = null;
@@ -2055,7 +2068,7 @@ class FastCameraCard extends HTMLElement {
           if (Math.abs(v) > 0.03 && this._tlC > now() - this._archSpan() && this._tlC < now()) this._tlAnim = requestAnimationFrame(roll); else { this._tlAnim = 0; commit(); } };
         this._tlAnim = requestAnimationFrame(roll); return; }
       // a tap: that point glides to the centre (0.3 s) and plays from there
-      const ev = this._evNear(e.clientX), to = clampC(ev ? +ev.start - 2 : this._tlT(e.clientX)), from = this._tlCen(), t0 = performance.now();
+      const ev = this._evNear(e.clientX), tt = this._tlT(e.clientX), to = clampC(ev ? +ev.start - 2 : snapAt(tt) ?? tt), from = this._tlCen(), t0 = performance.now();
       if (ev) this._evCard(ev);
       this._tlC = from; this._tlPend = performance.now() + 8000; this._tlPendT = this._pbNow(); if (now() - to < 5) { this._tlC = null; this._tlPend = 0; this._goLive(); this._tlMove(); return; }
       const glide = () => { const k = Math.min(1, (performance.now() - t0) / 300), q = 1 - Math.pow(1 - k, 3); this._tlC = from + (to - from) * q; this._tlMove(); this._tlHead();

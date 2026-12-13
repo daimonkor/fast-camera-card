@@ -33,7 +33,7 @@ async function run(b, vp, tag) {
   const l0 = await st(p); await p.waitForTimeout(2100); const l1 = await st(p);
   check(tag + ' live: centre = now, moves with the clock, future hatched', Math.abs(l0.ago) < 1.5 && l1.c - l0.c > 1.5 && l1.c - l0.c < 3.2 && await p.evaluate(() => !!card.shadowRoot.querySelector('.rec .fut')), { ago: l0.ago, d: l1.c - l0.c });
   // live: a slow load (1.5 s) after − still lands (the moving clock must not restart it every second); the bar stops at now
-  { const r = await p.evaluate(async () => { window.slowTl = 1500; card._tlZoom(21600); await new Promise(r => setTimeout(r, 4500)); window.slowTl = 0;
+  { const r = await p.evaluate(async () => { window.slowTl = 1500; card._tlZoom(21600); for (let i = 0; i < 40 && card._tl.have[3] !== 21600; i++) await new Promise(r => setTimeout(r, 200)); window.slowTl = 0;
       const h = card._tl.have, fut = card.shadowRoot.querySelector('.rec .fut'), bars = [...card.shadowRoot.querySelectorAll('.rec>i')];
       const right = Math.max(...bars.map(i => parseFloat(i.style.left) + parseFloat(i.style.width))); card._tlZoom(1200); return { w: h[3], right }; });
     await p.waitForTimeout(800);
@@ -83,6 +83,18 @@ async function run(b, vp, tag) {
     await p.waitForTimeout(1500); const gp = await st(p);
     check(tag + ' tap into a gap: the scale follows the next recording', Math.abs(gp.c - gp.t) < 0.5 && await p.evaluate(() => card._tlC == null), { c: gp.c, t: gp.t });
     await p.evaluate(() => { clearInterval(simIv); card._seek = t => { seeks.push(t); simT = t; card._tlHead(); }; }); }
+  // snap: released in a gap within ~20 px of a recording edge → glides to that edge and plays there (end: its last 3 s); far from edges: plays where released
+  for (const [name, mk, want] of [['near the end of a recording', c => [[c - 600, c - 8], [c + 400, c + 900]], c => c - 11], ['near the start of a recording', c => [[c - 900, c - 400], [c + 8, c + 600]], c => c + 8], ['far from both edges', c => [[c - 900, c - 200], [c + 200, c + 600]], c => c]]) {
+    await p.evaluate(() => { seeks.length = 0; });
+    if (phone) { await T('touchStart', [r.x]); for (let k = 1; k <= 6; k++) { await T('touchMove', [r.x + k * r.w / 60]); await p.waitForTimeout(40); } }
+    else { await p.mouse.move(r.x, r.y); await p.mouse.down(); for (let k = 1; k <= 6; k++) { await p.mouse.move(r.x + k * r.w / 60, r.y); await p.waitForTimeout(40); } }
+    const c = (await st(p)).c; await p.evaluate(rg => { card._tl.ranges = rg; card._tlDraw(); }, mk(c));
+    if (phone) await T('touchMove', [r.x + 6 * r.w / 60 + 1]); else await p.mouse.move(r.x + 6 * r.w / 60 + 1, r.y);
+    await p.waitForTimeout(100);
+    const c1 = (await st(p)).c, magOn = await p.evaluate(() => getComputedStyle(card.shadowRoot.querySelector('.trk .mag')).display !== 'none');
+    await p.waitForTimeout(150); if (phone) await T('touchEnd', []); else await p.mouse.up(); await p.waitForTimeout(600);
+    const sk = await p.evaluate(() => seeks.slice()), w = want(c), far = name.startsWith('far'), magOff = await p.evaluate(() => getComputedStyle(card.shadowRoot.querySelector('.trk .mag')).display === 'none');
+    check(tag + ' snap: released ' + name, sk.length >= 1 && Math.abs(sk[sk.length - 1] - (far ? c1 : w)) < 1.5 && magOn === !far && magOff, { sk, want: far ? c1 : w, magOn }); }
   // pinch (phone) / wheel (desktop) zoom around the centre
   { const c0 = await st(p);
     if (phone) { await T('touchStart', [r.x - 40, r.x + 40]); for (let k = 1; k <= 10; k++) await T('touchMove', [r.x - 40 - k * 4, r.x + 40 + k * 4]); await T('touchEnd', []); }
