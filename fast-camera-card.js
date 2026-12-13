@@ -1098,7 +1098,8 @@ class FastCameraCard extends HTMLElement {
       .box:not(.pb) .trk .ph{background:#e53935;box-shadow:0 0 6px #e53935}
       .trk .hv{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #000a;display:none}
       .trk .hv span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%)}
-      .trk.drag .hv{display:block}.trk.pan{cursor:grabbing}
+      .trk.drag .hv{display:block}.trk.drag{cursor:grabbing}
+      .trk .rec>b.fut{position:absolute;top:0;bottom:0;right:0;background:repeating-linear-gradient(135deg,#ffffff0d 0 4px,transparent 4px 9px)}
       video.pbv{z-index:2}.pb video.pbv{opacity:1}video.pbq{z-index:0;opacity:0!important;pointer-events:none}.pbold{z-index:1;opacity:1!important;pointer-events:none}.pbv.pbnew{opacity:0!important}   /* pbq = the next recording, loaded in the background */
       @keyframes fcc-blink{50%{opacity:.25}}   /* ptz / ptz_zoom: auto | true | false */
       .gal,.view{position:absolute;inset:0;z-index:5;background:#000;display:none;flex-direction:column}
@@ -1918,7 +1919,7 @@ class FastCameraCard extends HTMLElement {
     this._tinyChk();
     if (m === 'tile' && this._pb) this._goLive(true);
     if (m !== 'tile' && prev === 'tile') this._tlLoad();
-    if (m === 'tile') { this._qReset(); clearInterval(this._hdChk); clearInterval(this._tlIv); clearInterval(this._tlSl); if (!this._wantHd()) this.hd?.stop(); /* HD in picture-in-picture keeps going */ this._st(); this._ld(); document.removeEventListener('keydown', this._esc || (() => {})); return; }
+    if (m === 'tile') { this._qReset(); clearInterval(this._hdChk); clearInterval(this._tlIv); clearInterval(this._tlSl); this._tlC = null; this._tlPend = 0; if (!this._wantHd()) this.hd?.stop(); /* HD in picture-in-picture keeps going */ this._st(); this._ld(); document.removeEventListener('keydown', this._esc || (() => {})); return; }
     this._esc = this._esc || (e => { if (e.key !== 'Escape') return; if (this.view.classList.contains('on')) this._closeView(); else if (this.gal.classList.contains('on')) this._closeMedia(); else this._setMode('tile'); }); document.addEventListener('keydown', this._esc);
     if (prev === 'tile' && !this.hd?.live) this._startHd();   // sub keeps playing until HD has a frame (forced HD is already on)
   }
@@ -1929,59 +1930,46 @@ class FastCameraCard extends HTMLElement {
   async _archLoad() { if (this._archFrom || this.c.archive_days > 0 || !this.eng?.caps.timeline) return;
     try { this._archFrom = await this.eng.archiveFrom() || null; } catch (_) {} }
   static winLabel(w) { return w < 3600 ? `${Math.round(w / 60)} ${T('um')}` : w < 86400 * 1.5 ? `${Math.round(w / 3600)} ${T('uh')}` : `${Math.round(w / 86400)} ${T('ud')}`; }
-  // pinch / wheel on the timeline: zoom the time window (10 min … the whole archive); data reloads after a short pause
-  _tlSpan() { const now = Date.now() / 1000; if (this._tlFix) { const [a, b] = this._tlFix; return [a, Math.min(b, now)]; } return [now - this._win, now]; }
-  // anchor = wall time that stays under the fingers (pinch centre); without it the window keeps its right edge;
-  // frac = where the anchor goes in the new window (0…1): the fingers' centre moved → the window pans with them (like a map)
-  _tlZoom(w, anchor, frac) { w = Math.max(600, Math.min(this._archSpan(), w)); const now = Date.now() / 1000, [f0, e0] = this._tlSpan(), w0 = e0 - f0;
-    if (anchor == null) anchor = e0;
-    let from = frac == null ? anchor - (anchor - f0) * w / w0 : anchor - frac * w, end = from + w;
-    if (end >= now - 5 || (frac == null && !this._tlFix && anchor >= e0 - 1)) { this._tlFix = null; end = now; from = now - w; }   // reaches "now" → live window again
-    else { from = Math.max(from, now - this._archSpan() - 3600); this._tlFix = [from, from + w]; }
-    this._tlWin = w; this.shadowRoot.querySelector('[data-t=win]').textContent = FastCameraCard.winLabel(w); this._dayLabel();
-    this._tlUser = performance.now() + 4000;   // the user moves the window: no sliding (_tlFollow) for a moment
-    if (this._tl) { this._tl.from = from; this._tl.now = Math.min(end, now); this._tlDrawSoon(); } this.trk?.classList.add('tlld');   // the sweep until the new window's data is in
-    clearTimeout(this._tlZt); this._tlZt = setTimeout(() => this._tlLoad(), 350); }
+  // timeline like the Reolink app: the playhead is a fixed line in the CENTRE, the scale moves under it. The centre is the time on
+  // screen (the recording's frame, or now when live), or, while the user drags / flings / a tap glides, the time under the line (_tlC)
+  _tlCen() { return this._tlC ?? this._pbNow() ?? Date.now() / 1000; }
+  _tlSpan() { const c = this._tlCen(), w = this._win; return [c - w / 2, c + w / 2]; }
+  // pinch / wheel / − + : zoom the scale around the centre line (10 min … the whole archive); data reloads after a short pause
+  _tlZoom(w) { w = Math.max(600, Math.min(this._archSpan(), w)); this._tlWin = w;
+    this.shadowRoot.querySelector('[data-t=win]').textContent = FastCameraCard.winLabel(w); this._tlMove(); this.trk?.classList.add('tlld'); }   // the sweep until the new window's data is in
+  // the window follows the centre: redraw (once per frame) and load what is not loaded yet
+  _tlMove() { const tl = this._tl; if (!tl) return; const [a, b] = this._tlSpan(), w = b - a; if (Math.abs(tl.from - a) < 0.01 && Math.abs(tl.now - b) < 0.01) return;
+    tl.from = a; tl.now = b; this._tlDrawSoon(); this._dayLabel();
+    const h = tl.have, now = Date.now() / 1000; if (!h || a < h[0] - 1 || Math.min(b, now) > h[1] + Math.max(1, w * 0.02) || Math.abs((h[3] || 0) - w) > 1) { clearTimeout(this._tlZt); this._tlZt = setTimeout(() => this._tlLoad(), 300); } }
   async _tlLoad() {
     if (!this.eng?.caps.timeline || this.base || !this.c.show_timeline) return;
     this._archLoad(); if (!fccNativeHls(this.pbV)) loadHls().catch(() => {});   // the player is ready before the first tap
     this.eng.tcLevels?.().then(l => { this._tcLv = l; this._pqUi(); });
     clearInterval(this._tlIv); this._tlIv = setInterval(() => this._tlLoad(), 60000);
-    clearInterval(this._tlSl); this._tlSl = setInterval(() => this._tlFollow(), 1000);   // the live window slides with the clock
+    clearInterval(this._tlSl); this._tlSl = setInterval(() => this._tlFollow(), 1000);   // live: the scale moves with the clock
     const [from, now] = this._tlSpan(), k = this._tlKey = {}, tk = this.trk, o = this._tl;
     // a new window (1 h → 6 h …): what is known stays, re-scaled to it, under a light sweep until the new data is in (not on the minute refresh)
     const moved = !o || Math.abs((o.now - o.from) - (now - from)) > 1 || Math.abs(o.from - from) > 90;
     if (moved) { if (o) { o.from = from; o.now = now; this._tlDraw(); } tk?.classList.add('tlld'); }
-    // a past window that may slide (_tlFollow) also loads half a window ahead, so the slide does not reload at every step
-    const to = this._tlFix ? Math.min(Date.now() / 1000, now + (now - from) / 2) : now;
-    let d = { ranges: [], events: [] }; try { d = await this.eng.timeline(from, to); } catch (e) { console.warn('fast-camera-card timeline', e); }
+    // half a window of margin on each side, so the moving scale does not reload at every step; nothing after now
+    const w = now - from, lf = from - w / 2, to = Math.min(Date.now() / 1000, now + w / 2);
+    let d = { ranges: [], events: [] }; try { d = await this.eng.timeline(lf, to); } catch (e) { console.warn('fast-camera-card timeline', e); }
     if (this._tlKey !== k) return; tk?.classList.remove('tlld');
     const rec = d.ranges || [], kn = this._subKnown(), ev = (d.events || []).map(e => kn(e) ? { ...e, kind: 'known' } : e);   // known objects: own colour + legend chip (can be switched off there)
     const ranges = []; for (const g of rec.slice().sort((a, b) => a[0] - b[0])) {
       const l = ranges[ranges.length - 1]; if (l && g[0] - l[1] < Math.max(3, this._win / 600)) l[1] = Math.max(l[1], g[1]); else ranges.push([...g]); }
     // (the window may have slid while this loaded: keep its current place)
     const cur = this._tlSpan();
-    this._tl = { from: cur[0], now: cur[1], ranges, ev: ev || [], have: [from, to], lrec: !this._tlFix && ranges.length && ranges[ranges.length - 1][1] > to - 30 }; this._tlDraw();
+    this._tl = { from: cur[0], now: cur[1], ranges, ev: ev || [], have: [lf, to, 0, w], lrec: to > Date.now() / 1000 - 5 && ranges.length && ranges[ranges.length - 1][1] > to - 30 }; this._tlDraw();
   }
-  // sliding timeline: the window follows the time on screen, like a video editor's
-  // - the live window slides with the clock every second (it used to jump once a minute), the recording bar grows up to now;
-  // - a recording that plays past 80 % of the window pushes the window ahead (the playhead keeps its place, no jump), until it reaches now
-  //   and becomes the live window again. It never fights the user: not while a finger is on the timeline, not for 4 s after a zoom
-  //   or a day pick, and not when the user has moved the window away from the playhead (it follows again once the playhead is in view).
-  _tlFollow(t = this._pbNow()) {
-    const tl = this._tl; if (!tl || this._tlFw || !this.mode || this.mode === 'tile' || this._tlDragging() || performance.now() < (this._tlUser || 0)) return;
-    const now = Date.now() / 1000; let [a, b] = this._tlFix || [now - this._win, now]; const w = b - a, x = t == null ? null : (t - a) / w;
-    const inView = x != null && x >= -0.01 && x <= 1.01, was = this._tlIn, lt = this._tlLastT; this._tlIn = inView; if (t != null) this._tlLastT = t;
-    let moved = false;
-    const step = inView && x > 0.8 && lt != null && t > lt && t - lt < 60, over = !inView && was && x > 1;   // playing on past 80 % / a jump over the right edge (+10 s, the next recording)
-    if (this._tlFix && (step || over)) {
-      a = step ? a + (t - lt) : t - 0.8 * w; b = a + w;   // exactly as fast as the video (user: the window must never float faster than the picture)
-      if (b >= now - 5) { this._tlFix = null; this._tlWin = w; a = now - w; b = now; this.shadowRoot.querySelector('[data-t=win]').textContent = FastCameraCard.winLabel(w); } else this._tlFix = [a, b];
-      moved = true; this._dayLabel(); }
-    else if (!this._tlFix && now - tl.now >= 0.5) { a = now - this._win; b = now; moved = true; }
-    if (!moved) return;
-    tl.from = a; tl.now = b; this._tlFw = true; try { this._tlDraw(); } finally { this._tlFw = false; }
-    const h = tl.have; if (h && (a < h[0] - 1 || (this._tlFix && b > h[1] - w * 0.05))) { clearTimeout(this._tlZt); this._tlZt = setTimeout(() => this._tlLoad(), 300); } }   // past what is loaded: load the next stretch (quietly)
+  // the scale moves with the time on screen (exactly as fast as the video / the clock); not while the user holds or moves it.
+  // A seek lands a moment later: the centre stays where the user put it until the video reports a time near it (or 10 s pass)
+  _tlFollow() { if (!this._tl || !this.mode || this.mode === 'tile') return;
+    if (this._tlC != null) { if (this._tlGest || this._tlAnim) return; const t = this._pbNow();
+      const v = this.pbV, moved = t != null && this._tlPendT != null && Math.abs(t - this._tlPendT) > 0.5 && !v.paused && !v.seeking && !this.box.classList.contains('wait');   // playing from the new place (a gap: from the next recording)
+      if (!(this._tlPend && ((t != null && Math.abs(t - this._tlC) < 3) || moved || (t == null && !this._pb) || performance.now() > this._tlPend))) return;
+      this._tlC = null; this._tlPend = 0; }
+    this._tlMove(); }
   // is the event's sub label one of known_sub_labels (e.g. the owner's own truck from Frigate classification)?
   _subKnown() { const s = new Set(fccSubList(this.c.known_sub_labels).map(x => x.toLowerCase())); return e => !!s.size && s.has(String(e.sub || '').trim().toLowerCase()); }
   _tlX(t) { const { from, now } = this._tl || { from: 0, now: 1 }; return Math.max(0, Math.min(100, (t - from) / (now - from) * 100)); }
@@ -1992,7 +1980,7 @@ class FastCameraCard extends HTMLElement {
     if (this._tlRaf) { cancelAnimationFrame(this._tlRaf); this._tlRaf = 0; }
     const tl = this._tl; if (!tl) return; const R = this.shadowRoot, pct = v => v.toFixed(3) + '%';
     const rg = tl.lrec ? tl.ranges.map((r, i, l) => i === l.length - 1 ? [r[0], tl.now] : r) : tl.ranges;   // continuous recording reaches now
-    R.querySelector('.rec').innerHTML = rg.filter(([a, b]) => b > tl.from && a < tl.now).map(([a, b]) => `<i style="left:${pct(this._tlX(a))};width:${pct(this._tlX(b) - this._tlX(a))}"></i>`).join('');
+    R.querySelector('.rec').innerHTML = rg.filter(([a, b]) => b > tl.from && a < tl.now).map(([a, b]) => `<i style="left:${pct(this._tlX(a))};width:${pct(this._tlX(b) - this._tlX(a))}"></i>`).join('') + (tl.now > Date.now() / 1000 ? `<b class="fut" style="left:${pct(this._tlX(Date.now() / 1000))}"></b>` : '');   // the future (right of now): hatched
     const safe = x => String(x || '').replace(/[^\w-]/g, '');   // labels come from the recorder — never as HTML
     // one mark per kind per 2 px: a busy day has hundreds of events on a 360 px phone timeline, most drawn on top of each other
     const off = this._evOff(), W = (this._trkW || 400) / 2, seen = new Set();
@@ -2008,7 +1996,8 @@ class FastCameraCard extends HTMLElement {
     let tks = ''; const tz = new Date().getTimezoneOffset() * 60; for (let t = Math.ceil((tl.from - tz) / step) * step + tz; t < tl.now - step / 3; t += step) { const x = this._tlX(t); if (x > 4 && x < 96) tks += `<b style="left:${pct(x)}"></b><i style="left:${pct(x)}">${fmt(t)}</i>`; }
     R.querySelector('.tks').innerHTML = tks; this._tlHead();
   }
-  _tlHead() { const ph = this.shadowRoot.querySelector('.ph'), t = this._pbNow(); if (t != null && !this._tlFw) this._tlFollow(t); ph.style.left = (t == null ? 100 : this._tlX(t)) + '%';
+  _tlHead() { const ph = this.shadowRoot.querySelector('.ph'); if (!this._tlFw) { this._tlFw = true; try { this._tlFollow(); } finally { this._tlFw = false; } } ph.style.left = '50%';
+    const t = this._tlC ?? this._pbNow();
     this.shadowRoot.querySelector('.tlt').textContent = t == null ? '' : new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) +
       (new Date(t * 1000).toDateString() !== new Date().toDateString() ? ' · ' + fullDate(t) : ''); }
   // wall-clock time of the frame on screen: VOD glues recorded segments together, so walk the segment map
@@ -2021,37 +2010,56 @@ class FastCameraCard extends HTMLElement {
     for (const [w, m, d] of p.map) { if (t < w) return ok(m);   // in a gap → next recording
       if (t < w + d) return ok(m + (t - w)); }
     return null; }
+  // gestures on the timeline, like the Reolink app (the playhead line stays in the centre):
+  // - drag (finger or mouse) scrolls the scale under the line, with a fling; the recording pauses meanwhile, the time under the line
+  //   shows above it; resting the finger for 0.4 s shows that moment; on release (or when the fling stops) it plays from there;
+  // - a tap / click: that point glides to the centre and plays (a tap on an event mark: that event); past now → live;
+  // - two fingers: zoom around the centre; mouse wheel: zoom, sideways swipe / Shift + wheel: scroll.
   _tlGestures() {
     const trk = this.trk, hv = this.shadowRoot.querySelector('.hv'), lab = hv.querySelector('span');
-    const show = x => { const t = this._tlT(x), r = trk.getBoundingClientRect(); hv.style.left = (x - r.left) + 'px';
-      lab.textContent = Date.now() / 1000 - t < 5 ? T('live') : new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + (new Date(t * 1000).toDateString() !== new Date().toDateString() ? ' · ' + fullDate(t) : '');
-      this.shadowRoot.querySelector('.tlt').textContent = lab.textContent; return t; };
-    let down = false; const pts = new Map(); let pz = null;
+    const W = () => trk.getBoundingClientRect().width || 1, now = () => Date.now() / 1000;
+    const label = t => now() - t < 5 ? T('live') : new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + (new Date(t * 1000).toDateString() !== new Date().toDateString() ? ' · ' + fullDate(t) : '');
+    const clampC = c => Math.max(now() - this._archSpan(), Math.min(now(), c));
+    const setC = c => { this._tlC = clampC(c); hv.style.left = '50%'; lab.textContent = label(this._tlC); this._tlMove(); this._tlHead(); };
+    const stopAnim = () => { if (this._tlAnim) { cancelAnimationFrame(this._tlAnim); this._tlAnim = 0; } };
+    // play from the centre: a moment a little later lands the video there and the scale follows it again
+    const commit = () => { trk.classList.remove('drag'); const t = this._tlC; if (t == null) return; this._tlPend = performance.now() + 8000; this._tlPendT = this._pbNow();
+      if (now() - t < 5) { pause = false; this._tlC = null; this._tlPend = 0; this._goLive(); this._tlMove(); } else { this._seek(t); if (pause) { pause = false; this.pbV.play().catch(() => {}); } } this._showUi(); };
+    let pause = false; const hold = () => { if (this._pb && !this.pbV.paused) { pause = true; this.pbV.pause(); } };
+    const pts = new Map(); let pz = null, g = null;
     const dist = () => { const [a, b] = [...pts.values()]; return Math.abs(a - b) || 1; };
-    const mid = () => { const [a, b] = [...pts.values()]; return (a + b) / 2; };
-    trk.addEventListener('pointerdown', e => { pts.set(e.pointerId, e.clientX); if (pts.size === 2) { down = false; clearTimeout(this._scrubT); trk.classList.remove('drag'); pz = { d: dist(), w: this._tl ? this._tl.now - this._tl.from : this._win, t: this._tlT(mid()) }; } }, true);
-    trk.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e.clientX); if (pz && pts.size === 2) { const r = trk.getBoundingClientRect(); this._tlZoom(pz.w * pz.d / dist(), pz.t, Math.max(0, Math.min(1, (mid() - r.left) / r.width))); this._showUi(true); } }, true);
+    trk.addEventListener('pointerdown', e => { pts.set(e.pointerId, e.clientX); if (pts.size === 2) { g = null; this._tlGest = false; clearTimeout(this._scrubT); trk.classList.remove('drag'); pz = { d: dist(), w: this._win }; } }, true);
+    trk.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e.clientX); if (pz && pts.size === 2) { this._tlZoom(pz.w * pz.d / dist()); this._showUi(true); } }, true);
     const lift = e => { pts.delete(e.pointerId); if (pts.size < 2) { if (pz) this._showUi(); pz = null; } };
     trk.addEventListener('pointerup', lift, true); trk.addEventListener('pointercancel', lift, true);
-    trk.addEventListener('wheel', e => { e.preventDefault(); this._showUi();
-      const dx = e.shiftKey ? e.deltaX || e.deltaY : Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : 0;   // trackpad sideways swipe / Shift + wheel: move the window in time
-      if (dx) { const [f, en] = this._tlSpan(), w = en - f, px = dx * (e.deltaMode === 1 ? 16 : 1); return this._tlZoom(w, f + px / trk.getBoundingClientRect().width * w, 0); } this._tlZoom(this._win * Math.pow(1.0015, e.deltaY), this._tlT(e.clientX)); }, { passive: false });
+    let wt = 0; trk.addEventListener('wheel', e => { e.preventDefault(); this._showUi();
+      const dx = e.shiftKey ? e.deltaX || e.deltaY : Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : 0;   // trackpad sideways swipe / Shift + wheel: scroll in time
+      if (!dx) return this._tlZoom(this._win * Math.pow(1.0015, e.deltaY));
+      stopAnim(); if (!this._tlGest) { hold(); trk.classList.add('drag'); } this._tlGest = true; setC(this._tlCen() + dx * (e.deltaMode === 1 ? 16 : 1) / W() * this._win);
+      clearTimeout(wt); wt = setTimeout(() => { this._tlGest = false; commit(); }, 450); }, { passive: false });
     ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'dblclick', 'click'].forEach(n => trk.addEventListener(n, e => e.stopPropagation()));
-    // mouse: drag moves the window in time (like a map), a click without moving plays that moment; finger: drag scrubs (two fingers pan / zoom)
-    let pan = null;
-    trk.addEventListener('pointerdown', e => { this._ptype = e.pointerType; if (!this._tl || pts.size > 1 || e.button > 0) return; down = true; this._tapX = e.clientX; try { trk.setPointerCapture?.(e.pointerId); } catch (_) {}
-      if (e.pointerType === 'mouse') { const [f, en] = this._tlSpan(); pan = { x: e.clientX, f, w: en - f, on: false }; this._showUi(true); return; }
-      trk.classList.add('drag'); show(e.clientX); this._showUi(true); });
-    trk.addEventListener('pointermove', e => { if (!down || pz) return;
-      if (pan) { const dx = e.clientX - pan.x; if (!pan.on && Math.abs(dx) < 5) return; pan.on = true; trk.classList.add('pan');
-        this._tlZoom(pan.w, pan.f - dx / trk.getBoundingClientRect().width * pan.w, 0); return; }
-      const t = show(e.clientX); clearTimeout(this._scrubT);
-      this._scrubT = setTimeout(() => { if (down && Date.now() / 1000 - t > 5) this._seek(t); }, 400); });   // preview the moment while still dragging
-    const end = e => { if (!down) return; down = false; clearTimeout(this._scrubT); trk.classList.remove('drag', 'pan'); const p = pan; pan = null; if (p?.on) return this._showUi();
-      const t = this._tlT(e.clientX); this._showUi();
-      if (e.type !== 'pointerup') return this._tlHead();
-      const ev = Math.abs(e.clientX - (this._tapX ?? -99)) < 8 ? this._evNear(e.clientX) : null;   // a tap (not a drag) on an event mark → that event
-      if (ev) this._evJump(ev); else this._seek(t); };
+    trk.addEventListener('pointerdown', e => { this._ptype = e.pointerType; if (!this._tl || pts.size > 1 || e.button > 0) return; stopAnim();
+      g = { x: e.clientX, c: this._tlCen(), on: false, v: 0, lx: e.clientX, lt: performance.now() }; try { trk.setPointerCapture?.(e.pointerId); } catch (_) {} this._showUi(true); });
+    trk.addEventListener('pointermove', e => { if (!g || pz) return; const dx = e.clientX - g.x;
+      if (!g.on) { if (Math.abs(dx) < 6) return; g.on = true; this._tlGest = true; hold(); trk.classList.add('drag'); }
+      const t = performance.now(), dt = t - g.lt; if (dt > 0) { g.v = 0.6 * g.v + 0.4 * (e.clientX - g.lx) / dt; g.lx = e.clientX; g.lt = t; }
+      setC(g.c - dx / W() * this._win);
+      clearTimeout(this._scrubT); this._scrubT = setTimeout(() => { if (g?.on && this._tlC != null && now() - this._tlC > 5) this._seek(this._tlC); }, 400); });   // finger rests: show that moment
+    const end = e => { if (!g) return; const p = g; g = null; clearTimeout(this._scrubT); this._showUi();
+      if (e.type !== 'pointerup') { this._tlGest = false; return commit(); }
+      if (p.on) { this._tlGest = false; let v = performance.now() - p.lt > 80 ? 0 : p.v, last = performance.now();   // fling: the scale rolls on and slows down
+        if (Math.abs(v) < 0.15) return commit();
+        const roll = () => { const t = performance.now(), dt = t - last; last = t; setC(this._tlC - v * dt / W() * this._win); v *= Math.pow(0.94, dt / 16);
+          if (Math.abs(v) > 0.03 && this._tlC > now() - this._archSpan() && this._tlC < now()) this._tlAnim = requestAnimationFrame(roll); else { this._tlAnim = 0; commit(); } };
+        this._tlAnim = requestAnimationFrame(roll); return; }
+      // a tap: that point glides to the centre (0.3 s) and plays from there
+      const ev = this._evNear(e.clientX), to = clampC(ev ? +ev.start - 2 : this._tlT(e.clientX)), from = this._tlCen(), t0 = performance.now();
+      if (ev) this._evCard(ev);
+      this._tlC = from; this._tlPend = performance.now() + 8000; this._tlPendT = this._pbNow(); if (now() - to < 5) { this._tlC = null; this._tlPend = 0; this._goLive(); this._tlMove(); return; }
+      this._seek(to);
+      const glide = () => { const k = Math.min(1, (performance.now() - t0) / 300), q = 1 - Math.pow(1 - k, 3); this._tlC = from + (to - from) * q; this._tlMove(); this._tlHead();
+        this._tlAnim = k < 1 ? requestAnimationFrame(glide) : 0; };
+      this._tlAnim = requestAnimationFrame(glide); };
     trk.addEventListener('pointerup', end); trk.addEventListener('pointercancel', end);
   }
   // events of one kind, newest first; each tap on its legend chip steps one event back in time
@@ -2073,19 +2081,20 @@ class FastCameraCard extends HTMLElement {
   _tlDragging() { return !!this.trk?.classList.contains('drag'); }
   _dayStart(t) { const d = new Date(t * 1000); d.setHours(0, 0, 0, 0); return d.getTime() / 1000; }
   // calendar: show one whole day (00:00–24:00, today up to now) on the timeline
-  _pickDay(t) { const now = Date.now() / 1000, a = this._dayStart(Math.max(Math.min(t, now), now - this._archSpan())), b = a + 86400;
-    if (b >= now) { this._tlFix = null; this._tlWin = now - a; } else { this._tlFix = [a, b]; this._tlWin = 86400; } this._tlUser = performance.now() + 4000; this._tlIn = false;
-    this.shadowRoot.querySelector('[data-t=win]').textContent = FastCameraCard.winLabel(this._tlWin); this._dayLabel(); this._tlLoad(); }
-  _dayLabel() { const b = this.shadowRoot.querySelector('[data-t=day]'); if (!b) return; const [f, e] = this._tlSpan(), now = Date.now() / 1000;
+  // calendar / ‹ ›: play that day from its first recording (the scale keeps its zoom, the day is under the centre line); today's future → live
+  _pickDay(t) { const now = Date.now() / 1000, a = this._dayStart(Math.max(Math.min(t, now), now - this._archSpan()));
+    if (a >= now - 5) return this._tlAct('live');
+    this._tlC = a; this._tlPend = performance.now() + 8000; this._tlPendT = this._pbNow(); this._tlMove(); this._seek(a); }
+  _dayLabel() { const b = this.shadowRoot.querySelector('[data-t=day]'); if (!b) return; const [f, e0] = this._tlSpan(), now = Date.now() / 1000, e = Math.min(e0, now);
     const a = this._dayStart(f + 1), same = this._dayStart(e - 1) === a;
     const sd = t => new Date(t * 1000).toLocaleDateString([], { day: '2-digit', month: '2-digit' }), y = t => new Date(t * 1000).getFullYear();   /* a window over two days: a short range "07.12 – 08.12" that fits a phone, not a cut "07.12.2026…" */
     b.textContent = same ? (a === this._dayStart(now) ? T('today') : fullDate(a)) : y(f) === y(e - 1) ? `${sd(f)} – ${sd(e - 1)}` : `${fullDate(f)} – ${fullDate(e - 1)}`;
-    this.shadowRoot.querySelector('[data-t=dnext]').disabled = !this._tlFix;
+    this.shadowRoot.querySelector('[data-t=dnext]').disabled = this._dayStart(this._tlCen()) >= this._dayStart(now);
     const w = e - f; this.shadowRoot.querySelector('[data-t=zin]').disabled = w <= 601; this.shadowRoot.querySelector('[data-t=zout]').disabled = w >= this._archSpan() - 1; }
   _ppIcon() { const p = this.pbV.paused; this.shadowRoot.querySelectorAll('[data-t=pp]').forEach(b => { b.querySelector('ha-icon').setAttribute('icon', p ? 'mdi:play' : 'mdi:pause'); b.title = T(p ? 'play' : 'pause'); }); }
   _tlAct(a) {
     const now = Date.now() / 1000, cur = this._pbNow() ?? now;
-    if (a === 'live') { this._tlFix = null; this._tlWin = Math.min(this._win, 86400); this._tlZoom(this._win); this._goLive(); }
+    if (a === 'live') { this._tlC = null; this._tlPend = 0; this._goLive(); this._tlMove(); }
     else if (a === 'pp') { const v = this.pbV; if (!this._pb) return; this._pbUserPaused = !v.paused; v.paused ? v.play().catch(() => {}) : v.pause(); this._ppIcon(); }
     else if (a === 'mute') this._act('mute');
     else if (a === 'back') { let t = cur - 10; const m0 = this._pb?.map?.[0];   // before the loaded piece in a gap → end of the previous recording
@@ -2099,12 +2108,12 @@ class FastCameraCard extends HTMLElement {
     else if (a === 'rate') { const r = [1, 2, 4, 8], n = r[(r.indexOf(this._rate || 1) + 1) % r.length]; this._rate = n; this.pbV.playbackRate = n;
       this.shadowRoot.querySelector('[data-t=rate]').textContent = n + '×'; }
     // − / +: the window twice as long / short (10 min … the whole archive), around the playhead when it is in view, else at the right edge
-    else if (a === 'zin' || a === 'zout') { const [f, e] = this._tlSpan(), t = this._pbNow(), at = t != null && t > f && t < e ? t : null; this._tlZoom((e - f) * (a === 'zin' ? 0.5 : 2), at); }
-    else if (a === 'win') { const w = [3600, 21600, 86400, this._archSpan()].filter((x, i, l) => i < 3 || x > l[2]); this._tlFix = null; this._tlZoom(w.find(x => x > this._win * 1.01 + 60) || w[0]); }   // (the archive span grows with the clock: a tolerance, or it would match itself again)
+    else if (a === 'zin' || a === 'zout') this._tlZoom(this._win * (a === 'zin' ? 0.5 : 2));   // around the centre line
+    else if (a === 'win') { const w = [3600, 21600, 86400, this._archSpan()].filter((x, i, l) => i < 3 || x > l[2]); this._tlZoom(w.find(x => x > this._win * 1.01 + 60) || w[0]); }   // (the archive span grows with the clock: a tolerance, or it would match itself again)
     else if (a === 'day') { const d = this.shadowRoot.querySelector('input.dayp'); const day = x => new Date(x * 1000 - new Date(x * 1000).getTimezoneOffset() * 60000).toISOString().slice(0, 10);
       const now = Date.now() / 1000; d.max = day(now); d.min = day(now - this._archSpan()); d.value = day(this._tlSpan()[0] + 1);
       try { d.showPicker(); } catch (_) { d.click(); } }
-    else if (a === 'dprev' || a === 'dnext') this._pickDay(this._dayStart(this._tlSpan()[0] + 1) + (a === 'dprev' ? -86400 : 86400) + 3600);
+    else if (a === 'dprev' || a === 'dnext') this._pickDay(this._dayStart(this._tlCen()) + (a === 'dprev' ? -86400 : 86400) + 3600);
   }
   // play recordings from time t (Frigate VOD = HLS through the HA Frigate proxy); within 5 s of now → live
   // what to ask the engine for: 'abr' (one player, all qualities — the engine and the server part can) or one level

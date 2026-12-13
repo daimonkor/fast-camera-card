@@ -9,16 +9,18 @@ which Home Assistant and HACS show in the update dialog.
 
 ## 1.34.0 — 13.12.2026
 
-The timeline now slides along while a recording plays, can be dragged in time, and has − / + zoom buttons.
+The timeline now works like the Reolink app: the playhead is a fixed line in the centre and the scale moves under it.
 
 ### Added
-- Sliding timeline: when a recording plays past 80 % of the visible window, the window moves on with it, so the playhead never runs off the right edge; at the present moment it becomes the live window again. The live window slides with the clock every second instead of jumping once a minute. It never fights you: no sliding while your finger is on the timeline, for 4 s after you zoom or pick a day, or when you moved the window away from the playhead.
-- Move the timeline in time by hand: drag it with the mouse (a click without moving still plays that moment), swipe sideways on a trackpad, Shift + wheel, or move two fingers together on a phone (spreading them still zooms).
-- − / + buttons next to the window length zoom the timeline out / in (×2), around the playhead when it is in view. Pinch and mouse wheel still work.
+- Timeline like the Reolink app: the playhead line stays in the centre and the scale moves under it, exactly as fast as the video (or the clock when live); the right half shows what comes next, the future is hatched.
+- Drag the timeline (finger or mouse) to scroll it in time: the recording pauses, the time under the line shows above it, resting the finger shows that moment, and on release it plays from there. A quick flick rolls on and slows down.
+- A tap / click on the timeline: that point glides to the centre line and plays (a tap on an event mark plays that event). Two fingers or the mouse wheel zoom around the centre; a sideways trackpad swipe or Shift + wheel scrolls.
+- − / + buttons next to the window length zoom the timeline out / in (×2).
+- ‹ › and the calendar play that day from its first recording.
 
 ### Fixed
-- Pinch / drag on the timeline no longer lags on phones: the timeline redraws once per frame, overlapping event marks are drawn once, and the marks no longer re-lay the whole panel (on a 6× slowed phone CPU: long tasks during a pinch 80 → 14, worst frames 83 → 47 ms).
-- The popup no longer jumps in size by ~50 px while you watch: the event legend row keeps its place when no events are in view, and in a popup narrower than 820 px the date / zoom controls always sit on their own line (before, the row wrapped only when the speed, quality or time appeared).
+- Pinch / drag on the timeline no longer lags on phones: the timeline redraws once per frame, overlapping event marks are drawn once, and the marks no longer re-lay the whole panel (6× slowed CPU: long tasks during a pinch 80 → 14).
+- The popup no longer jumps in size by ~50 px while you watch: the event legend row keeps its place when no events are in view, and in a popup narrower than 820 px the date / zoom controls always sit on their own line.
 
 ## 1.33.29 — 12.12.2026
 

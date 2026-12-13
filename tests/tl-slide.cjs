@@ -1,7 +1,8 @@
-/* Sliding timeline + zoom buttons (stub engine, simulated playback; desktop + phone screenshots).
+/* Timeline like the Reolink app: the playhead is a fixed line in the centre, the scale moves under it (stub engine, simulated playback).
    Run: xvfb-run -a node tests/tl-slide.cjs fast-camera-card.js [out-dir]   (CHROME_BIN = browser path; MDI_JS = path to @mdi/js/mdi.js draws the icons)
-   Checks: a recording that plays past 80 % pushes a past window ahead without moving the playhead back, the window turns live at "now";
-   the live window slides with the clock; no sliding for 4 s after a zoom nor when the user moved the window away; − / + halve / double. */
+   Checks: the scale moves exactly as fast as the video / the clock; − / + and pinch zoom around the centre; drag (mouse / finger) scrolls with
+   the recording paused and plays from the centre on release; a fling rolls on; a tap glides that point to the centre and plays; day pick;
+   the panel keeps its height (desktop); screenshots. */
 const pw = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const file = process.argv[2], outDir = process.argv[3] || '/tmp';
 const srv = http.createServer((q, r) => { if (q.url === '/mdi.js') { r.setHeader('content-type', 'text/javascript'); return r.end(process.env.MDI_JS ? fs.readFileSync(process.env.MDI_JS) : ''); }
@@ -14,69 +15,73 @@ const srv = http.createServer((q, r) => { if (q.url === '/mdi.js') { r.setHeader
   await import('/card.js');
   const c = document.createElement('canvas'); c.width = 1280; c.height = 960; const x = c.getContext('2d'); setInterval(() => { x.fillStyle = '#456'; x.fillRect(0, 0, 1280, 960); }, 40);
   const card = document.createElement('fast-camera-card'); card.setConfig({ sd: 'cam', title: 'Front door' }); document.getElementById('w').appendChild(card); window.card = card;
-  window.loads = 0;
   setTimeout(() => { card.subV.srcObject = c.captureStream(25); card.subV.play();
     card.eng = { caps: { timeline: true, events: true }, archiveFrom: async () => Date.now() / 1000 - 3 * 86400,
-      timeline: async (f, t) => { window.loads++; const ev = []; for (let s = Math.ceil(f / 97) * 97; s < t; s += 97) ev.push({ start: s, end: s + 20, label: s % 3 ? 'person' : 'car' }); return { ranges: [[f - 60, t]], events: ev }; } };
+      timeline: async (f, t) => { const ev = []; for (let s = Math.ceil(f / 97) * 97; s < t; s += 97) ev.push({ start: s, end: s + 20, label: s % 3 ? 'person' : 'car' }); return { ranges: [[f - 60, t]], events: ev }; } };
     card.c = { ...card.c, show_timeline: true }; card.box.classList.remove('notl', 'norec'); window.ready = true; }, 300);
   </script>`); }).listen(8768);
-const st = p => p.evaluate(() => { const tl = card._tl, t = card._pbNow(); return { w: tl.now - tl.from, endAgo: Date.now() / 1000 - tl.now, x: t == null ? null : (t - tl.from) / (tl.now - tl.from), fix: !!card._tlFix, from: tl.from, label: card.shadowRoot.querySelector('[data-t=win]').textContent }; });
+const st = p => p.evaluate(() => { const tl = card._tl, c = (tl.from + tl.now) / 2; return { w: Math.round(tl.now - tl.from), c, t: card._pbNow(), ago: Date.now() / 1000 - c, ph: card.shadowRoot.querySelector('.ph').style.left, label: card.shadowRoot.querySelector('[data-t=win]').textContent }; });
 let ok = true; const check = (tag, c, v) => { console.log(tag, c ? 'OK' : 'FAIL', JSON.stringify(v)); ok = ok && c; };
 async function run(b, vp, tag) {
-  const p = await b.newPage({ viewport: vp, deviceScaleFactor: tag === 'phone' ? 2 : 1, hasTouch: tag === 'phone', isMobile: tag === 'phone' });
+  const phone = tag === 'phone';
+  const p = await b.newPage({ viewport: vp, deviceScaleFactor: phone ? 2 : 1, hasTouch: phone, isMobile: phone });
   p.on('pageerror', e => { console.log('pageerror', e.message); ok = false; });
   await p.goto('http://localhost:8768/'); await p.waitForFunction(() => window.ready && card.subV.videoWidth > 0);
   await p.evaluate(() => card._setMode('zoom')); await p.waitForTimeout(600);
-  // a past 20 min window ending 40 min ago, a recording playing at 75 % of it (8× simulated: 2 s of recording per 250 ms tick)
-  await p.evaluate(() => { const now = Date.now() / 1000; card._tlZoom(1200); card._tlFix = [now - 3600, now - 2400]; card._tlUser = 0; card._tlLoad();
-    window.simT = now - 3600 + 900; card._pb = { t0: simT }; card.box.classList.add('pb'); card._pbNow = () => window.simT;
-    window.simIv = setInterval(() => { simT += 2; card._tlHead(); }, 250); });
-  await p.waitForTimeout(1200); let a = await st(p); check(tag + ' before 80 %: no slide', a.fix && Math.abs(a.endAgo - 2400) < 3, a);
-  await p.waitForTimeout(9000); let b1 = await st(p); check(tag + ' past 80 %: slides, playhead ≈ 80 %', b1.fix && b1.endAgo < 2395 && b1.x > 0.79 && b1.x < 0.83, b1);
-  await p.evaluate(() => card._showUi(true)); await p.waitForTimeout(300); await p.screenshot({ path: path.join(outDir, `tl-slide-${tag}.png`) });
-  // a playhead left at 95 % (a tap near the edge) stays there: the window moves exactly as fast as the video, never faster
-  await p.evaluate(() => { const tl = card._tl; simT = tl.from + 0.95 * (tl.now - tl.from); card._tlUser = 0; }); const e0 = await st(p);
-  await p.waitForTimeout(3000); const e1 = await st(p); const dt = await p.evaluate(() => simT);
-  check(tag + ' window moves with the video, not faster', Math.abs(e1.x - e0.x) < 0.005 && e1.from > e0.from, { x0: e0.x, x1: e1.x });
-  // the user zooms: no slide for 4 s
-  await p.evaluate(() => card._tlAct('zout')); const z0 = await st(p); check(tag + ' − doubles the window', Math.abs(z0.w - 2400) < 2, z0);
-  await p.waitForTimeout(2000); const z1 = await st(p); check(tag + ' no slide right after a zoom', Math.abs(z1.from - z0.from) < 0.5, { z0: z0.from, z1: z1.from });
-  await p.evaluate(() => card._tlAct('zin')); const z2 = await st(p); check(tag + ' + halves the window', Math.abs(z2.w - 1200) < 2, z2);
-  // the user moves the window away (yesterday): the playhead is out of view, no slide
-  await p.evaluate(() => { card._pickDay(Date.now() / 1000 - 86400); }); await p.waitForTimeout(500); const y0 = await st(p);
-  await p.waitForTimeout(5000); const y1 = await st(p); check(tag + ' window moved away by the user stays', y0.from === y1.from, { y0: y0.from, y1: y1.from });
-  // manual pan: desktop = sideways trackpad swipe / Shift + wheel, phone = two fingers moving together (pinch centre)
-  { const r = await p.evaluate(() => { const b = card.trk.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width }; });
-    const p0 = await st(p);
-    if (tag === 'desktop') { await p.mouse.move(r.x, r.y); await p.mouse.wheel(-r.w / 4, 0); await p.waitForTimeout(200); const p1 = await st(p);
-      check(tag + ' sideways wheel pans back a quarter', Math.abs((p0.from - p1.from) - p0.w / 4) < p0.w * 0.02 && Math.abs(p1.w - p0.w) < 1, { d: p0.from - p1.from, w: p0.w });
-      await p.keyboard.down('Shift'); await p.mouse.wheel(0, r.w / 4); await p.keyboard.up('Shift'); await p.waitForTimeout(200); const p2 = await st(p);
-      check(tag + ' Shift + wheel pans forward', Math.abs(p2.from - p0.from) < p0.w * 0.02, { d: p2.from - p0.from });
-      await p.evaluate(() => { window.seeks = []; card._seek = t => seeks.push(t); });
-      await p.mouse.move(r.x, r.y); await p.mouse.down(); for (let k = 1; k <= 10; k++) await p.mouse.move(r.x + k * r.w / 40, r.y); await p.mouse.up(); await p.waitForTimeout(200); const p3 = await st(p);
-      check(tag + ' mouse drag right pans back a quarter, no seek', Math.abs((p2.from - p3.from) - p0.w / 4) < p0.w * 0.02 && !(await p.evaluate(() => seeks.length)), { d: p2.from - p3.from });
-      await p.mouse.click(r.x, r.y); const sk = await p.evaluate(() => seeks.slice()); const want = p3.from + p3.w / 2;
-      check(tag + ' mouse click plays that moment', sk.length === 1 && Math.abs(sk[0] - want) < p3.w * 0.01, { sk, want });
-      await p.evaluate(() => { delete card._seek; }); }
-    else { const cdp = await p.context().newCDPSession(p), T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((x, i) => ({ x, y: r.y, id: i })) });
-      await T('touchStart', [r.x - 60, r.x + 60]); for (let k = 1; k <= 10; k++) { await T('touchMove', [r.x - 60 + k * r.w / 40, r.x + 60 + k * r.w / 40]); await p.waitForTimeout(16); } await T('touchEnd', []);
-      await p.waitForTimeout(200); const p1 = await st(p);
-      check(tag + ' two fingers moving right pan back a quarter, same scale', Math.abs((p0.from - p1.from) - p0.w / 4) < p0.w * 0.03 && Math.abs(p1.w - p0.w) < p0.w * 0.01, { d: p0.from - p1.from, w0: p0.w, w1: p1.w }); } }
-  // back to a window around the playhead and fast playback up to now → the window becomes the live one
-  await p.evaluate(() => { const now = Date.now() / 1000; card._tlFix = [simT - 900, simT + 300]; card._tlWin = 1200; card._tlUser = 0; card._tlIn = undefined; card._tlLoad(); clearInterval(simIv);
-    simIv = setInterval(() => { simT = Math.min(Date.now() / 1000 - 1, simT + 60); card._tlHead(); }, 100); });
-  await p.waitForTimeout(6000); const l = await st(p); check(tag + ' reaches now → live window', !l.fix && l.endAgo < 2, l);
-  await p.evaluate(() => { clearInterval(simIv); card._pb = null; card.box.classList.remove('pb'); card._pbNow = () => null; });
-  const f0 = await st(p); await p.waitForTimeout(2200); const f1 = await st(p); check(tag + ' live window slides with the clock', f1.from - f0.from > 1.5, { d: f1.from - f0.from });
-  await p.evaluate(() => card._showUi(true)); await p.waitForTimeout(300); await p.screenshot({ path: path.join(outDir, `tl-live-${tag}.png`) });
-  // the panel keeps its height whatever the row shows (time with a date or none, legend chips or none): the popup does not jump
+  // live: centred on now, the future hatched, moving with the clock
+  await p.evaluate(() => card._tlZoom(1200)); await p.waitForTimeout(800);
+  const l0 = await st(p); await p.waitForTimeout(2100); const l1 = await st(p);
+  check(tag + ' live: centre = now, moves with the clock, future hatched', Math.abs(l0.ago) < 1.5 && l1.c - l0.c > 1.5 && l1.c - l0.c < 2.6 && await p.evaluate(() => !!card.shadowRoot.querySelector('.rec .fut')), { ago: l0.ago, d: l1.c - l0.c });
+  // a recording plays (simulated 8×): the centre is the playhead, the scale moves exactly as fast as the video
+  await p.evaluate(() => { const now = Date.now() / 1000; window.seeks = []; window.simT = now - 3000; card._pb = { t0: simT }; card.box.classList.add('pb'); card._pbNow = () => window.simT;
+    card._seek = t => { seeks.push(t); simT = t; card._tlHead(); }; card._goLive = () => { seeks.push('live'); card._pb = null; card._pbNow = () => null; };
+    window.simIv = setInterval(() => { simT += 2; card._tlHead(); }, 250); card._tlLoad(); });
+  await p.waitForTimeout(1000); const a0 = await st(p); await p.waitForTimeout(2000); const a1 = await st(p);
+  check(tag + ' playing: centre = playhead, playhead line at 50 %', Math.abs(a1.c - a1.t) < 0.01 && a1.ph === '50%', a1);
+  check(tag + ' scale moves exactly with the video', Math.abs((a1.c - a0.c) - (a1.t - a0.t)) < 0.01 && a1.c > a0.c, { dc: a1.c - a0.c, dt: a1.t - a0.t });
+  // − / + around the centre
+  await p.evaluate(() => card._tlAct('zout')); const z0 = await st(p); check(tag + ' − doubles the window around the centre', z0.w === 2400 && Math.abs(z0.c - z0.t) < 0.01, z0);
+  await p.evaluate(() => card._tlAct('zin')); const z1 = await st(p); check(tag + ' + halves it', z1.w === 1200, z1);
+  await p.evaluate(() => card._showUi(true)); await p.waitForTimeout(300); await p.screenshot({ path: path.join(outDir, `tl-centre-${tag}.png`) });
+  const r = await p.evaluate(() => { const b = card.trk.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width }; });
+  const cdp = await p.context().newCDPSession(p), T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((x, i) => ({ x, y: r.y, id: i })) });
+  // drag right a quarter, slowly: the centre goes back a quarter window, the recording is paused meanwhile, plays from the centre on release
+  { const c0 = (await st(p)).c; await p.evaluate(() => { clearInterval(simIv); seeks.length = 0; card.pbV.play = async () => { window.played = 1; }; });
+    if (phone) { await T('touchStart', [r.x]); for (let k = 1; k <= 10; k++) { await T('touchMove', [r.x + k * r.w / 40]); await p.waitForTimeout(40); } }
+    else { await p.mouse.move(r.x, r.y); await p.mouse.down(); for (let k = 1; k <= 10; k++) { await p.mouse.move(r.x + k * r.w / 40, r.y); await p.waitForTimeout(40); } }
+    const mid = await st(p), dragging = await p.evaluate(() => card.trk.classList.contains('drag'));
+    await p.waitForTimeout(150); if (phone) await T('touchEnd', []); else await p.mouse.up(); await p.waitForTimeout(250);
+    const sk = await p.evaluate(() => seeks.slice());
+    check(tag + ' drag scrolls the scale back a quarter (line stays in the centre)', Math.abs((c0 - mid.c) - 300) < 12 && dragging && mid.ph === '50%', { d: c0 - mid.c });
+    check(tag + ' release plays from the centre', sk.length >= 1 && Math.abs(sk[sk.length - 1] - mid.c) < 12, { sk, c: mid.c }); }
+  // fling: a fast flick rolls on after the release
+  { await p.evaluate(() => { seeks.length = 0; }); const c0 = (await st(p)).c;
+    if (phone) { await T('touchStart', [r.x]); for (let k = 1; k <= 5; k++) { await T('touchMove', [r.x + k * r.w / 30]); await p.waitForTimeout(8); } await T('touchEnd', []); }
+    else { await p.mouse.move(r.x, r.y); await p.mouse.down(); for (let k = 1; k <= 5; k++) { await p.mouse.move(r.x + k * r.w / 30, r.y); await p.waitForTimeout(8); } await p.mouse.up(); }
+    const atUp = (await st(p)).c; await p.waitForTimeout(1500); const after = await st(p), sk = await p.evaluate(() => seeks.slice());
+    check(tag + ' fling rolls on after the release, then plays', (c0 - after.c) > (c0 - atUp) + 30 && sk.length >= 1, { drag: c0 - atUp, total: c0 - after.c, sk: sk.length }); }
+  // tap at 75 %: that point glides to the centre (0.3 s) and plays
+  { await p.evaluate(() => { seeks.length = 0; card.shadowRoot.querySelector('.evs').innerHTML = ''; card._evNear = () => null; }); const c0 = await st(p), want = c0.c + 0.25 * c0.w;
+    if (phone) { await T('touchStart', [r.x + r.w / 4]); await T('touchEnd', []); } else await p.mouse.click(r.x + r.w / 4, r.y);
+    await p.waitForTimeout(80); const g = await st(p); await p.waitForTimeout(500); const t1 = await st(p), sk = await p.evaluate(() => seeks.slice());
+    check(tag + ' tap glides that point to the centre and plays it', Math.abs(t1.c - want) < c0.w * 0.01 && g.c < want - 1 && g.c > c0.c && sk.length === 1 && Math.abs(sk[0] - want) < c0.w * 0.01, { c0: c0.c, mid: g.c, c1: t1.c, want, sk }); }
+  // pinch (phone) / wheel (desktop) zoom around the centre
+  { const c0 = await st(p);
+    if (phone) { await T('touchStart', [r.x - 40, r.x + 40]); for (let k = 1; k <= 10; k++) await T('touchMove', [r.x - 40 - k * 4, r.x + 40 + k * 4]); await T('touchEnd', []); }
+    else { await p.mouse.move(r.x + 50, r.y); await p.mouse.wheel(0, -200); }
+    await p.waitForTimeout(200); const c1 = await st(p);
+    check(tag + (phone ? ' pinch' : ' wheel') + ' zooms in around the centre', c1.w < c0.w * 0.85 && Math.abs(c1.c - c0.c) < 1, { w0: c0.w, w1: c1.w, dc: c1.c - c0.c }); }
+  // day: ‹ plays the previous day from 00:00, centred there
+  { await p.evaluate(() => { seeks.length = 0; card._tlAct('dprev'); }); await p.waitForTimeout(300); const d = await st(p), sk = await p.evaluate(() => seeks.slice());
+    const want = await p.evaluate(() => { const x = new Date(); x.setHours(0, 0, 0, 0); return x.getTime() / 1000 - 86400; });
+    check(tag + ' ‹ plays the previous day from its start', sk.length === 1 && Math.abs(sk[0] - want) < 3700 && Math.abs(d.c - sk[0]) < 1, { sk, want, c: d.c }); }
+  // the panel keeps its height whatever the row shows (desktop)
   { const H = await p.evaluate(async () => { const R = card.shadowRoot, tl = R.querySelector('.tl'), tt = R.querySelector('.tlt'), lg = R.querySelector('.lgd'), out = [], f = () => new Promise(r => requestAnimationFrame(() => r(tl.offsetHeight)));
       const pq = R.querySelector('[data-t=pq]'); pq.textContent = 'A · 1080p';
       for (const [t, on] of [['', false], ['12:00:03 · 12.12.2026', true], ['', true], ['22:27:29', false]]) { tt.textContent = t; lg.classList.toggle('on', on); pq.hidden = !on; if (on && !lg.innerHTML) lg.innerHTML = '<button><i></i>x</button>'; out.push(await f()); }
       pq.hidden = true; card._tlDraw(); return out; });
-    // (a phone's popup is the full screen height: its first row may still wrap when playback adds ⏸ and the time; the popup does not resize)
-    if (tag === 'desktop') check(tag + ' panel height stable', new Set(H).size === 1, H); else console.log(tag, 'panel heights', JSON.stringify(H)); }
-  console.log(tag, 'loads', await p.evaluate(() => loads)); await p.close();
+    if (!phone) check(tag + ' panel height stable', new Set(H).size === 1, H); else console.log(tag, 'panel heights', JSON.stringify(H)); }
+  await p.close();
 }
 (async () => {
   const b = await pw.chromium.launch({ headless: false, executablePath: process.env.CHROME_BIN, args: ['--autoplay-policy=no-user-gesture-required'] });
