@@ -17,8 +17,14 @@ The timeline now works like the Reolink app: the playhead is a fixed line in the
 - A tap / click on the timeline: that point glides to the centre line and plays (a tap on an event mark plays that event). Two fingers or the mouse wheel zoom around the centre; a sideways trackpad swipe or Shift + wheel scrolls.
 - − / + buttons next to the window length zoom the timeline out / in (×2).
 - ‹ › and the calendar play that day from its first recording.
+- Released in a gap near a recording (closer than ~20 px), the scale sticks to its edge: right after a clip it plays that clip's last 3 s, right before one it plays from its start; the edge glows yellow while you drag. Farther away it plays the next recording as before.
+- Time labels on the timeline are as dense as its width allows (every minute on a desktop at 10 min, every 2 min on a phone), bigger, and reach the right edge.
+- Fast playback (2×–8×) in Auto switches to the original from the next segment when the link carries it, so 8× really plays at 8× (HA's encoder makes only ~2×); no pause at the switch. The speed button shows the real speed when the link can't keep up ("8× · 2×").
 
 ### Fixed
+- 8× no longer jumps 8 → 1 → 8 on a slow link: it plays at the fastest speed the buffer holds, and keeps 8× after a source change.
+- Live: the time row shows the clock (no panel jump when touching the timeline), + works down to 10 min, the 6 h window loads fully, and the recording bar stops at now.
+- A tap into a gap follows the next recording instead of staying on the empty spot.
 - Pinch / drag on the timeline no longer lags on phones: the timeline redraws once per frame, overlapping event marks are drawn once, and the marks no longer re-lay the whole panel (6× slowed CPU: long tasks during a pinch 80 → 14).
 - The popup no longer jumps in size by ~50 px while you watch: the event legend row keeps its place when no events are in view, and in a popup narrower than 820 px the date / zoom controls always sit on their own line.
 
