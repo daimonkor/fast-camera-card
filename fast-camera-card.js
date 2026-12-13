@@ -2160,7 +2160,13 @@ class FastCameraCard extends HTMLElement {
   // fast playback in Auto: HA's encoder makes ~2× real time on its 2 cores, the recorder's original needs no encoding — so at 2×–8× take
   // the original when the link carries it at that speed (Wi-Fi / LAN). In the same player, from the next segment: what is buffered plays on, no pause
   _rateHd() { const h = this._pbHls, p = this._pbCur, r = this._rate || 1; if (!h || !p?.abr || r <= 1 || this._qMode() !== 'auto') return false;
-    const hd = p.levels.indexOf('hd'), bw = fccBw() ?? h.bandwidthEstimate; return hd >= 0 && bw > 0 && bw >= FCC_LV.hd * 1000 * Math.min(r, 4) ? hd : false; }
+    const hd = p.levels.indexOf('hd'), pr = this._rp && performance.now() - this._rp.at < 120000 ? this._rp.bps : 0;
+    const bw = Math.max(fccBw() ?? 0, h.bandwidthEstimate || 0, pr); if (hd < 0) return false; if (bw >= FCC_LV.hd * 1000 * Math.min(r, 4)) return hd; this._rateProbe(hd); return false; }
+  // the link, not HA's encoder: the encoded levels arrive only as fast as HA encodes them, so their download speed says little —
+  // fetch one original segment ahead of the playhead and time it (at most every 30 s)
+  _rateProbe() { const p = this._pbCur, v = this.pbV, n0 = performance.now(); if (!p?.url || (this._rpT && n0 - this._rpT < 30000)) return; this._rpT = n0;
+    const n = Math.floor(v.currentTime / 10) + 1, u = p.url.replace(/master\.m3u8.*$/, `hd/seg${String(n).padStart(5, '0')}.m4s`);
+    fetch(u).then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (!b || b.byteLength < 50000) return; this._rp = { at: performance.now(), bps: b.byteLength * 8 / Math.max(0.05, (performance.now() - n0) / 1000) }; this._rateLv(); }).catch(() => {}); }
   _rateLv() { const h = this._pbHls, hd = this._rateHd(); if (hd === false || h.autoLevelCapping === hd) return;
     this._abrW?.ac.abort(); this._abrW = null; h.autoLevelCapping = hd; h.nextLoadLevel = hd; }
   _abrUp() { const h = this._pbHls, p = this._pbCur, v = this.pbV; if (!h || !p?.abr || this._abrW || this._qMode() === 'hd') return;
