@@ -1975,7 +1975,7 @@ class FastCameraCard extends HTMLElement {
     let moved = false;
     const step = inView && x > 0.8 && lt != null && t > lt && t - lt < 60, over = !inView && was && x > 1;   // playing on past 80 % / a jump over the right edge (+10 s, the next recording)
     if (this._tlFix && (step || over)) {
-      a = step ? a + (t - lt) + (x > 0.81 ? (x - 0.8) * w * 0.06 : 0) : t - 0.8 * w; b = a + w;   // (a playhead left near the edge by a tap / a zoom eases back to 80 % within a few seconds)
+      a = step ? a + (t - lt) : t - 0.8 * w; b = a + w;   // exactly as fast as the video (user: the window must never float faster than the picture)
       if (b >= now - 5) { this._tlFix = null; this._tlWin = w; a = now - w; b = now; this.shadowRoot.querySelector('[data-t=win]').textContent = FastCameraCard.winLabel(w); } else this._tlFix = [a, b];
       moved = true; this._dayLabel(); }
     else if (!this._tlFix && now - tl.now >= 0.5) { a = now - this._win; b = now; moved = true; }
