@@ -9,10 +9,11 @@ which Home Assistant and HACS show in the update dialog.
 
 ## 1.34.0 — 13.12.2026
 
-The timeline now slides along while a recording plays, and has − / + zoom buttons.
+The timeline now slides along while a recording plays, can be dragged in time, and has − / + zoom buttons.
 
 ### Added
 - Sliding timeline: when a recording plays past 80 % of the visible window, the window moves on with it, so the playhead never runs off the right edge; at the present moment it becomes the live window again. The live window slides with the clock every second instead of jumping once a minute. It never fights you: no sliding while your finger is on the timeline, for 4 s after you zoom or pick a day, or when you moved the window away from the playhead.
+- Move the timeline in time by hand: drag it with the mouse (a click without moving still plays that moment), swipe sideways on a trackpad, Shift + wheel, or move two fingers together on a phone (spreading them still zooms).
 - − / + buttons next to the window length zoom the timeline out / in (×2), around the playhead when it is in view. Pinch and mouse wheel still work.
 
 ## 1.33.29 — 12.12.2026

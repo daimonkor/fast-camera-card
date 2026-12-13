@@ -1080,7 +1080,7 @@ class FastCameraCard extends HTMLElement {
       .tlt{color:#fff;font:600 13px Roboto,sans-serif;text-shadow:0 1px 3px #000;border-radius:16px;padding:7px 6px;font-variant-numeric:tabular-nums;white-space:nowrap}.tlt:empty{display:none}
       .tlb button{white-space:nowrap}
       .tlt:empty{display:none}
-      .trk{position:relative;height:36px;border-radius:8px;background:#0b0f14eb;overflow:hidden;touch-action:none;cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff33,0 1px 6px #0009}
+      .trk{position:relative;height:36px;border-radius:8px;background:#0b0f14eb;overflow:hidden;touch-action:none;cursor:grab;box-shadow:inset 0 0 0 1px #ffffff33,0 1px 6px #0009}
       .trk.tlld::after{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(100deg,transparent 20%,#ffffff1f 45%,#90caf947 50%,#ffffff1f 55%,transparent 80%);background-size:250% 100%;animation:fcc-tlld 1.2s ease-in-out infinite}
       .trk.tlld .rec>i{opacity:.55;transition:opacity .2s}
       @keyframes fcc-tlld{from{background-position:130% 0}to{background-position:-30% 0}}
@@ -1093,7 +1093,7 @@ class FastCameraCard extends HTMLElement {
       .box:not(.pb) .trk .ph{background:#e53935;box-shadow:0 0 6px #e53935}
       .trk .hv{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #000a;display:none}
       .trk .hv span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%)}
-      .trk.drag .hv{display:block}
+      .trk.drag .hv{display:block}.trk.pan{cursor:grabbing}
       video.pbv{z-index:2}.pb video.pbv{opacity:1}video.pbq{z-index:0;opacity:0!important;pointer-events:none}.pbold{z-index:1;opacity:1!important;pointer-events:none}.pbv.pbnew{opacity:0!important}   /* pbq = the next recording, loaded in the background */
       @keyframes fcc-blink{50%{opacity:.25}}   /* ptz / ptz_zoom: auto | true | false */
       .gal,.view{position:absolute;inset:0;z-index:5;background:#000;display:none;flex-direction:column}
@@ -1925,11 +1925,12 @@ class FastCameraCard extends HTMLElement {
   static winLabel(w) { return w < 3600 ? `${Math.round(w / 60)} ${T('um')}` : w < 86400 * 1.5 ? `${Math.round(w / 3600)} ${T('uh')}` : `${Math.round(w / 86400)} ${T('ud')}`; }
   // pinch / wheel on the timeline: zoom the time window (10 min … the whole archive); data reloads after a short pause
   _tlSpan() { const now = Date.now() / 1000; if (this._tlFix) { const [a, b] = this._tlFix; return [a, Math.min(b, now)]; } return [now - this._win, now]; }
-  // anchor = wall time that stays under the fingers (pinch centre); without it the window keeps its right edge
-  _tlZoom(w, anchor) { w = Math.max(600, Math.min(this._archSpan(), w)); const now = Date.now() / 1000, [f0, e0] = this._tlSpan(), w0 = e0 - f0;
+  // anchor = wall time that stays under the fingers (pinch centre); without it the window keeps its right edge;
+  // frac = where the anchor goes in the new window (0…1): the fingers' centre moved → the window pans with them (like a map)
+  _tlZoom(w, anchor, frac) { w = Math.max(600, Math.min(this._archSpan(), w)); const now = Date.now() / 1000, [f0, e0] = this._tlSpan(), w0 = e0 - f0;
     if (anchor == null) anchor = e0;
-    let from = anchor - (anchor - f0) * w / w0, end = from + w;
-    if (end >= now - 5 || (!this._tlFix && anchor >= e0 - 1)) { this._tlFix = null; end = now; from = now - w; }   // reaches "now" → live window again
+    let from = frac == null ? anchor - (anchor - f0) * w / w0 : anchor - frac * w, end = from + w;
+    if (end >= now - 5 || (frac == null && !this._tlFix && anchor >= e0 - 1)) { this._tlFix = null; end = now; from = now - w; }   // reaches "now" → live window again
     else { from = Math.max(from, now - this._archSpan() - 3600); this._tlFix = [from, from + w]; }
     this._tlWin = w; this.shadowRoot.querySelector('[data-t=win]').textContent = FastCameraCard.winLabel(w); this._dayLabel();
     this._tlUser = performance.now() + 4000;   // the user moves the window: no sliding (_tlFollow) for a moment
@@ -2015,16 +2016,26 @@ class FastCameraCard extends HTMLElement {
     let down = false; const pts = new Map(); let pz = null;
     const dist = () => { const [a, b] = [...pts.values()]; return Math.abs(a - b) || 1; };
     const mid = () => { const [a, b] = [...pts.values()]; return (a + b) / 2; };
-    trk.addEventListener('pointerdown', e => { pts.set(e.pointerId, e.clientX); if (pts.size === 2) { down = false; clearTimeout(this._scrubT); trk.classList.remove('drag'); pz = { d: dist(), w: this._win, t: this._tlT(mid()) }; } }, true);
-    trk.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e.clientX); if (pz && pts.size === 2) { this._tlZoom(pz.w * pz.d / dist(), pz.t); this._showUi(true); } }, true);
+    trk.addEventListener('pointerdown', e => { pts.set(e.pointerId, e.clientX); if (pts.size === 2) { down = false; clearTimeout(this._scrubT); trk.classList.remove('drag'); pz = { d: dist(), w: this._tl ? this._tl.now - this._tl.from : this._win, t: this._tlT(mid()) }; } }, true);
+    trk.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e.clientX); if (pz && pts.size === 2) { const r = trk.getBoundingClientRect(); this._tlZoom(pz.w * pz.d / dist(), pz.t, Math.max(0, Math.min(1, (mid() - r.left) / r.width))); this._showUi(true); } }, true);
     const lift = e => { pts.delete(e.pointerId); if (pts.size < 2) { if (pz) this._showUi(); pz = null; } };
     trk.addEventListener('pointerup', lift, true); trk.addEventListener('pointercancel', lift, true);
-    trk.addEventListener('wheel', e => { e.preventDefault(); this._showUi(); this._tlZoom(this._win * Math.pow(1.0015, e.deltaY), this._tlT(e.clientX)); }, { passive: false });
+    trk.addEventListener('wheel', e => { e.preventDefault(); this._showUi();
+      const dx = e.shiftKey ? e.deltaX || e.deltaY : Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : 0;   // trackpad sideways swipe / Shift + wheel: move the window in time
+      if (dx) { const [f, en] = this._tlSpan(), w = en - f, px = dx * (e.deltaMode === 1 ? 16 : 1); return this._tlZoom(w, f + px / trk.getBoundingClientRect().width * w, 0); } this._tlZoom(this._win * Math.pow(1.0015, e.deltaY), this._tlT(e.clientX)); }, { passive: false });
     ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'dblclick', 'click'].forEach(n => trk.addEventListener(n, e => e.stopPropagation()));
-    trk.addEventListener('pointerdown', e => { this._ptype = e.pointerType; if (!this._tl || pts.size > 1) return; down = true; this._tapX = e.clientX; try { trk.setPointerCapture?.(e.pointerId); } catch (_) {} trk.classList.add('drag'); show(e.clientX); this._showUi(true); });
-    trk.addEventListener('pointermove', e => { if (!down || pz) return; const t = show(e.clientX); clearTimeout(this._scrubT);
+    // mouse: drag moves the window in time (like a map), a click without moving plays that moment; finger: drag scrubs (two fingers pan / zoom)
+    let pan = null;
+    trk.addEventListener('pointerdown', e => { this._ptype = e.pointerType; if (!this._tl || pts.size > 1 || e.button > 0) return; down = true; this._tapX = e.clientX; try { trk.setPointerCapture?.(e.pointerId); } catch (_) {}
+      if (e.pointerType === 'mouse') { const [f, en] = this._tlSpan(); pan = { x: e.clientX, f, w: en - f, on: false }; this._showUi(true); return; }
+      trk.classList.add('drag'); show(e.clientX); this._showUi(true); });
+    trk.addEventListener('pointermove', e => { if (!down || pz) return;
+      if (pan) { const dx = e.clientX - pan.x; if (!pan.on && Math.abs(dx) < 5) return; pan.on = true; trk.classList.add('pan');
+        this._tlZoom(pan.w, pan.f - dx / trk.getBoundingClientRect().width * pan.w, 0); return; }
+      const t = show(e.clientX); clearTimeout(this._scrubT);
       this._scrubT = setTimeout(() => { if (down && Date.now() / 1000 - t > 5) this._seek(t); }, 400); });   // preview the moment while still dragging
-    const end = e => { if (!down) return; down = false; clearTimeout(this._scrubT); trk.classList.remove('drag'); const t = this._tlT(e.clientX); this._showUi();
+    const end = e => { if (!down) return; down = false; clearTimeout(this._scrubT); trk.classList.remove('drag', 'pan'); const p = pan; pan = null; if (p?.on) return this._showUi();
+      const t = this._tlT(e.clientX); this._showUi();
       if (e.type !== 'pointerup') return this._tlHead();
       const ev = Math.abs(e.clientX - (this._tapX ?? -99)) < 8 ? this._evNear(e.clientX) : null;   // a tap (not a drag) on an event mark → that event
       if (ev) this._evJump(ev); else this._seek(t); };

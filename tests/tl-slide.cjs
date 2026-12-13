@@ -41,6 +41,23 @@ async function run(b, vp, tag) {
   // the user moves the window away (yesterday): the playhead is out of view, no slide
   await p.evaluate(() => { card._pickDay(Date.now() / 1000 - 86400); }); await p.waitForTimeout(500); const y0 = await st(p);
   await p.waitForTimeout(5000); const y1 = await st(p); check(tag + ' window moved away by the user stays', y0.from === y1.from, { y0: y0.from, y1: y1.from });
+  // manual pan: desktop = sideways trackpad swipe / Shift + wheel, phone = two fingers moving together (pinch centre)
+  { const r = await p.evaluate(() => { const b = card.trk.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width }; });
+    const p0 = await st(p);
+    if (tag === 'desktop') { await p.mouse.move(r.x, r.y); await p.mouse.wheel(-r.w / 4, 0); await p.waitForTimeout(200); const p1 = await st(p);
+      check(tag + ' sideways wheel pans back a quarter', Math.abs((p0.from - p1.from) - p0.w / 4) < p0.w * 0.02 && Math.abs(p1.w - p0.w) < 1, { d: p0.from - p1.from, w: p0.w });
+      await p.keyboard.down('Shift'); await p.mouse.wheel(0, r.w / 4); await p.keyboard.up('Shift'); await p.waitForTimeout(200); const p2 = await st(p);
+      check(tag + ' Shift + wheel pans forward', Math.abs(p2.from - p0.from) < p0.w * 0.02, { d: p2.from - p0.from });
+      await p.evaluate(() => { window.seeks = []; card._seek = t => seeks.push(t); });
+      await p.mouse.move(r.x, r.y); await p.mouse.down(); for (let k = 1; k <= 10; k++) await p.mouse.move(r.x + k * r.w / 40, r.y); await p.mouse.up(); await p.waitForTimeout(200); const p3 = await st(p);
+      check(tag + ' mouse drag right pans back a quarter, no seek', Math.abs((p2.from - p3.from) - p0.w / 4) < p0.w * 0.02 && !(await p.evaluate(() => seeks.length)), { d: p2.from - p3.from });
+      await p.mouse.click(r.x, r.y); const sk = await p.evaluate(() => seeks.slice()); const want = p3.from + p3.w / 2;
+      check(tag + ' mouse click plays that moment', sk.length === 1 && Math.abs(sk[0] - want) < p3.w * 0.01, { sk, want });
+      await p.evaluate(() => { delete card._seek; }); }
+    else { const cdp = await p.context().newCDPSession(p), T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((x, i) => ({ x, y: r.y, id: i })) });
+      await T('touchStart', [r.x - 60, r.x + 60]); for (let k = 1; k <= 10; k++) { await T('touchMove', [r.x - 60 + k * r.w / 40, r.x + 60 + k * r.w / 40]); await p.waitForTimeout(16); } await T('touchEnd', []);
+      await p.waitForTimeout(200); const p1 = await st(p);
+      check(tag + ' two fingers moving right pan back a quarter, same scale', Math.abs((p0.from - p1.from) - p0.w / 4) < p0.w * 0.03 && Math.abs(p1.w - p0.w) < p0.w * 0.01, { d: p0.from - p1.from, w0: p0.w, w1: p1.w }); } }
   // back to a window around the playhead and fast playback up to now → the window becomes the live one
   await p.evaluate(() => { const now = Date.now() / 1000; card._tlFix = [simT - 900, simT + 300]; card._tlWin = 1200; card._tlUser = 0; card._tlIn = undefined; card._tlLoad(); clearInterval(simIv);
     simIv = setInterval(() => { simT = Math.min(Date.now() / 1000 - 1, simT + 60); card._tlHead(); }, 100); });
