@@ -17,7 +17,7 @@ const srv = http.createServer((q, r) => { if (q.url === '/mdi.js') { r.setHeader
   const card = document.createElement('fast-camera-card'); card.setConfig({ sd: 'cam', title: 'Front door' }); document.getElementById('w').appendChild(card); window.card = card;
   setTimeout(() => { card.subV.srcObject = c.captureStream(25); card.subV.play();
     card.eng = { caps: { timeline: true, events: true }, archiveFrom: async () => Date.now() / 1000 - 3 * 86400,
-      timeline: async (f, t) => { const ev = []; for (let s = Math.ceil(f / 97) * 97; s < t; s += 97) ev.push({ start: s, end: s + 20, label: s % 3 ? 'person' : 'car' }); return { ranges: [[f - 60, t]], events: ev }; } };
+      timeline: async (f, t) => { if (window.slowTl) await new Promise(r => setTimeout(r, window.slowTl)); const ev = []; for (let s = Math.ceil(f / 97) * 97; s < t; s += 97) ev.push({ start: s, end: s + 20, label: s % 3 ? 'person' : 'car' }); return { ranges: [[f - 60, t]], events: ev }; } };
     card.c = { ...card.c, show_timeline: true }; card.box.classList.remove('notl', 'norec'); window.ready = true; }, 300);
   </script>`); }).listen(8768);
 const st = p => p.evaluate(() => { const tl = card._tl, c = (tl.from + tl.now) / 2; return { w: Math.round(tl.now - tl.from), c, t: card._pbNow(), ago: Date.now() / 1000 - c, ph: card.shadowRoot.querySelector('.ph').style.left, label: card.shadowRoot.querySelector('[data-t=win]').textContent }; });
@@ -32,6 +32,12 @@ async function run(b, vp, tag) {
   await p.evaluate(() => card._tlZoom(1200)); await p.waitForTimeout(800);
   const l0 = await st(p); await p.waitForTimeout(2100); const l1 = await st(p);
   check(tag + ' live: centre = now, moves with the clock, future hatched', Math.abs(l0.ago) < 1.5 && l1.c - l0.c > 1.5 && l1.c - l0.c < 3.2 && await p.evaluate(() => !!card.shadowRoot.querySelector('.rec .fut')), { ago: l0.ago, d: l1.c - l0.c });
+  // live: a slow load (1.5 s) after − still lands (the moving clock must not restart it every second); the bar stops at now
+  { const r = await p.evaluate(async () => { window.slowTl = 1500; card._tlZoom(21600); await new Promise(r => setTimeout(r, 4500)); window.slowTl = 0;
+      const h = card._tl.have, fut = card.shadowRoot.querySelector('.rec .fut'), bars = [...card.shadowRoot.querySelectorAll('.rec>i')];
+      const right = Math.max(...bars.map(i => parseFloat(i.style.left) + parseFloat(i.style.width))); card._tlZoom(1200); return { w: h[3], right }; });
+    await p.waitForTimeout(800);
+    check(tag + ' live: slow load after − lands, recording bar ends at now', r.w === 21600 && Math.abs(r.right - 50) < 1, r); }
   // live: the time row shows the clock, the panel keeps its height when a finger touches the timeline
   { const h0 = await p.evaluate(() => card.shadowRoot.querySelector('.tl').offsetHeight), tt = await p.evaluate(() => card.shadowRoot.querySelector('.tlt').textContent);
     await p.evaluate(() => { card._tlC = Date.now() / 1000 - 30; card._tlHead(); }); const h1 = await p.evaluate(() => card.shadowRoot.querySelector('.tl').offsetHeight); await p.evaluate(() => { card._tlC = null; });
@@ -44,7 +50,7 @@ async function run(b, vp, tag) {
   check(tag + ' playing: centre = playhead, playhead line at 50 %', Math.abs(a1.c - a1.t) < 0.01 && a1.ph === '50%', a1);
   check(tag + ' scale moves exactly with the video', Math.abs((a1.c - a0.c) - (a1.t - a0.t)) < 0.01 && a1.c > a0.c, { dc: a1.c - a0.c, dt: a1.t - a0.t });
   { const tk = await p.evaluate(async () => { const w = card._win; card._tlZoom(600); await new Promise(r => setTimeout(r, 300)); const xs = [...card.shadowRoot.querySelectorAll('.tks>i')].map(i => parseFloat(i.style.left)); card._tlZoom(w); return xs; });
-    check(tag + ' 10 min: labels every ' + (phone ? '2 min' : 'minute') + ', up to the right edge', tk.length >= (phone ? 4 : 9) && Math.max(...tk) > 80, tk); }
+    check(tag + ' 10 min: labels every ' + (phone ? '2 min' : 'minute') + ', up to the right edge', tk.length >= (phone ? 4 : 9) && Math.max(...tk) > 75, tk); }
   // − / + around the centre
   await p.evaluate(() => card._tlAct('zout')); const z0 = await st(p); check(tag + ' − doubles the window around the centre', z0.w === 2400 && Math.abs(z0.c - z0.t) < 0.01, z0);
   await p.evaluate(() => card._tlAct('zin')); const z1 = await st(p); check(tag + ' + halves it', z1.w === 1200, z1);

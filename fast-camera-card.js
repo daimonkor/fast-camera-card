@@ -1150,9 +1150,9 @@ class FastCameraCard extends HTMLElement {
       :is(.exp,.zoom) .tlb button:not(.lv):hover{background:rgba(127,127,127,.16)}:is(.exp,.zoom) .tlb button:not(.lv):active{background:rgba(127,127,127,.26)}
       :is(.exp,.zoom) .tlb .lv{height:32px;padding:0 12px;margin-right:4px;font-size:12px}.pb:is(.exp,.zoom) .tlb .lv{background:var(--secondary-background-color,#2c2c2e);color:var(--primary-text-color,#fff)}
       :is(.exp,.zoom) .tlt{color:var(--primary-text-color,#fff);text-shadow:none}
-      :is(.exp,.zoom) .trk{height:44px;border-radius:10px;background:color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent);box-shadow:none}
-      :is(.exp,.zoom) .trk .rec>i{bottom:16px;background:color-mix(in srgb,var(--primary-color,#03a9f4) 38%,transparent);box-shadow:inset 0 -2px 0 var(--primary-color,#03a9f4)}
-      :is(.exp,.zoom) .trk .tks>i{color:var(--primary-text-color,#e1e1e1);opacity:.8;text-shadow:none;font-weight:500;font-size:13px}@media (min-width:900px) and (pointer:fine){:is(.exp,.zoom) .trk .tks>i{font-size:14px}}
+      :is(.exp,.zoom) .trk{height:52px;border-radius:10px;background:color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent);box-shadow:none}
+      :is(.exp,.zoom) .trk .rec>i{bottom:22px;background:color-mix(in srgb,var(--primary-color,#03a9f4) 38%,transparent);box-shadow:inset 0 -2px 0 var(--primary-color,#03a9f4)}
+      :is(.exp,.zoom) .trk .tks>i{color:var(--primary-text-color,#e1e1e1);opacity:.8;text-shadow:none;font-weight:500;font-size:13px;bottom:3px}   /* a clear gap under the recording bar */@media (min-width:900px) and (pointer:fine){:is(.exp,.zoom) .trk .tks>i{font-size:14px}}
       :is(.exp,.zoom) .trk .tks>b{background:var(--divider-color,rgba(255,255,255,.1))}
       :is(.exp,.zoom) .trk .evs>i{top:5px;height:18px;width:5px;margin-left:-2.5px;border-radius:3px;box-shadow:none}
       /* event colours (marks + legend) */
@@ -1939,7 +1939,8 @@ class FastCameraCard extends HTMLElement {
   // the window follows the centre: redraw (once per frame) and load what is not loaded yet
   _tlMove() { const tl = this._tl; if (!tl) return; const [a, b] = this._tlSpan(), w = b - a; if (Math.abs(tl.from - a) < 0.01 && Math.abs(tl.now - b) < 0.01) return;
     tl.from = a; tl.now = b; this._tlDrawSoon(); this._dayLabel();
-    const h = tl.have, now = Date.now() / 1000; if (!h || a < h[0] - 1 || Math.min(b, now) > h[1] + Math.max(1, w * 0.02) || Math.abs((h[3] || 0) - w) > 1) { clearTimeout(this._tlZt); this._tlZt = setTimeout(() => this._tlLoad(), 300); } }
+    const h = tl.have, now = Date.now() / 1000; const f = this._tlFly, inFlight = f && Math.abs(f.w - w) <= 1 && a >= f.lf - 1 && Math.min(b, now) <= f.to + Math.max(1, w * 0.02);   /* a slow load that already covers this place is not restarted every second (live 6 h never finished) */
+    if (!inFlight && (!h || a < h[0] - 1 || Math.min(b, now) > h[1] + Math.max(1, w * 0.02) || Math.abs((h[3] || 0) - w) > 1)) { clearTimeout(this._tlZt); this._tlZt = setTimeout(() => this._tlLoad(), 300); } }
   async _tlLoad() {
     if (!this.eng?.caps.timeline || this.base || !this.c.show_timeline) return;
     this._archLoad(); if (!fccNativeHls(this.pbV)) loadHls().catch(() => {});   // the player is ready before the first tap
@@ -1952,7 +1953,9 @@ class FastCameraCard extends HTMLElement {
     if (moved) { if (o) { o.from = from; o.now = now; this._tlDraw(); } tk?.classList.add('tlld'); }
     // half a window of margin on each side, so the moving scale does not reload at every step; nothing after now
     const w = now - from, lf = from - w / 2, to = Math.min(Date.now() / 1000, now + w / 2);
+    this._tlFly = { lf, to, w, k };
     let d = { ranges: [], events: [] }; try { d = await this.eng.timeline(lf, to); } catch (e) { console.warn('fast-camera-card timeline', e); }
+    if (this._tlFly?.k === k) this._tlFly = null;
     if (this._tlKey !== k) return; tk?.classList.remove('tlld');
     const rec = d.ranges || [], kn = this._subKnown(), ev = (d.events || []).map(e => kn(e) ? { ...e, kind: 'known' } : e);   // known objects: own colour + legend chip (can be switched off there)
     const ranges = []; for (const g of rec.slice().sort((a, b) => a[0] - b[0])) {
@@ -1978,7 +1981,7 @@ class FastCameraCard extends HTMLElement {
   _tlDraw() {
     if (this._tlRaf) { cancelAnimationFrame(this._tlRaf); this._tlRaf = 0; }
     const tl = this._tl; if (!tl) return; const R = this.shadowRoot, pct = v => v.toFixed(3) + '%';
-    const rg = tl.lrec ? tl.ranges.map((r, i, l) => i === l.length - 1 ? [r[0], tl.now] : r) : tl.ranges;   // continuous recording reaches now
+    const rg = tl.lrec ? tl.ranges.map((r, i, l) => i === l.length - 1 ? [r[0], Math.max(r[1], Math.min(tl.now, Date.now() / 1000))] : r) : tl.ranges;   // continuous recording reaches now
     R.querySelector('.rec').innerHTML = rg.filter(([a, b]) => b > tl.from && a < tl.now).map(([a, b]) => `<i style="left:${pct(this._tlX(a))};width:${pct(this._tlX(b) - this._tlX(a))}"></i>`).join('') + (tl.now > Date.now() / 1000 ? `<b class="fut" style="left:${pct(this._tlX(Date.now() / 1000))}"></b>` : '');   // the future (right of now): hatched
     const safe = x => String(x || '').replace(/[^\w-]/g, '');   // labels come from the recorder — never as HTML
     // one mark per kind per 2 px: a busy day has hundreds of events on a 360 px phone timeline, most drawn on top of each other
@@ -2088,7 +2091,7 @@ class FastCameraCard extends HTMLElement {
     const sd = t => new Date(t * 1000).toLocaleDateString([], { day: '2-digit', month: '2-digit' }), y = t => new Date(t * 1000).getFullYear();   /* a window over two days: a short range "07.12 – 08.12" that fits a phone, not a cut "07.12.2026…" */
     b.textContent = same ? (a === this._dayStart(now) ? T('today') : fullDate(a)) : y(f) === y(e - 1) ? `${sd(f)} – ${sd(e - 1)}` : `${fullDate(f)} – ${fullDate(e - 1)}`;
     this.shadowRoot.querySelector('[data-t=dnext]').disabled = this._dayStart(this._tlCen()) >= this._dayStart(now);
-    const w = e - f; this.shadowRoot.querySelector('[data-t=zin]').disabled = w <= 601; this.shadowRoot.querySelector('[data-t=zout]').disabled = w >= this._archSpan() - 1; }
+    const w = this._win; this.shadowRoot.querySelector('[data-t=zin]').disabled = w <= 601;   /* the window length, not its part before now (live: + stayed off at 11 min) */ this.shadowRoot.querySelector('[data-t=zout]').disabled = w >= this._archSpan() - 1; }
   _ppIcon() { const p = this.pbV.paused; this.shadowRoot.querySelectorAll('[data-t=pp]').forEach(b => { b.querySelector('ha-icon').setAttribute('icon', p ? 'mdi:play' : 'mdi:pause'); b.title = T(p ? 'play' : 'pause'); }); }
   _tlAct(a) {
     const now = Date.now() / 1000, cur = this._pbNow() ?? now;
