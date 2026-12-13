@@ -1075,6 +1075,7 @@ class FastCameraCard extends HTMLElement {
 .tlb .pq{width:6.2em;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.tlb button:disabled{opacity:.35}
       input.dayp{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;bottom:0;right:60px}
       .box:not(.pb) [data-t=pp]{display:none}
+      .tlb [data-t=rate]{min-width:4.6em}   /* "8× · 2×" (the link can't keep up) does not shift the row */
       .box:not(.pb) .tlb :is([data-t=fwd],[data-t=rate]){opacity:.35;pointer-events:none}   /* live: +10 s and the speed do nothing, shown disabled (−10 s works: it jumps into the recording) */
       .cpp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;padding:0;display:none;--mdc-icon-size:38px;z-index:1}
       .pb .ui.on .cpp{display:flex;pointer-events:auto}.pb.wait .cpp{display:none}
@@ -2017,6 +2018,10 @@ class FastCameraCard extends HTMLElement {
   //   shows above it; resting the finger for 0.4 s shows that moment; on release (or when the fling stops) it plays from there;
   // - a tap / click: that point glides to the centre and plays (a tap on an event mark: that event); past now → live;
   // - two fingers: zoom around the centre; mouse wheel: zoom, sideways swipe / Shift + wheel: scroll.
+  // fast playback buffers further ahead (hls.js reads its config live): 20 s of recording at 8× would last 2.5 s
+  _rateBuf() { const h = this._pbHls, r = this._rate || 1; if (h?.config) { h.config.maxBufferLength = Math.min(160, 20 * r); h.config.maxMaxBufferLength = Math.min(320, 40 * r); } }
+  // the speed button: the chosen speed, and the real one while the link can't keep up ("8× · 2×")
+  _rateUi() { const b = this.shadowRoot.querySelector('[data-t=rate]'); if (!b) return; const n = this._rate || 1, r = this.pbV.playbackRate, t = n > 1 && r < n ? `${n}× · ${r}×` : n + '×'; if (b.textContent !== t) b.textContent = t; }
   _tlGestures() {
     const trk = this.trk, hv = this.shadowRoot.querySelector('.hv'), lab = hv.querySelector('span');
     const W = () => trk.getBoundingClientRect().width || 1, now = () => Date.now() / 1000;
@@ -2120,7 +2125,7 @@ class FastCameraCard extends HTMLElement {
       if (this._pbCur?.abr && n !== 'hd') { this._abrApply(); this._pqUi(); return; }   // the same player, no reload
       const lv = this._lvFor(); if (this._pb && (lv === 'abr' || this._pbCur?.abr)) { this._pqUi(); return this._seek(this._pbNow() ?? this._pb.t0, true); }   /* to / from the multi-quality player: restart at the playhead */ this._pqUi(lv); if (this._pb && lv !== (this._pbCur?.lv || 'hd')) this._qSwap(lv); }   // the other quality loads beside, the current one plays on
     else if (a === 'rate') { const r = [1, 2, 4, 8], n = r[(r.indexOf(this._rate || 1) + 1) % r.length]; this._rate = n; this.pbV.playbackRate = this.pbV.defaultPlaybackRate = n;   /* (default: a new source from hls.js resets the speed to it) */
-      this.shadowRoot.querySelector('[data-t=rate]').textContent = n + '×'; }
+      this._rateBuf(); this._rateUi(); }
     // − / +: the window twice as long / short (10 min … the whole archive), around the playhead when it is in view, else at the right edge
     else if (a === 'zin' || a === 'zout') this._tlZoom(this._win * (a === 'zin' ? 0.5 : 2));   // around the centre line
     else if (a === 'win') { const w = [3600, 21600, 86400, this._archSpan()].filter((x, i, l) => i < 3 || x > l[2]); this._tlZoom(w.find(x => x > this._win * 1.01 + 60) || w[0]); }   // (the archive span grows with the clock: a tolerance, or it would match itself again)
@@ -2266,14 +2271,16 @@ class FastCameraCard extends HTMLElement {
   _pbRun(k, v, endW0, end) {
     const endW = () => { const m = this._pbKey === k && this._pb?.map, l = m?.[m.length - 1]; return l ? l[0] + l[2] : endW0; };   // grows once the real length is known
     this._audio(); v.playbackRate = v.defaultPlaybackRate = this._rate || 1;
-    v.onplaying = () => { if (this._pbKey !== k) return; clearTimeout(this._wT); clearInterval(this._wI); v.playbackRate = this._rate || 1; this._ppIcon();
+    v.onplaying = () => { if (this._pbKey !== k) return; clearTimeout(this._wT); clearInterval(this._wI); v.playbackRate = this._rate || 1; this._rateBuf(); this._ppIcon();
       const shown = () => { if (this._pbKey !== k) return; this.box.classList.remove('wait', 'pbfz', 'pbdim'); this._pbOldDone(); this._pbStat(k); };
       if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => requestAnimationFrame(shown)); else { const t0 = v.currentTime, f = () => { if (v.currentTime > t0 + 0.05) { v.removeEventListener('timeupdate', f); shown(); } }; v.addEventListener('timeupdate', f); } };
     v.onpause = () => this._ppIcon();
     // the next piece is loaded only once this one is fully downloaded: a Reolink camera serves one recording at a time
     v.ontimeupdate = () => { if (this._pbKey !== k) return; this._tlHead();
       if ((this._rate || 1) > 1) { const b = v.buffered, ct = v.currentTime; let ah = 0; for (let i = 0; i < b.length; i++) if (ct >= b.start(i) - 0.1 && ct <= b.end(i)) ah = b.end(i) - ct;   // fast playback: as fast as the download keeps up —
-        const r = ah < 3 && !(v.duration - ct < 3) ? 1 : ah > 8 || v.duration - ct < 3 ? this._rate : v.playbackRate; if (v.playbackRate !== r) v.playbackRate = r; }   // 1× while the buffer is thin, back up once it has 8 s (no 5 s stalls)
+        // the fastest of 1/2/4/8× the buffer holds for ~1 s of wall time (up: ~2 s), so a slow link plays at its real pace (2×, 4×) instead of 8 → 1 → 8 jumps
+        const cur = v.playbackRate, r = v.duration - ct < 3 ? this._rate : [1, 2, 4, 8].filter(x => x <= this._rate).reduce((m, x) => ah >= x * (x > cur ? 2 : 1) ? x : m, 1);
+        if (cur !== r) v.playbackRate = r; this._rateUi(); }
       { const a = this._pbAt, b = v.buffered;   // link speed in "seconds of recording per second" from this piece's download
         if (a && a.k === k && !a.r && !this._pbCur?.live && v.duration > 0 && isFinite(v.duration) && b.length && b.end(b.length - 1) >= v.duration - 0.3) { a.r = v.duration / Math.max(0.2, ((a.done || performance.now()) - a.at) / 1000); this._pbR = a.r; } }   // (light stream: its download waits for the encoder — the link is measured per segment instead)
       const b = v.buffered, cp = this._pbCur, len = cp?.map?.reduce((x, m) => x + m[2], 0) || 0;
