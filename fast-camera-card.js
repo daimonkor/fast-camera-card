@@ -1077,7 +1077,8 @@ class FastCameraCard extends HTMLElement {
       .pb .ui.on .cpp{display:flex;pointer-events:auto}.pb.wait .cpp{display:none}
       .tlb .lv{background:#000a;letter-spacing:.5px}.tlb .lv::before{content:'';width:7px;height:7px;border-radius:50%;background:#888;margin-right:6px}
       .box:not(.pb) .tlb .lv{background:#e53935d9}.box:not(.pb) .tlb .lv::before{background:#fff;animation:fcc-blink 1.6s infinite}
-      .tlt{color:#fff;font:600 13px Roboto,sans-serif;text-shadow:0 1px 3px #000;border-radius:16px;padding:7px 6px;font-variant-numeric:tabular-nums;white-space:nowrap}.tlt:empty{display:none}
+      .tlt{color:#fff;font:600 13px Roboto,sans-serif;text-shadow:0 1px 3px #000;border-radius:16px;padding:7px 6px;font-variant-numeric:tabular-nums;white-space:nowrap;flex:1 1 0;min-width:5.4em;overflow:hidden;text-overflow:ellipsis}.tlt:empty{visibility:hidden}
+      /* the playing time keeps one place in the row, with or without a date: a row that wrapped / unwrapped as it changed made the panel (and the popup) jump */
       .tlb button{white-space:nowrap}
       .tlt:empty{display:none}
       .trk{position:relative;height:36px;border-radius:8px;background:#0b0f14eb;overflow:hidden;touch-action:none;cursor:grab;box-shadow:inset 0 0 0 1px #ffffff33,0 1px 6px #0009}
@@ -1153,7 +1154,7 @@ class FastCameraCard extends HTMLElement {
       /* event colours (marks + legend) */
       .trk .evs>i.k-person,.lgd .k-person i{background:#ff9800}.trk .evs>i.k-vehicle,.lgd .k-vehicle i{background:#43a047}.trk .evs>i.k-animal,.lgd .k-animal i{background:#ab47bc}
       .trk .evs>i.k-audio,.lgd .k-audio i{background:#29b6f6}.trk .evs>i.k-motion,.lgd .k-motion i{background:#90a4ae}.trk .evs>i.k-other,.lgd .k-other i{background:#ec407a}.trk .evs>i.k-known,.lgd .k-known i{background:#fff}
-      .lgd{display:none;flex-wrap:wrap;gap:4px 6px;align-items:center}.lgd.on{display:flex}
+      .lgd{display:none;flex-wrap:wrap;gap:4px 6px;align-items:center;min-height:28px}.lgd.on{display:flex}:is(.exp,.zoom):not(.noevents) .lgd:not(.on){display:flex;visibility:hidden}   /* the open views keep the legend row even with no events in the window: no jump when they come and go */
       .lgd button{height:28px;min-width:0;padding:0 10px 0 8px;gap:6px;border-radius:14px;background:#ffffff1a;transition:opacity .15s;font:500 12px var(--ha-font-family-body,Roboto),sans-serif;filter:none}
       .lgd button.off{opacity:.45;background:transparent;text-decoration:line-through}.lgd button.off i{background:transparent!important;box-shadow:inset 0 0 0 2px currentColor}
       .lgd button i{width:10px;height:10px;border-radius:50%;flex:none}.lgd button b{font-weight:600;opacity:.7;font-variant-numeric:tabular-nums}

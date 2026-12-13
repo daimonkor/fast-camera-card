@@ -16,6 +16,9 @@ The timeline now slides along while a recording plays, can be dragged in time, a
 - Move the timeline in time by hand: drag it with the mouse (a click without moving still plays that moment), swipe sideways on a trackpad, Shift + wheel, or move two fingers together on a phone (spreading them still zooms).
 - − / + buttons next to the window length zoom the timeline out / in (×2), around the playhead when it is in view. Pinch and mouse wheel still work.
 
+### Fixed
+- The popup no longer jumps in size by ~50 px while you watch: the event legend row keeps its place when no events are in view, and the playing time (with or without a date) no longer pushes the button row onto a second line.
+
 ## 1.33.29 — 12.12.2026
 
 The ⋮ button moved to the end of the top bar, right before ✕ in the popup.
