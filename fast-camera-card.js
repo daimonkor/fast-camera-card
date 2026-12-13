@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.33.29';
+const FCC_VERSION = '1.34.0';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -9,7 +9,7 @@ const CODECS = () => ['avc1.640029','avc1.64002A','avc1.640033','hvc1.1.6.L153.B
 
 const I18N = {
   en: { close: 'Close', mute: 'Sound', media: 'Events', exp: 'Expand (HD)', full: 'Fullscreen (HD)', live: 'Back to live', reload: 'Refresh', toEvents: 'Back to events',
-        events: 'Events', sec: 's', evCnt: 'tap to hide / show on the timeline', pause: 'Pause', play: 'Play', recLoad: 'Loading recording', noRec: 'No recording here', noRecAfter: 'No recording after', hdSlow: 'The original is too heavy for this connection — showing SD (the quality button brings it back)', qPrep: '{q} is loading — the current quality plays meanwhile', stFindR: 'The camera is looking for the recording on its card…', stFind: 'Looking up the recording…', stSendR: 'The camera is sending the video', stSend: 'Downloading the video', stEnc: 'Compressing for a slow connection', kbs: 'KB/s', jump: 'no recording until', live: 'LIVE', now: 'now', back10: 'Back 10 s', fwd10: 'Forward 10 s', win: { 3600: '1 h', 21600: '6 h', 86400: '24 h' }, um: 'min', uh: 'h', ud: 'd', today: 'Today', day: 'Day', noSignal: 'No signal', retry: 'Retry', reconn: 'Reconnecting in {n} s…', conn: 'Connecting…', snap: 'Save photo', pip: 'Picture in picture', pipHint: 'Go to the home screen — the video stays in a mini window', tapAgain: 'tap again to confirm', pipHttp: 'Quality and buttons in this window need Home Assistant over https', more: 'More', saved: 'Photo saved', snapErr: 'Could not take the photo', rec: 'Record video', recStop: 'Stop and save the video', recNA: 'This browser cannot record video', recErr: 'Could not record the video', recSaved: 'Video saved', recMax: 'Recording stopped at {m} min — saving', recWait: 'Wait for the picture, then record', ed_show_record: 'Record button', dzoom: 'Zoom', quality: 'Quality', qauto: 'Auto', qorig: 'Original', qorigS: 'Orig.', recQ: 'Recording quality: Auto (by the connection) · Original (full quality, may wait) · SD (light stream)', collapse: 'Collapse', zin: 'Optical zoom in', zout: 'Optical zoom out', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) or "sd" (a stream) in the card config', haOnly: 'backend: ha (no Frigate) — sd / hd can only be camera entities; go2rtc stream names and URLs need the Frigate integration', noFrigate: 'The Frigate integration is not installed', light: 'Floodlight', lightOn: 'Turn the floodlight on?', lightOff: 'Turn the floodlight off?', yesOn: 'Turn on', yesOff: 'Turn off', cancel: 'Cancel', lightNA: 'Floodlight unavailable', talk: 'Talk (microphone)', talkOn: 'Microphone on — the camera speaker plays your voice', talkHttps: 'The microphone works only over HTTPS — open Home Assistant via https://', talkDenied: 'No access to the microphone — allow it in the browser / app settings', talkNA: 'This camera has no two-way audio (no speaker backchannel)', talkErr: 'Two-way audio failed', talkHint: 'pick another talk source in controls (a go2rtc stream or camera that has one)', edh_talk: 'empty = this card\'s live stream; a go2rtc stream name (Frigate) or a camera entity with a speaker backchannel; false = no microphone button', talkStop: 'Stop talking', vol: 'Speaker volume', bright: 'Brightness', k_person: 'Person', k_vehicle: 'Vehicle', k_animal: 'Animal', k_audio: 'Sound', k_motion: 'Motion', k_other: 'Other', k_known: 'Known', evGo: 'Event', opened: 'Opened', siren: 'Siren', sirenOn: 'Turn the siren on?', sirenOff: 'Turn the siren off?', sirenNA: 'Siren unavailable', sirVol: 'Siren volume', noReolink: 'The Reolink integration is not installed', noReolinkCam: 'This camera has no Reolink recordings (is it a Reolink integration camera?)', noFrigateHint: 'Use backend: ha with camera entities (an RTSP URL can be added as a camera with the Generic Camera integration)',
+        events: 'Events', zin: 'Zoom in the timeline', zout: 'Zoom out the timeline', sec: 's', evCnt: 'tap to hide / show on the timeline', pause: 'Pause', play: 'Play', recLoad: 'Loading recording', noRec: 'No recording here', noRecAfter: 'No recording after', hdSlow: 'The original is too heavy for this connection — showing SD (the quality button brings it back)', qPrep: '{q} is loading — the current quality plays meanwhile', stFindR: 'The camera is looking for the recording on its card…', stFind: 'Looking up the recording…', stSendR: 'The camera is sending the video', stSend: 'Downloading the video', stEnc: 'Compressing for a slow connection', kbs: 'KB/s', jump: 'no recording until', live: 'LIVE', now: 'now', back10: 'Back 10 s', fwd10: 'Forward 10 s', win: { 3600: '1 h', 21600: '6 h', 86400: '24 h' }, um: 'min', uh: 'h', ud: 'd', today: 'Today', day: 'Day', noSignal: 'No signal', retry: 'Retry', reconn: 'Reconnecting in {n} s…', conn: 'Connecting…', snap: 'Save photo', pip: 'Picture in picture', pipHint: 'Go to the home screen — the video stays in a mini window', tapAgain: 'tap again to confirm', pipHttp: 'Quality and buttons in this window need Home Assistant over https', more: 'More', saved: 'Photo saved', snapErr: 'Could not take the photo', rec: 'Record video', recStop: 'Stop and save the video', recNA: 'This browser cannot record video', recErr: 'Could not record the video', recSaved: 'Video saved', recMax: 'Recording stopped at {m} min — saving', recWait: 'Wait for the picture, then record', ed_show_record: 'Record button', dzoom: 'Zoom', quality: 'Quality', qauto: 'Auto', qorig: 'Original', qorigS: 'Orig.', recQ: 'Recording quality: Auto (by the connection) · Original (full quality, may wait) · SD (light stream)', collapse: 'Collapse', zin: 'Optical zoom in', zout: 'Optical zoom out', loading: 'Loading…', noHass: 'No connection to Home Assistant', none: 'No events', error: 'Error', noEntity: 'Set "entity" (a camera entity) or "sd" (a stream) in the card config', haOnly: 'backend: ha (no Frigate) — sd / hd can only be camera entities; go2rtc stream names and URLs need the Frigate integration', noFrigate: 'The Frigate integration is not installed', light: 'Floodlight', lightOn: 'Turn the floodlight on?', lightOff: 'Turn the floodlight off?', yesOn: 'Turn on', yesOff: 'Turn off', cancel: 'Cancel', lightNA: 'Floodlight unavailable', talk: 'Talk (microphone)', talkOn: 'Microphone on — the camera speaker plays your voice', talkHttps: 'The microphone works only over HTTPS — open Home Assistant via https://', talkDenied: 'No access to the microphone — allow it in the browser / app settings', talkNA: 'This camera has no two-way audio (no speaker backchannel)', talkErr: 'Two-way audio failed', talkHint: 'pick another talk source in controls (a go2rtc stream or camera that has one)', edh_talk: 'empty = this card\'s live stream; a go2rtc stream name (Frigate) or a camera entity with a speaker backchannel; false = no microphone button', talkStop: 'Stop talking', vol: 'Speaker volume', bright: 'Brightness', k_person: 'Person', k_vehicle: 'Vehicle', k_animal: 'Animal', k_audio: 'Sound', k_motion: 'Motion', k_other: 'Other', k_known: 'Known', evGo: 'Event', opened: 'Opened', siren: 'Siren', sirenOn: 'Turn the siren on?', sirenOff: 'Turn the siren off?', sirenNA: 'Siren unavailable', sirVol: 'Siren volume', noReolink: 'The Reolink integration is not installed', noReolinkCam: 'This camera has no Reolink recordings (is it a Reolink integration camera?)', noFrigateHint: 'Use backend: ha with camera entities (an RTSP URL can be added as a camera with the Generic Camera integration)',
         ed_backend: 'Recorder (engine)', o_frigate: 'Frigate', o_reolink: 'Reolink (SD card / NVR)', o_ha: 'None — live only', edh_backend_auto: 'auto now: ',
         ed_entity: 'Camera entity', ed_title: 'Title', ed_sd: 'SD source (tile)', ed_hd: 'HD source (opened)', ed_quality: 'Default quality', ed_slow_link: 'Auto: drop to SD on a slow link',
         ed_snapshot: 'Still picture before video', ed_snapshot_height: 'Still picture height, px (0 = full)', ed_sd_mode: 'SD transport (camera entity)', ed_hd_mode: 'HD transport (camera entity)',
@@ -27,7 +27,7 @@ const I18N = {
         ed_c_entity: 'Entity', ed_c_source: 'Speak to (stream or camera)', ed_c_level: 'Slider', ed_c_level_from: 'Brightness before turning on, from', ed_c_confirm: 'Ask first', ed_c_duration: 'Switch off after, s (0 = never)', ed_c_place: 'Where', ed_c_name: 'Name', ed_c_icon: 'Icon', ed_c_action: 'Tap does',
         edh_c_level: 'brightness / volume / position — its own, or another entity (number, media_player)' },
   ru: { close: 'Закрыть', mute: 'Звук', media: 'События', exp: 'Развернуть (HD)', full: 'На весь экран (HD)', live: 'Назад к live', reload: 'Обновить', toEvents: 'К событиям',
-        events: 'События', sec: 'с', evCnt: 'тап скрывает / показывает на таймлайне', pause: 'Пауза', play: 'Воспроизвести', recLoad: 'Загрузка записи', noRec: 'Здесь нет записи', noRecAfter: 'Нет записи после', hdSlow: 'Оригинал не тянет эту связь — показываю SD (кнопка качества вернёт оригинал)', qPrep: '{q} загружается — пока играет текущее качество', stFindR: 'Камера ищет запись на карте…', stFind: 'Ищу запись…', stSendR: 'Камера отдаёт видео', stSend: 'Загрузка видео', stEnc: 'Сжимаю для медленной связи', kbs: 'КБ/с', jump: 'нет записи до', live: 'LIVE', now: 'сейчас', back10: 'Назад 10 с', fwd10: 'Вперёд 10 с', win: { 3600: '1 ч', 21600: '6 ч', 86400: '24 ч' }, um: 'мин', uh: 'ч', ud: 'д', today: 'Сегодня', day: 'День', noSignal: 'Нет сигнала', retry: 'Повторить', reconn: 'Переподключение через {n} с…', conn: 'Подключение…', snap: 'Сохранить фото', pip: 'Картинка в картинке', pipHint: 'Сверните приложение (Домой) — видео останется в мини-окне', tapAgain: 'нажмите ещё раз для подтверждения', pipHttp: 'Качество и кнопки в окне доступны, только если HA открыт по https', more: 'Ещё', saved: 'Фото сохранено', snapErr: 'Не удалось сделать фото', rec: 'Записать видео', recStop: 'Остановить и сохранить видео', recNA: 'Этот браузер не умеет записывать видео', recErr: 'Не удалось записать видео', recSaved: 'Видео сохранено', recMax: 'Запись остановлена на {m} мин — сохраняю', recWait: 'Дождитесь картинки и включите запись', ed_show_record: 'Кнопка записи', dzoom: 'Зум', quality: 'Качество', qauto: 'Авто', qorig: 'Оригинал', qorigS: 'Ориг.', recQ: 'Качество записи: Авто (по связи) · Оригинал (полное качество, можно подождать) · SD (лёгкий поток)', collapse: 'Свернуть', zin: 'Приблизить (объектив)', zout: 'Отдалить (объектив)', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) или "sd" (поток) в настройках карточки', haOnly: 'backend: ha (без Frigate) — в sd / hd можно указывать только камеры; имена потоков go2rtc и адреса идут через интеграцию Frigate', noFrigate: 'Интеграция Frigate не установлена', light: 'Прожектор', lightOn: 'Включить прожектор?', lightOff: 'Выключить прожектор?', yesOn: 'Включить', yesOff: 'Выключить', cancel: 'Отмена', lightNA: 'Прожектор недоступен', talk: 'Говорить (микрофон)', talkOn: 'Микрофон включён — камера воспроизводит ваш голос', talkHttps: 'Микрофон работает только по HTTPS — откройте Home Assistant через https://', talkDenied: 'Нет доступа к микрофону — разрешите его в настройках браузера / приложения', talkNA: 'У этой камеры нет двустороннего звука (нет обратного аудиоканала)', talkErr: 'Не удалось включить двусторонний звук', talkHint: 'выберите в controls другой источник звука (поток go2rtc или камеру, где он есть)', edh_talk: 'пусто = живой поток этой карточки; имя потока go2rtc (Frigate) или камера с обратным аудиоканалом; false = без кнопки микрофона', talkStop: 'Выключить микрофон', vol: 'Громкость динамика', bright: 'Яркость', k_person: 'Человек', k_vehicle: 'Транспорт', k_animal: 'Животное', k_audio: 'Звук', k_motion: 'Движение', k_other: 'Другое', k_known: 'Свои', evGo: 'Событие', opened: 'Открыто', siren: 'Сирена', sirenOn: 'Включить сирену?', sirenOff: 'Выключить сирену?', sirenNA: 'Сирена недоступна', sirVol: 'Громкость сирены', noReolink: 'Интеграция Reolink не установлена', noReolinkCam: 'У этой камеры нет записей Reolink (это камера интеграции Reolink?)', noFrigateHint: 'Используйте backend: ha и камеры HA (RTSP-адрес можно добавить камерой через интеграцию Generic Camera)',
+        events: 'События', zin: 'Приблизить таймлайн', zout: 'Отдалить таймлайн', sec: 'с', evCnt: 'тап скрывает / показывает на таймлайне', pause: 'Пауза', play: 'Воспроизвести', recLoad: 'Загрузка записи', noRec: 'Здесь нет записи', noRecAfter: 'Нет записи после', hdSlow: 'Оригинал не тянет эту связь — показываю SD (кнопка качества вернёт оригинал)', qPrep: '{q} загружается — пока играет текущее качество', stFindR: 'Камера ищет запись на карте…', stFind: 'Ищу запись…', stSendR: 'Камера отдаёт видео', stSend: 'Загрузка видео', stEnc: 'Сжимаю для медленной связи', kbs: 'КБ/с', jump: 'нет записи до', live: 'LIVE', now: 'сейчас', back10: 'Назад 10 с', fwd10: 'Вперёд 10 с', win: { 3600: '1 ч', 21600: '6 ч', 86400: '24 ч' }, um: 'мин', uh: 'ч', ud: 'д', today: 'Сегодня', day: 'День', noSignal: 'Нет сигнала', retry: 'Повторить', reconn: 'Переподключение через {n} с…', conn: 'Подключение…', snap: 'Сохранить фото', pip: 'Картинка в картинке', pipHint: 'Сверните приложение (Домой) — видео останется в мини-окне', tapAgain: 'нажмите ещё раз для подтверждения', pipHttp: 'Качество и кнопки в окне доступны, только если HA открыт по https', more: 'Ещё', saved: 'Фото сохранено', snapErr: 'Не удалось сделать фото', rec: 'Записать видео', recStop: 'Остановить и сохранить видео', recNA: 'Этот браузер не умеет записывать видео', recErr: 'Не удалось записать видео', recSaved: 'Видео сохранено', recMax: 'Запись остановлена на {m} мин — сохраняю', recWait: 'Дождитесь картинки и включите запись', ed_show_record: 'Кнопка записи', dzoom: 'Зум', quality: 'Качество', qauto: 'Авто', qorig: 'Оригинал', qorigS: 'Ориг.', recQ: 'Качество записи: Авто (по связи) · Оригинал (полное качество, можно подождать) · SD (лёгкий поток)', collapse: 'Свернуть', zin: 'Приблизить (объектив)', zout: 'Отдалить (объектив)', loading: 'Загрузка…', noHass: 'Нет связи с Home Assistant', none: 'Событий нет', error: 'Ошибка', noEntity: 'Укажите "entity" (камеру) или "sd" (поток) в настройках карточки', haOnly: 'backend: ha (без Frigate) — в sd / hd можно указывать только камеры; имена потоков go2rtc и адреса идут через интеграцию Frigate', noFrigate: 'Интеграция Frigate не установлена', light: 'Прожектор', lightOn: 'Включить прожектор?', lightOff: 'Выключить прожектор?', yesOn: 'Включить', yesOff: 'Выключить', cancel: 'Отмена', lightNA: 'Прожектор недоступен', talk: 'Говорить (микрофон)', talkOn: 'Микрофон включён — камера воспроизводит ваш голос', talkHttps: 'Микрофон работает только по HTTPS — откройте Home Assistant через https://', talkDenied: 'Нет доступа к микрофону — разрешите его в настройках браузера / приложения', talkNA: 'У этой камеры нет двустороннего звука (нет обратного аудиоканала)', talkErr: 'Не удалось включить двусторонний звук', talkHint: 'выберите в controls другой источник звука (поток go2rtc или камеру, где он есть)', edh_talk: 'пусто = живой поток этой карточки; имя потока go2rtc (Frigate) или камера с обратным аудиоканалом; false = без кнопки микрофона', talkStop: 'Выключить микрофон', vol: 'Громкость динамика', bright: 'Яркость', k_person: 'Человек', k_vehicle: 'Транспорт', k_animal: 'Животное', k_audio: 'Звук', k_motion: 'Движение', k_other: 'Другое', k_known: 'Свои', evGo: 'Событие', opened: 'Открыто', siren: 'Сирена', sirenOn: 'Включить сирену?', sirenOff: 'Выключить сирену?', sirenNA: 'Сирена недоступна', sirVol: 'Громкость сирены', noReolink: 'Интеграция Reolink не установлена', noReolinkCam: 'У этой камеры нет записей Reolink (это камера интеграции Reolink?)', noFrigateHint: 'Используйте backend: ha и камеры HA (RTSP-адрес можно добавить камерой через интеграцию Generic Camera)',
         ed_backend: 'Запись (движок)', o_frigate: 'Frigate', o_reolink: 'Reolink (SD-карта / NVR)', o_ha: 'Нет — только живое видео', edh_backend_auto: 'авто сейчас: ',
         ed_entity: 'Камера', ed_title: 'Название', ed_sd: 'SD-источник (плитка)', ed_hd: 'HD-источник (развёрнуто)', ed_quality: 'Качество по умолчанию', ed_slow_link: 'Авто: переходить на SD при слабой связи',
         ed_snapshot: 'Снимок до видео', ed_snapshot_height: 'Высота снимка, px (0 = полный)', ed_sd_mode: 'Транспорт SD (для сущности камеры)', ed_hd_mode: 'Транспорт HD (для сущности камеры)',
@@ -45,7 +45,7 @@ const I18N = {
         ed_c_entity: 'Сущность', ed_c_source: 'Куда говорить (поток или камера)', ed_c_level: 'Ползунок', ed_c_level_from: 'Яркость до включения брать из', ed_c_confirm: 'Спрашивать', ed_c_duration: 'Выключить через, с (0 = нет)', ed_c_place: 'Где', ed_c_name: 'Название', ed_c_icon: 'Иконка', ed_c_action: 'Тап делает',
         edh_c_level: 'яркость / громкость / положение — своя или другой сущности (number, media_player)' },
   uk: { close: 'Закрити', mute: 'Звук', media: 'Події', exp: 'Розгорнути (HD)', full: 'На весь екран (HD)', live: 'Назад до live', reload: 'Оновити', toEvents: 'До подій',
-        events: 'Події', sec: 'с', evCnt: 'тап ховає / показує на таймлайні', pause: 'Пауза', play: 'Відтворити', recLoad: 'Завантаження запису', noRec: 'Тут немає запису', noRecAfter: 'Немає запису після', hdSlow: 'Оригінал не тягне цю мережу — показую SD (кнопка якості поверне оригінал)', qPrep: '{q} завантажується — поки грає поточна якість', stFindR: 'Камера шукає запис на карті…', stFind: 'Шукаю запис…', stSendR: 'Камера віддає відео', stSend: 'Завантаження відео', stEnc: 'Стискаю для повільної мережі', kbs: 'КБ/с', jump: 'немає запису до', live: 'LIVE', now: 'зараз', back10: 'Назад 10 с', fwd10: 'Вперед 10 с', win: { 3600: '1 год', 21600: '6 год', 86400: '24 год' }, um: 'хв', uh: 'год', ud: 'д', today: 'Сьогодні', day: 'День', noSignal: 'Немає сигналу', retry: 'Повторити', reconn: 'Перепідключення через {n} с…', conn: 'Підключення…', snap: 'Зберегти фото', pip: 'Картинка в картинці', pipHint: 'Згорніть застосунок (Додому) — відео лишиться в міні-вікні', tapAgain: 'натисніть ще раз для підтвердження', pipHttp: 'Якість і кнопки у вікні доступні, лише якщо HA відкрито через https', more: 'Ще', saved: 'Фото збережено', snapErr: 'Не вдалося зробити фото', rec: 'Записати відео', recStop: 'Зупинити й зберегти відео', recNA: 'Цей браузер не вміє записувати відео', recErr: 'Не вдалося записати відео', recSaved: 'Відео збережено', recMax: 'Запис зупинено на {m} хв — зберігаю', recWait: 'Дочекайтеся картинки й увімкніть запис', ed_show_record: 'Кнопка запису', dzoom: 'Зум', quality: 'Якість', qauto: 'Авто', qorig: 'Оригінал', qorigS: 'Ориг.', recQ: 'Якість запису: Авто (за мережею) · Оригінал (повна якість, можна почекати) · SD (легкий потік)', collapse: 'Згорнути', zin: 'Наблизити (об’єктив)', zout: 'Віддалити (об’єктив)', loading: 'Завантаження…', noHass: 'Немає зв’язку з Home Assistant', none: 'Подій немає', error: 'Помилка', noEntity: 'Вкажіть "entity" (камеру) або "sd" (потік) у налаштуваннях картки', haOnly: 'backend: ha (без Frigate) — у sd / hd можна вказувати лише камери; імена потоків go2rtc і адреси йдуть через інтеграцію Frigate', noFrigate: 'Інтеграцію Frigate не встановлено', light: 'Прожектор', lightOn: 'Увімкнути прожектор?', lightOff: 'Вимкнути прожектор?', yesOn: 'Увімкнути', yesOff: 'Вимкнути', cancel: 'Скасувати', lightNA: 'Прожектор недоступний', talk: 'Говорити (мікрофон)', talkOn: 'Мікрофон увімкнено — камера відтворює ваш голос', talkHttps: 'Мікрофон працює лише через HTTPS — відкрийте Home Assistant через https://', talkDenied: 'Немає доступу до мікрофона — дозвольте його в налаштуваннях браузера / застосунку', talkNA: 'У цієї камери немає двостороннього звуку (немає зворотного аудіоканалу)', talkErr: 'Не вдалося увімкнути двосторонній звук', talkHint: 'оберіть у controls інше джерело звуку (потік go2rtc або камеру, де він є)', edh_talk: 'порожньо = живий потік цієї картки; ім’я потоку go2rtc (Frigate) або камера зі зворотним аудіоканалом; false = без кнопки мікрофона', talkStop: 'Вимкнути мікрофон', vol: 'Гучність динаміка', bright: 'Яскравість', k_person: 'Людина', k_vehicle: 'Транспорт', k_animal: 'Тварина', k_audio: 'Звук', k_motion: 'Рух', k_other: 'Інше', k_known: 'Свої', evGo: 'Подія', opened: 'Відкрито', siren: 'Сирена', sirenOn: 'Увімкнути сирену?', sirenOff: 'Вимкнути сирену?', sirenNA: 'Сирена недоступна', sirVol: 'Гучність сирени', noReolink: 'Інтеграцію Reolink не встановлено', noReolinkCam: 'У цієї камери немає записів Reolink (це камера інтеграції Reolink?)', noFrigateHint: 'Використовуйте backend: ha і камери HA (RTSP-адресу можна додати камерою через інтеграцію Generic Camera)',
+        events: 'Події', zin: 'Наблизити таймлайн', zout: 'Віддалити таймлайн', sec: 'с', evCnt: 'тап ховає / показує на таймлайні', pause: 'Пауза', play: 'Відтворити', recLoad: 'Завантаження запису', noRec: 'Тут немає запису', noRecAfter: 'Немає запису після', hdSlow: 'Оригінал не тягне цю мережу — показую SD (кнопка якості поверне оригінал)', qPrep: '{q} завантажується — поки грає поточна якість', stFindR: 'Камера шукає запис на карті…', stFind: 'Шукаю запис…', stSendR: 'Камера віддає відео', stSend: 'Завантаження відео', stEnc: 'Стискаю для повільної мережі', kbs: 'КБ/с', jump: 'немає запису до', live: 'LIVE', now: 'зараз', back10: 'Назад 10 с', fwd10: 'Вперед 10 с', win: { 3600: '1 год', 21600: '6 год', 86400: '24 год' }, um: 'хв', uh: 'год', ud: 'д', today: 'Сьогодні', day: 'День', noSignal: 'Немає сигналу', retry: 'Повторити', reconn: 'Перепідключення через {n} с…', conn: 'Підключення…', snap: 'Зберегти фото', pip: 'Картинка в картинці', pipHint: 'Згорніть застосунок (Додому) — відео лишиться в міні-вікні', tapAgain: 'натисніть ще раз для підтвердження', pipHttp: 'Якість і кнопки у вікні доступні, лише якщо HA відкрито через https', more: 'Ще', saved: 'Фото збережено', snapErr: 'Не вдалося зробити фото', rec: 'Записати відео', recStop: 'Зупинити й зберегти відео', recNA: 'Цей браузер не вміє записувати відео', recErr: 'Не вдалося записати відео', recSaved: 'Відео збережено', recMax: 'Запис зупинено на {m} хв — зберігаю', recWait: 'Дочекайтеся картинки й увімкніть запис', ed_show_record: 'Кнопка запису', dzoom: 'Зум', quality: 'Якість', qauto: 'Авто', qorig: 'Оригінал', qorigS: 'Ориг.', recQ: 'Якість запису: Авто (за мережею) · Оригінал (повна якість, можна почекати) · SD (легкий потік)', collapse: 'Згорнути', zin: 'Наблизити (об’єктив)', zout: 'Віддалити (об’єктив)', loading: 'Завантаження…', noHass: 'Немає зв’язку з Home Assistant', none: 'Подій немає', error: 'Помилка', noEntity: 'Вкажіть "entity" (камеру) або "sd" (потік) у налаштуваннях картки', haOnly: 'backend: ha (без Frigate) — у sd / hd можна вказувати лише камери; імена потоків go2rtc і адреси йдуть через інтеграцію Frigate', noFrigate: 'Інтеграцію Frigate не встановлено', light: 'Прожектор', lightOn: 'Увімкнути прожектор?', lightOff: 'Вимкнути прожектор?', yesOn: 'Увімкнути', yesOff: 'Вимкнути', cancel: 'Скасувати', lightNA: 'Прожектор недоступний', talk: 'Говорити (мікрофон)', talkOn: 'Мікрофон увімкнено — камера відтворює ваш голос', talkHttps: 'Мікрофон працює лише через HTTPS — відкрийте Home Assistant через https://', talkDenied: 'Немає доступу до мікрофона — дозвольте його в налаштуваннях браузера / застосунку', talkNA: 'У цієї камери немає двостороннього звуку (немає зворотного аудіоканалу)', talkErr: 'Не вдалося увімкнути двосторонній звук', talkHint: 'оберіть у controls інше джерело звуку (потік go2rtc або камеру, де він є)', edh_talk: 'порожньо = живий потік цієї картки; ім’я потоку go2rtc (Frigate) або камера зі зворотним аудіоканалом; false = без кнопки мікрофона', talkStop: 'Вимкнути мікрофон', vol: 'Гучність динаміка', bright: 'Яскравість', k_person: 'Людина', k_vehicle: 'Транспорт', k_animal: 'Тварина', k_audio: 'Звук', k_motion: 'Рух', k_other: 'Інше', k_known: 'Свої', evGo: 'Подія', opened: 'Відкрито', siren: 'Сирена', sirenOn: 'Увімкнути сирену?', sirenOff: 'Вимкнути сирену?', sirenNA: 'Сирена недоступна', sirVol: 'Гучність сирени', noReolink: 'Інтеграцію Reolink не встановлено', noReolinkCam: 'У цієї камери немає записів Reolink (це камера інтеграції Reolink?)', noFrigateHint: 'Використовуйте backend: ha і камери HA (RTSP-адресу можна додати камерою через інтеграцію Generic Camera)',
         ed_backend: 'Запис (рушій)', o_frigate: 'Frigate', o_reolink: 'Reolink (SD-карта / NVR)', o_ha: 'Немає — лише живе відео', edh_backend_auto: 'авто зараз: ',
         ed_entity: 'Камера', ed_title: 'Назва', ed_sd: 'SD-джерело (плитка)', ed_hd: 'HD-джерело (розгорнуто)', ed_quality: 'Якість за замовчуванням', ed_slow_link: 'Авто: переходити на SD у повільній мережі',
         ed_snapshot: 'Знімок до відео', ed_snapshot_height: 'Висота знімка, px (0 = повний)', ed_sd_mode: 'Транспорт SD (для сутності камери)', ed_hd_mode: 'Транспорт HD (для сутності камери)',
@@ -1067,20 +1067,24 @@ class FastCameraCard extends HTMLElement {
         .full:not(.norec):not(.notl) .ui::after{height:calc(var(--tlh,72px) + 44px + var(--gb))} }
       .tlb{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.tlb .sp{flex:1}
       .tld{display:flex;align-items:center;gap:6px;margin-left:auto}   /* narrow screens: ‹ date › and the window size wrap to a second line on the right */
+      /* … always below 820 px, not by what the row happens to hold: a row that wrapped when the speed / quality / time appeared made the panel
+         taller, and the popup (sized from picture + panel) jumped by a row's height */
+      .tlb{container-type:inline-size}@container (max-width:820px){.tld{flex-basis:100%;justify-content:flex-end}}
       .tlb button{height:32px;min-width:32px;padding:0 9px}
       .tlb .dn{min-width:26px;padding:0 2px}
 .tlb .pq{width:6.2em;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.tlb button:disabled{opacity:.35}
       input.dayp{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;bottom:0;right:60px}
       .box:not(.pb) [data-t=pp]{display:none}
+      .tlb [data-t=rate]{min-width:6.4em;white-space:nowrap}   /* "8× · 2×" (the link can't keep up) does not shift the row */
       .box:not(.pb) .tlb :is([data-t=fwd],[data-t=rate]){opacity:.35;pointer-events:none}   /* live: +10 s and the speed do nothing, shown disabled (−10 s works: it jumps into the recording) */
       .cpp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;padding:0;display:none;--mdc-icon-size:38px;z-index:1}
       .pb .ui.on .cpp{display:flex;pointer-events:auto}.pb.wait .cpp{display:none}
       .tlb .lv{background:#000a;letter-spacing:.5px}.tlb .lv::before{content:'';width:7px;height:7px;border-radius:50%;background:#888;margin-right:6px}
       .box:not(.pb) .tlb .lv{background:#e53935d9}.box:not(.pb) .tlb .lv::before{background:#fff;animation:fcc-blink 1.6s infinite}
-      .tlt{color:#fff;font:600 13px Roboto,sans-serif;text-shadow:0 1px 3px #000;border-radius:16px;padding:7px 6px;font-variant-numeric:tabular-nums;white-space:nowrap}.tlt:empty{display:none}
+      .tlt{color:#fff;font:600 13px Roboto,sans-serif;text-shadow:0 1px 3px #000;border-radius:16px;padding:7px 6px;font-variant-numeric:tabular-nums;white-space:nowrap;flex:1 1 0;min-width:5.4em;overflow:hidden;text-overflow:ellipsis}.tlt:empty{visibility:hidden}
+      /* the playing time keeps one place in the row, with or without a date: a row that wrapped / unwrapped as it changed made the panel (and the popup) jump */
       .tlb button{white-space:nowrap}
-      .tlt:empty{display:none}
-      .trk{position:relative;height:36px;border-radius:8px;background:#0b0f14eb;overflow:hidden;touch-action:none;cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff33,0 1px 6px #0009}
+      .trk{position:relative;height:36px;border-radius:8px;background:#0b0f14eb;overflow:hidden;touch-action:none;cursor:grab;box-shadow:inset 0 0 0 1px #ffffff33,0 1px 6px #0009}
       .trk.tlld::after{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(100deg,transparent 20%,#ffffff1f 45%,#90caf947 50%,#ffffff1f 55%,transparent 80%);background-size:250% 100%;animation:fcc-tlld 1.2s ease-in-out infinite}
       .trk.tlld .rec>i{opacity:.55;transition:opacity .2s}
       @keyframes fcc-tlld{from{background-position:130% 0}to{background-position:-30% 0}}
@@ -1089,11 +1093,13 @@ class FastCameraCard extends HTMLElement {
       .trk .evs>i.person{background:#ff9800}.trk .evs>i.car,.trk .evs>i.vehicle{background:#4caf50}.trk .evs>i.dog,.trk .evs>i.cat,.trk .evs>i.animal,.trk .evs>i.pet{background:#ab47bc}
       .trk .tks>i{position:absolute;bottom:1px;transform:translateX(-50%);color:#ffffffeb;font:600 11px Roboto,sans-serif;font-style:normal;white-space:nowrap;text-shadow:0 1px 2px #000}
       .trk .tks>b{position:absolute;top:0;bottom:0;width:1px;background:#ffffff26}
+      .trk>:is(.rec,.evs,.tks){position:absolute;inset:0;contain:strict;pointer-events:none}   /* each layer lays out on its own: a redraw of the marks does not re-lay the panel */
       .trk .ph{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#ffeb3b;box-shadow:0 0 0 1px #000a,0 0 8px #ffeb3b;right:0}
       .box:not(.pb) .trk .ph{background:#e53935;box-shadow:0 0 6px #e53935}
       .trk .hv{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #000a;display:none}
       .trk .hv span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%)}
-      .trk.drag .hv{display:block}
+      .trk .mag{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#ffd54f;box-shadow:0 0 10px #ffd54f;display:none;pointer-events:none;z-index:2}.trk.drag .hv{display:block}.trk.drag{cursor:grabbing}
+      .trk .rec>b.fut{position:absolute;top:0;bottom:0;right:0;background:repeating-linear-gradient(135deg,#ffffff0d 0 4px,transparent 4px 9px)}
       video.pbv{z-index:2}.pb video.pbv{opacity:1}video.pbq{z-index:0;opacity:0!important;pointer-events:none}.pbold{z-index:1;opacity:1!important;pointer-events:none}.pbv.pbnew{opacity:0!important}   /* pbq = the next recording, loaded in the background */
       @keyframes fcc-blink{50%{opacity:.25}}   /* ptz / ptz_zoom: auto | true | false */
       .gal,.view{position:absolute;inset:0;z-index:5;background:#000;display:none;flex-direction:column}
@@ -1145,15 +1151,15 @@ class FastCameraCard extends HTMLElement {
       :is(.exp,.zoom) .tlb button:not(.lv):hover{background:rgba(127,127,127,.16)}:is(.exp,.zoom) .tlb button:not(.lv):active{background:rgba(127,127,127,.26)}
       :is(.exp,.zoom) .tlb .lv{height:32px;padding:0 12px;margin-right:4px;font-size:12px}.pb:is(.exp,.zoom) .tlb .lv{background:var(--secondary-background-color,#2c2c2e);color:var(--primary-text-color,#fff)}
       :is(.exp,.zoom) .tlt{color:var(--primary-text-color,#fff);text-shadow:none}
-      :is(.exp,.zoom) .trk{height:44px;border-radius:10px;background:color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent);box-shadow:none}
-      :is(.exp,.zoom) .trk .rec>i{bottom:16px;background:color-mix(in srgb,var(--primary-color,#03a9f4) 38%,transparent);box-shadow:inset 0 -2px 0 var(--primary-color,#03a9f4)}
-      :is(.exp,.zoom) .trk .tks>i{color:var(--secondary-text-color,#9e9e9e);text-shadow:none;font-weight:500}
+      :is(.exp,.zoom) .trk{height:52px;border-radius:10px;background:color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent);box-shadow:none}
+      :is(.exp,.zoom) .trk .rec>i{bottom:22px;background:color-mix(in srgb,var(--primary-color,#03a9f4) 38%,transparent);box-shadow:inset 0 -2px 0 var(--primary-color,#03a9f4)}
+      :is(.exp,.zoom) .trk .tks>i{color:var(--primary-text-color,#e1e1e1);opacity:.8;text-shadow:none;font-weight:500;font-size:13px;bottom:3px}   /* a clear gap under the recording bar */@media (min-width:900px) and (pointer:fine){:is(.exp,.zoom) .trk .tks>i{font-size:14px}}
       :is(.exp,.zoom) .trk .tks>b{background:var(--divider-color,rgba(255,255,255,.1))}
       :is(.exp,.zoom) .trk .evs>i{top:5px;height:18px;width:5px;margin-left:-2.5px;border-radius:3px;box-shadow:none}
       /* event colours (marks + legend) */
       .trk .evs>i.k-person,.lgd .k-person i{background:#ff9800}.trk .evs>i.k-vehicle,.lgd .k-vehicle i{background:#43a047}.trk .evs>i.k-animal,.lgd .k-animal i{background:#ab47bc}
       .trk .evs>i.k-audio,.lgd .k-audio i{background:#29b6f6}.trk .evs>i.k-motion,.lgd .k-motion i{background:#90a4ae}.trk .evs>i.k-other,.lgd .k-other i{background:#ec407a}.trk .evs>i.k-known,.lgd .k-known i{background:#fff}
-      .lgd{display:none;flex-wrap:wrap;gap:4px 6px;align-items:center}.lgd.on{display:flex}
+      .lgd{display:none;flex-wrap:wrap;gap:4px 6px;align-items:center;min-height:28px}.lgd.on{display:flex}:is(.exp,.zoom):not(.noevents) .lgd:not(.on){display:flex;visibility:hidden}   /* the open views keep the legend row even with no events in the window: no jump when they come and go */
       .lgd button{height:28px;min-width:0;padding:0 10px 0 8px;gap:6px;border-radius:14px;background:#ffffff1a;transition:opacity .15s;font:500 12px var(--ha-font-family-body,Roboto),sans-serif;filter:none}
       .lgd button.off{opacity:.45;background:transparent;text-decoration:line-through}.lgd button.off i{background:transparent!important;box-shadow:inset 0 0 0 2px currentColor}
       .lgd button i{width:10px;height:10px;border-radius:50%;flex:none}.lgd button b{font-weight:600;opacity:.7;font-variant-numeric:tabular-nums}
@@ -1194,7 +1200,7 @@ class FastCameraCard extends HTMLElement {
           <span></span><button data-ptz="move:down"><ha-icon icon="mdi:chevron-down"></ha-icon></button><span></span>
         </div>
         <div class="tl">
-          <div class="tlb"><button data-t="live" class="lv">${T('live')}</button><button data-t="pp" title="${T('pause')}"><ha-icon icon="mdi:pause"></ha-icon></button><button data-t="back" title="${T('back10')}"><ha-icon icon="mdi:rewind-10"></ha-icon></button><button data-t="fwd" title="${T('fwd10')}"><ha-icon icon="mdi:fast-forward-10"></ha-icon></button><button data-t="mute" title="${T('mute')}"><ha-icon icon="mdi:volume-off"></ha-icon></button><button data-t="rate">1×</button><button data-t="pq" class="pq" hidden></button><span class="tlt"></span><span class="sp"></span><span class="tld"><button data-t="dprev" class="dn" title="−1 ${T('ud')}"><ha-icon icon="mdi:chevron-left"></ha-icon></button><button data-t="day" title="${T('day')}">${T('today')}</button><button data-t="dnext" class="dn" title="+1 ${T('ud')}" disabled><ha-icon icon="mdi:chevron-right"></ha-icon></button><input class="dayp" type="date" tabindex="-1"><button data-t="win">${FastCameraCard.winLabel(this._win)}</button></span></div>
+          <div class="tlb"><button data-t="live" class="lv">${T('live')}</button><button data-t="pp" title="${T('pause')}"><ha-icon icon="mdi:pause"></ha-icon></button><button data-t="back" title="${T('back10')}"><ha-icon icon="mdi:rewind-10"></ha-icon></button><button data-t="fwd" title="${T('fwd10')}"><ha-icon icon="mdi:fast-forward-10"></ha-icon></button><button data-t="mute" title="${T('mute')}"><ha-icon icon="mdi:volume-off"></ha-icon></button><button data-t="rate">1×</button><button data-t="pq" class="pq" hidden></button><span class="tlt"></span><span class="sp"></span><span class="tld"><button data-t="dprev" class="dn" title="−1 ${T('ud')}"><ha-icon icon="mdi:chevron-left"></ha-icon></button><button data-t="day" title="${T('day')}">${T('today')}</button><button data-t="dnext" class="dn" title="+1 ${T('ud')}" disabled><ha-icon icon="mdi:chevron-right"></ha-icon></button><input class="dayp" type="date" tabindex="-1"><button data-t="zout" class="dn" title="${T('zout')}"><ha-icon icon="mdi:magnify-minus-outline"></ha-icon></button><button data-t="win">${FastCameraCard.winLabel(this._win)}</button><button data-t="zin" class="dn" title="${T('zin')}"><ha-icon icon="mdi:magnify-plus-outline"></ha-icon></button></span></div>
           <div class="trk"><div class="rec"></div><div class="evs"></div><div class="ph"></div><div class="hv"><span></span></div><div class="tks"></div></div><div class="lgd"></div>
         </div>
         <div class="oz">
@@ -1250,7 +1256,8 @@ class FastCameraCard extends HTMLElement {
     { const lg = $('.lgd'); ['pointerdown', 'pointerup', 'dblclick'].forEach(n => lg.addEventListener(n, e => e.stopPropagation()));
       lg.addEventListener('click', e => { e.stopPropagation(); const b = e.composedPath().find(x => x.dataset?.k); if (!b) return; const off = this._evOff();
         off.has(b.dataset.k) ? off.delete(b.dataset.k) : off.add(b.dataset.k); try { localStorage.setItem('fcc-evoff', JSON.stringify([...off])); } catch (_) {} this._tlDraw(); }); }
-    if (window.ResizeObserver) new ResizeObserver(() => { const h = $('.tl').offsetHeight; if (!h) return; const was = parseFloat(this.box.style.getPropertyValue('--tlh')); this.box.style.setProperty('--tlh', h + 'px'); if (this.mode === 'zoom' && Math.abs(was - h) > 1) this._refit?.(); }).observe($('.tl'));   /* zoom popup: the panel grew (legend chips, a wrapped row) → the window grows with it, the picture keeps its size, no side bands */
+    if (window.ResizeObserver) new ResizeObserver(() => { const h = $('.tl').offsetHeight; if (!h) return; const was = parseFloat(this.box.style.getPropertyValue('--tlh')); this.box.style.setProperty('--tlh', h + 'px'); if (this.mode === 'zoom' && Math.abs(was - h) > 1) this._refit?.(); }).observe($('.tl'));
+    if (window.ResizeObserver) new ResizeObserver(en => { this._trkW = en[0].contentRect.width || this._trkW; }).observe($('.trk'));   // the track width for drawing, without a forced layout per frame   /* zoom popup: the panel grew (legend chips, a wrapped row) → the window grows with it, the picture keeps its size, no side bands */
     { const d = $('input.dayp'); ['pointerdown', 'pointerup', 'click'].forEach(n => d.addEventListener(n, e => e.stopPropagation()));
       d.addEventListener('change', () => { if (!d.value) return; const [y, m, dd] = d.value.split('-').map(Number); this._pickDay(new Date(y, m - 1, dd, 12).getTime() / 1000); this._showUi(); }); }
     r.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); this._tlAct(b.dataset.t); this._showUi(); }));   // timeline buttons restart the hide timer, they do not pin the controls
@@ -1912,7 +1919,7 @@ class FastCameraCard extends HTMLElement {
     this._tinyChk();
     if (m === 'tile' && this._pb) this._goLive(true);
     if (m !== 'tile' && prev === 'tile') this._tlLoad();
-    if (m === 'tile') { this._qReset(); clearInterval(this._hdChk); clearInterval(this._tlIv); if (!this._wantHd()) this.hd?.stop(); /* HD in picture-in-picture keeps going */ this._st(); this._ld(); document.removeEventListener('keydown', this._esc || (() => {})); return; }
+    if (m === 'tile') { this._qReset(); clearInterval(this._hdChk); clearInterval(this._tlIv); clearInterval(this._tlSl); this._tlC = null; this._tlPend = 0; if (!this._wantHd()) this.hd?.stop(); /* HD in picture-in-picture keeps going */ this._st(); this._ld(); document.removeEventListener('keydown', this._esc || (() => {})); return; }
     this._esc = this._esc || (e => { if (e.key !== 'Escape') return; if (this.view.classList.contains('on')) this._closeView(); else if (this.gal.classList.contains('on')) this._closeMedia(); else this._setMode('tile'); }); document.addEventListener('keydown', this._esc);
     if (prev === 'tile' && !this.hd?.live) this._startHd();   // sub keeps playing until HD has a frame (forced HD is already on)
   }
@@ -1923,52 +1930,77 @@ class FastCameraCard extends HTMLElement {
   async _archLoad() { if (this._archFrom || this.c.archive_days > 0 || !this.eng?.caps.timeline) return;
     try { this._archFrom = await this.eng.archiveFrom() || null; } catch (_) {} }
   static winLabel(w) { return w < 3600 ? `${Math.round(w / 60)} ${T('um')}` : w < 86400 * 1.5 ? `${Math.round(w / 3600)} ${T('uh')}` : `${Math.round(w / 86400)} ${T('ud')}`; }
-  // pinch / wheel on the timeline: zoom the time window (10 min … the whole archive); data reloads after a short pause
-  _tlSpan() { const now = Date.now() / 1000; if (this._tlFix) { const [a, b] = this._tlFix; return [a, Math.min(b, now)]; } return [now - this._win, now]; }
-  // anchor = wall time that stays under the fingers (pinch centre); without it the window keeps its right edge
-  _tlZoom(w, anchor) { w = Math.max(600, Math.min(this._archSpan(), w)); const now = Date.now() / 1000, [f0, e0] = this._tlSpan(), w0 = e0 - f0;
-    if (anchor == null) anchor = e0;
-    let from = anchor - (anchor - f0) * w / w0, end = from + w;
-    if (end >= now - 5 || (!this._tlFix && anchor >= e0 - 1)) { this._tlFix = null; end = now; from = now - w; }   // reaches "now" → live window again
-    else { from = Math.max(from, now - this._archSpan() - 3600); this._tlFix = [from, from + w]; }
-    this._tlWin = w; this.shadowRoot.querySelector('[data-t=win]').textContent = FastCameraCard.winLabel(w); this._dayLabel();
-    if (this._tl) { this._tl.from = from; this._tl.now = Math.min(end, now); this._tlDraw(); } this.trk?.classList.add('tlld');   // the sweep until the new window's data is in
-    clearTimeout(this._tlZt); this._tlZt = setTimeout(() => this._tlLoad(), 350); }
+  // timeline like the Reolink app: the playhead is a fixed line in the CENTRE, the scale moves under it. The centre is the time on
+  // screen (the recording's frame, or now when live), or, while the user drags / flings / a tap glides, the time under the line (_tlC)
+  _tlCen() { return this._tlC ?? this._pbNow() ?? Date.now() / 1000; }
+  _tlSpan() { const c = this._tlCen(), w = this._win; return [c - w / 2, c + w / 2]; }
+  // pinch / wheel / − + : zoom the scale around the centre line (10 min … the whole archive); data reloads after a short pause
+  _tlZoom(w) { w = Math.max(600, Math.min(this._archSpan(), w)); this._tlWin = w;
+    this.shadowRoot.querySelector('[data-t=win]').textContent = FastCameraCard.winLabel(w); this._tlMove(); this.trk?.classList.add('tlld'); }   // the sweep until the new window's data is in
+  // the window follows the centre: redraw (once per frame) and load what is not loaded yet
+  _tlMove() { const tl = this._tl; if (!tl) return; const [a, b] = this._tlSpan(), w = b - a; if (Math.abs(tl.from - a) < 0.01 && Math.abs(tl.now - b) < 0.01) return;
+    tl.from = a; tl.now = b; this._tlDrawSoon(); this._dayLabel();
+    const h = tl.have, now = Date.now() / 1000; const f = this._tlFly, inFlight = f && Math.abs(f.w - w) <= 1 && a >= f.lf - 1 && Math.min(b, now) <= f.to + Math.max(1, w * 0.02);   /* a slow load that already covers this place is not restarted every second (live 6 h never finished) */
+    if (!inFlight && (!h || a < h[0] - 1 || Math.min(b, now) > h[1] + Math.max(1, w * 0.02) || Math.abs((h[3] || 0) - w) > 1)) { clearTimeout(this._tlZt); this._tlZt = setTimeout(() => this._tlLoad(), 300); } }
   async _tlLoad() {
     if (!this.eng?.caps.timeline || this.base || !this.c.show_timeline) return;
     this._archLoad(); if (!fccNativeHls(this.pbV)) loadHls().catch(() => {});   // the player is ready before the first tap
     this.eng.tcLevels?.().then(l => { this._tcLv = l; this._pqUi(); });
     clearInterval(this._tlIv); this._tlIv = setInterval(() => this._tlLoad(), 60000);
+    clearInterval(this._tlSl); this._tlSl = setInterval(() => this._tlFollow(), 1000);   // live: the scale moves with the clock
     const [from, now] = this._tlSpan(), k = this._tlKey = {}, tk = this.trk, o = this._tl;
     // a new window (1 h → 6 h …): what is known stays, re-scaled to it, under a light sweep until the new data is in (not on the minute refresh)
     const moved = !o || Math.abs((o.now - o.from) - (now - from)) > 1 || Math.abs(o.from - from) > 90;
     if (moved) { if (o) { o.from = from; o.now = now; this._tlDraw(); } tk?.classList.add('tlld'); }
-    let d = { ranges: [], events: [] }; try { d = await this.eng.timeline(from, now); } catch (e) { console.warn('fast-camera-card timeline', e); }
+    // half a window of margin on each side, so the moving scale does not reload at every step; nothing after now
+    const w = now - from, lf = from - w / 2, to = Math.min(Date.now() / 1000, now + w / 2);
+    this._tlFly = { lf, to, w, k };
+    let d = { ranges: [], events: [] }; try { d = await this.eng.timeline(lf, to); } catch (e) { console.warn('fast-camera-card timeline', e); }
+    if (this._tlFly?.k === k) this._tlFly = null;
     if (this._tlKey !== k) return; tk?.classList.remove('tlld');
     const rec = d.ranges || [], kn = this._subKnown(), ev = (d.events || []).map(e => kn(e) ? { ...e, kind: 'known' } : e);   // known objects: own colour + legend chip (can be switched off there)
     const ranges = []; for (const g of rec.slice().sort((a, b) => a[0] - b[0])) {
       const l = ranges[ranges.length - 1]; if (l && g[0] - l[1] < Math.max(3, this._win / 600)) l[1] = Math.max(l[1], g[1]); else ranges.push([...g]); }
-    this._tl = { from, now, ranges, ev: ev || [] }; this._tlDraw();
+    // (the window may have slid while this loaded: keep its current place)
+    const cur = this._tlSpan();
+    this._tl = { from: cur[0], now: cur[1], ranges, ev: ev || [], have: [lf, to, 0, w], lrec: to > Date.now() / 1000 - 5 && ranges.length && ranges[ranges.length - 1][1] > to - 30 }; this._tlDraw();
   }
+  // the scale moves with the time on screen (exactly as fast as the video / the clock); not while the user holds or moves it.
+  // A seek lands a moment later: the centre stays where the user put it until the video reports a time near it (or 10 s pass)
+  _tlFollow() { if (!this._tl || !this.mode || this.mode === 'tile') return;
+    if (this._tlC != null) { if (this._tlGest || this._tlAnim) return; const t = this._pbNow(); if (!this._tlPend) this._tlPend = 1;   // (nothing pending any more: follow the video again)
+      const v = this.pbV, moved = t != null && this._tlPendT != null && Math.abs(t - this._tlPendT) > 0.5 && !v.seeking && !this.box.classList.contains('wait');   // playing from the new place (a gap: from the next recording)
+      if (!(this._tlPend && ((t != null && Math.abs(t - this._tlC) < 3) || moved || (t == null && !this._pb) || performance.now() > this._tlPend))) return;
+      this._tlC = null; this._tlPend = 0; }
+    this._tlMove(); }
   // is the event's sub label one of known_sub_labels (e.g. the owner's own truck from Frigate classification)?
   _subKnown() { const s = new Set(fccSubList(this.c.known_sub_labels).map(x => x.toLowerCase())); return e => !!s.size && s.has(String(e.sub || '').trim().toLowerCase()); }
   _tlX(t) { const { from, now } = this._tl || { from: 0, now: 1 }; return Math.max(0, Math.min(100, (t - from) / (now - from) * 100)); }
   _tlT(clientX) { if (!this._tl) return Date.now() / 1000; const r = this.trk.getBoundingClientRect(), { from, now } = this._tl; return from + Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * (now - from); }
+  // a pinch / drag / wheel sends 60–120 moves a second: draw once per frame with the latest window (a slow phone fell behind and lagged)
+  _tlDrawSoon() { if (!this._tlRaf) this._tlRaf = requestAnimationFrame(() => { this._tlRaf = 0; this._tlDraw(); }); }
   _tlDraw() {
+    if (this._tlRaf) { cancelAnimationFrame(this._tlRaf); this._tlRaf = 0; }
     const tl = this._tl; if (!tl) return; const R = this.shadowRoot, pct = v => v.toFixed(3) + '%';
-    R.querySelector('.rec').innerHTML = tl.ranges.map(([a, b]) => `<i style="left:${pct(this._tlX(a))};width:${pct(this._tlX(b) - this._tlX(a))}"></i>`).join('');
+    const rg = tl.lrec ? tl.ranges.map((r, i, l) => i === l.length - 1 ? [r[0], Math.max(r[1], Math.min(tl.now, Date.now() / 1000))] : r) : tl.ranges;   // continuous recording reaches now
+    R.querySelector('.rec').innerHTML = rg.filter(([a, b]) => b > tl.from && a < tl.now).map(([a, b]) => `<i style="left:${pct(this._tlX(a))};width:${pct(this._tlX(b) - this._tlX(a))}"></i>`).join('') + (tl.now > Date.now() / 1000 ? `<b class="fut" style="left:${pct(this._tlX(Date.now() / 1000))}"></b>` : '');   // the future (right of now): hatched
     const safe = x => String(x || '').replace(/[^\w-]/g, '');   // labels come from the recorder — never as HTML
-    const off = this._evOff(); R.querySelector('.evs').innerHTML = tl.ev.filter(e => !off.has(fccEvK(e))).map(e => `<i class="${safe(e.label)} k-${fccEvK(e)}" style="left:${pct(this._tlX(+e.start || 0))}" title="${safe(e.label)}"></i>`).join('');
+    // one mark per kind per 2 px: a busy day has hundreds of events on a 360 px phone timeline, most drawn on top of each other
+    const off = this._evOff(), W = (this._trkW || 400) / 2, seen = new Set();
+    R.querySelector('.evs').innerHTML = tl.ev.filter(e => { if (off.has(fccEvK(e)) || +e.start < tl.from || +e.start > tl.now) return false; const k = fccEvK(e) + Math.round(this._tlX(+e.start) * W / 100); if (seen.has(k)) return false; seen.add(k); return true; })
+      .map(e => `<i class="${safe(e.label)} k-${fccEvK(e)}" style="left:${pct(this._tlX(+e.start || 0))}" title="${safe(e.label)}"></i>`).join('');
     // legend = filter: one chip per kind seen in the window, with a count; tap hides / shows that kind on the timeline (remembered)
-    const cnt = {}; for (const e of tl.ev) if (+e.start >= tl.from) { const k = fccEvK(e); cnt[k] = (cnt[k] || 0) + 1; }
+    const cnt = {}; for (const e of tl.ev) if (+e.start >= tl.from && +e.start <= tl.now) { const k = fccEvK(e); cnt[k] = (cnt[k] || 0) + 1; }
     const lg = R.querySelector('.lgd'), ks = FCC_KINDS.filter(k => cnt[k]); lg.classList.toggle('on', ks.length > 0);
-    lg.innerHTML = ks.map(k => `<button data-k="${k}" class="k-${k}${off.has(k) ? ' off' : ''}" aria-pressed="${!off.has(k)}" title="${T('evCnt')}"><i></i>${T('k_' + k)}</button>`).join('');
-    const span = tl.now - tl.from, step = [60, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400].find(x => span / x <= 6) || 86400;
+    const lh = ks.map(k => `<button data-k="${k}" class="k-${k}${off.has(k) ? ' off' : ''}" aria-pressed="${!off.has(k)}" title="${T('evCnt')}"><i></i>${T('k_' + k)}</button>`).join('');
+    if (lg._h !== lh) lg.innerHTML = lg._h = lh;   // (unchanged chips are not rebuilt on every frame of a pinch)
+    const span = tl.now - tl.from, nLab = Math.max(5, Math.min(12, Math.floor((this._trkW || 400) / 64))), step = [60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400].find(x => span / x <= nLab) || 86400;   /* labels as dense as the width allows: ~64 px apart (desktop 10 min = every minute, phone = every 2 min) */
     const fmt = t => { const d = new Date(t * 1000); return step >= 43200 && d.getHours() === 0 ? d.toLocaleDateString([], { day: '2-digit', month: '2-digit', year: '2-digit' }) : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
-    let tks = ''; const tz = new Date().getTimezoneOffset() * 60; for (let t = Math.ceil((tl.from - tz) / step) * step + tz; t < tl.now - step / 3; t += step) { const x = this._tlX(t); if (x > 4 && x < 96) tks += `<b style="left:${pct(x)}"></b><i style="left:${pct(x)}">${fmt(t)}</i>`; }
+    let tks = ''; const tz = new Date().getTimezoneOffset() * 60; for (let t = Math.ceil((tl.from - tz) / step) * step + tz; t <= tl.now; t += step)   /* every tick inside the window (the edge ones are cut by x) */ { const x = this._tlX(t); if (x > 4 && x < 96) tks += `<b style="left:${pct(x)}"></b><i style="left:${pct(x)}">${fmt(t)}</i>`; }
     R.querySelector('.tks').innerHTML = tks; this._tlHead();
   }
-  _tlHead() { const ph = this.shadowRoot.querySelector('.ph'), t = this._pbNow(); ph.style.left = (t == null ? 100 : this._tlX(t)) + '%';
+  _tlHead() { const ph = this.shadowRoot.querySelector('.ph'); if (!this._tlFw) { this._tlFw = true; try { this._tlFollow(); } finally { this._tlFw = false; } } ph.style.left = '50%';
+    const t = this._tlC ?? this._pbNow() ?? (this.mode && this.mode !== 'tile' ? Date.now() / 1000 : null);   // live: the clock (the row never empties, the panel does not jump)
     this.shadowRoot.querySelector('.tlt').textContent = t == null ? '' : new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) +
       (new Date(t * 1000).toDateString() !== new Date().toDateString() ? ' · ' + fullDate(t) : ''); }
   // wall-clock time of the frame on screen: VOD glues recorded segments together, so walk the segment map
@@ -1981,27 +2013,72 @@ class FastCameraCard extends HTMLElement {
     for (const [w, m, d] of p.map) { if (t < w) return ok(m);   // in a gap → next recording
       if (t < w + d) return ok(m + (t - w)); }
     return null; }
+  // gestures on the timeline, like the Reolink app (the playhead line stays in the centre):
+  // - drag (finger or mouse) scrolls the scale under the line, with a fling; the recording pauses meanwhile, the time under the line
+  //   shows above it; resting the finger for 0.4 s shows that moment; on release (or when the fling stops) it plays from there;
+  // - a tap / click: that point glides to the centre and plays (a tap on an event mark: that event); past now → live;
+  // - two fingers: zoom around the centre; mouse wheel: zoom, sideways swipe / Shift + wheel: scroll.
+  // fast playback buffers further ahead (hls.js reads its config live): 20 s of recording at 8× would last 2.5 s
+  _rateBuf() { const h = this._pbHls, r = this._rate || 1; if (h?.config) { h.config.maxBufferLength = Math.min(160, 20 * r); h.config.maxMaxBufferLength = Math.min(320, 40 * r); } }
+  // the speed button: the chosen speed, and the real one while the link can't keep up ("8× · 2×")
+  _rateUi() { const b = this.shadowRoot.querySelector('[data-t=rate]'); if (!b) return; const n = this._rate || 1, r = this.pbV.playbackRate, t = n > 1 && r < n ? `${n}× · ${r}×` : n + '×'; if (b.textContent !== t) b.textContent = t; }
   _tlGestures() {
     const trk = this.trk, hv = this.shadowRoot.querySelector('.hv'), lab = hv.querySelector('span');
-    const show = x => { const t = this._tlT(x), r = trk.getBoundingClientRect(); hv.style.left = (x - r.left) + 'px';
-      lab.textContent = Date.now() / 1000 - t < 5 ? T('live') : new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + (new Date(t * 1000).toDateString() !== new Date().toDateString() ? ' · ' + fullDate(t) : '');
-      this.shadowRoot.querySelector('.tlt').textContent = lab.textContent; return t; };
-    let down = false; const pts = new Map(); let pz = null;
+    const W = () => trk.getBoundingClientRect().width || 1, now = () => Date.now() / 1000;
+    const label = t => now() - t < 5 ? T('live') : new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + (new Date(t * 1000).toDateString() !== new Date().toDateString() ? ' · ' + fullDate(t) : '');
+    const clampC = c => Math.max(now() - this._archSpan(), Math.min(now(), c));
+    // snap: released in a gap within ~20 px of a recording edge → that edge (the end: its last 3 s; the start: from it). Farther: as before (the next recording / live)
+    const snapAt = t => { const tl = this._tl; if (!tl || t == null || now() - t < 5) return null; let pv = null, nx = null;
+      for (const r of tl.ranges) { if (t >= r[0] && t < r[1]) return null; if (r[1] <= t) pv = r; else if (!nx) nx = r; }
+      const px = 20 / W() * this._win, dp = pv ? t - pv[1] : Infinity, dn = nx ? nx[0] - t : Infinity; if (Math.min(dp, dn) > px) return null;
+      return dp < dn ? Math.max(pv[0], pv[1] - 3) : nx[0]; };
+    const mag = trk.querySelector('.mag') || trk.appendChild(Object.assign(document.createElement('div'), { className: 'mag' }));
+    const showMag = t => { if (t == null || !this._tl) { mag.style.display = 'none'; return; } mag.style.left = this._tlX(t) + '%'; mag.style.display = 'block'; };   // while dragging: the edge it will stick to
+    const setC = c => { this._tlC = clampC(c); hv.style.left = '50%'; lab.textContent = label(this._tlC); this._tlMove(); this._tlHead(); showMag(this._tlGest || this._tlAnim ? snapAt(this._tlC) : null); };
+    const stopAnim = () => { if (this._tlAnim) { cancelAnimationFrame(this._tlAnim); this._tlAnim = 0; } };
+    // play from the centre: a moment a little later lands the video there and the scale follows it again
+    const commit = () => { trk.classList.remove('drag'); showMag(null); const t0 = this._tlC; if (t0 == null) return; const sn = snapAt(t0);
+      if (sn != null && Math.abs(sn - t0) > 0.3) { const a0 = performance.now(); this._tlPend = performance.now() + 8000;   // glide to the edge (0.3 s), then play there
+        const gl = () => { const k = Math.min(1, (performance.now() - a0) / 300); this._tlC = t0 + (sn - t0) * (1 - Math.pow(1 - k, 3)); this._tlMove(); this._tlHead();
+          if (k < 1) this._tlAnim = requestAnimationFrame(gl); else { this._tlAnim = 0; go(sn); } };
+        stopAnim(); this._tlAnim = requestAnimationFrame(gl); return; }
+      go(t0); };
+    const go = t => { this._tlC = t; this._tlPend = performance.now() + 8000; this._tlPendT = this._pbNow();
+      if (now() - t < 5) { pause = false; this._tlC = null; this._tlPend = 0; this._goLive(); this._tlMove(); } else { this._seek(t); if (pause) { pause = false; this.pbV.play().catch(() => {}); } } this._showUi(); };
+    let pause = false; const hold = () => { if (this._pb && !this.pbV.paused) { pause = true; this.pbV.pause(); } };
+    const pts = new Map(); let pz = null, g = null;
     const dist = () => { const [a, b] = [...pts.values()]; return Math.abs(a - b) || 1; };
-    const mid = () => { const [a, b] = [...pts.values()]; return (a + b) / 2; };
-    trk.addEventListener('pointerdown', e => { pts.set(e.pointerId, e.clientX); if (pts.size === 2) { down = false; clearTimeout(this._scrubT); trk.classList.remove('drag'); pz = { d: dist(), w: this._win, t: this._tlT(mid()) }; } }, true);
-    trk.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e.clientX); if (pz && pts.size === 2) { this._tlZoom(pz.w * pz.d / dist(), pz.t); this._showUi(true); } }, true);
+    trk.addEventListener('pointerdown', e => { pts.set(e.pointerId, e.clientX); if (pts.size === 2) { g = null; this._tlGest = false; clearTimeout(this._scrubT); trk.classList.remove('drag'); pz = { d: dist(), w: this._win }; } }, true);
+    trk.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e.clientX); if (pz && pts.size === 2) { this._tlZoom(pz.w * pz.d / dist()); this._showUi(true); } }, true);
     const lift = e => { pts.delete(e.pointerId); if (pts.size < 2) { if (pz) this._showUi(); pz = null; } };
     trk.addEventListener('pointerup', lift, true); trk.addEventListener('pointercancel', lift, true);
-    trk.addEventListener('wheel', e => { e.preventDefault(); this._showUi(); this._tlZoom(this._win * Math.pow(1.0015, e.deltaY), this._tlT(e.clientX)); }, { passive: false });
+    let wt = 0; trk.addEventListener('wheel', e => { e.preventDefault(); this._showUi();
+      const dx = e.shiftKey ? e.deltaX || e.deltaY : Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : 0;   // trackpad sideways swipe / Shift + wheel: scroll in time
+      if (!dx) return this._tlZoom(this._win * Math.pow(1.0015, e.deltaY));
+      stopAnim(); if (!this._tlGest) { hold(); trk.classList.add('drag'); } this._tlGest = true; setC(this._tlCen() + dx * (e.deltaMode === 1 ? 16 : 1) / W() * this._win);
+      clearTimeout(wt); wt = setTimeout(() => { this._tlGest = false; commit(); }, 450); }, { passive: false });
     ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'dblclick', 'click'].forEach(n => trk.addEventListener(n, e => e.stopPropagation()));
-    trk.addEventListener('pointerdown', e => { this._ptype = e.pointerType; if (!this._tl || pts.size > 1) return; down = true; this._tapX = e.clientX; try { trk.setPointerCapture?.(e.pointerId); } catch (_) {} trk.classList.add('drag'); show(e.clientX); this._showUi(true); });
-    trk.addEventListener('pointermove', e => { if (!down || pz) return; const t = show(e.clientX); clearTimeout(this._scrubT);
-      this._scrubT = setTimeout(() => { if (down && Date.now() / 1000 - t > 5) this._seek(t); }, 400); });   // preview the moment while still dragging
-    const end = e => { if (!down) return; down = false; clearTimeout(this._scrubT); trk.classList.remove('drag'); const t = this._tlT(e.clientX); this._showUi();
-      if (e.type !== 'pointerup') return this._tlHead();
-      const ev = Math.abs(e.clientX - (this._tapX ?? -99)) < 8 ? this._evNear(e.clientX) : null;   // a tap (not a drag) on an event mark → that event
-      if (ev) this._evJump(ev); else this._seek(t); };
+    trk.addEventListener('pointerdown', e => { this._ptype = e.pointerType; if (!this._tl || pts.size > 1 || e.button > 0) return; stopAnim();
+      g = { x: e.clientX, c: this._tlCen(), on: false, v: 0, lx: e.clientX, lt: performance.now() }; try { trk.setPointerCapture?.(e.pointerId); } catch (_) {} this._showUi(true); });
+    trk.addEventListener('pointermove', e => { if (!g || pz) return; const dx = e.clientX - g.x;
+      if (!g.on) { if (Math.abs(dx) < 6) return; g.on = true; this._tlGest = true; hold(); trk.classList.add('drag'); }
+      const t = performance.now(), dt = t - g.lt; if (dt > 0) { g.v = 0.6 * g.v + 0.4 * (e.clientX - g.lx) / dt; g.lx = e.clientX; g.lt = t; }
+      setC(g.c - dx / W() * this._win);
+      clearTimeout(this._scrubT); this._scrubT = setTimeout(() => { if (g?.on && this._tlC != null && now() - this._tlC > 5) this._seek(this._tlC); }, 400); });   // finger rests: show that moment
+    const end = e => { if (!g) return; const p = g; g = null; clearTimeout(this._scrubT); this._showUi();
+      if (e.type !== 'pointerup') { this._tlGest = false; return commit(); }
+      if (p.on) { this._tlGest = false; let v = performance.now() - p.lt > 80 ? 0 : p.v, last = performance.now();   // fling: the scale rolls on and slows down
+        if (Math.abs(v) < 0.15) return commit();
+        const roll = () => { const t = performance.now(), dt = t - last; last = t; setC(this._tlC - v * dt / W() * this._win); v *= Math.pow(0.94, dt / 16);
+          if (Math.abs(v) > 0.03 && this._tlC > now() - this._archSpan() && this._tlC < now()) this._tlAnim = requestAnimationFrame(roll); else { this._tlAnim = 0; commit(); } };
+        this._tlAnim = requestAnimationFrame(roll); return; }
+      // a tap: that point glides to the centre (0.3 s) and plays from there
+      const ev = this._evNear(e.clientX), tt = this._tlT(e.clientX), to = clampC(ev ? +ev.start - 2 : snapAt(tt) ?? tt), from = this._tlCen(), t0 = performance.now();
+      if (ev) this._evCard(ev);
+      this._tlC = from; this._tlPend = performance.now() + 8000; this._tlPendT = this._pbNow(); if (now() - to < 5) { this._tlC = null; this._tlPend = 0; this._goLive(); this._tlMove(); return; }
+      const glide = () => { const k = Math.min(1, (performance.now() - t0) / 300), q = 1 - Math.pow(1 - k, 3); this._tlC = from + (to - from) * q; this._tlMove(); this._tlHead();
+        this._tlAnim = k < 1 ? requestAnimationFrame(glide) : 0; };
+      this._tlAnim = requestAnimationFrame(glide); this._seek(to); };   // (the glide is on before the seek: a seek that lands at once, e.g. over a gap, must not be undone by it)
     trk.addEventListener('pointerup', end); trk.addEventListener('pointercancel', end);
   }
   // events of one kind, newest first; each tap on its legend chip steps one event back in time
@@ -2019,22 +2096,24 @@ class FastCameraCard extends HTMLElement {
   // and the recording started at that event (up to ~3 min before the tapped moment) instead of where the user tapped
   _evOff() { if (!this._evOffS) { let a = []; try { a = JSON.parse(localStorage.getItem('fcc-evoff') || '[]'); } catch (_) {} this._evOffS = new Set(a); } return this._evOffS; }   // kinds hidden on the timeline
   _evNear(clientX) { const tl = this._tl; if (!tl || !tl.ev.length) return null; const off = this._evOff(); const r = this.trk.getBoundingClientRect(); let best = null, bd = this._ptype === 'mouse' ? 7 : 12;
-    for (const e of tl.ev) { if (off.has(fccEvK(e))) continue; const x = r.left + this._tlX(+e.start) / 100 * r.width, d = Math.abs(x - clientX); if (d < bd) { bd = d; best = e; } } return best; }
+    for (const e of tl.ev) { if (off.has(fccEvK(e)) || +e.start < tl.from || +e.start > tl.now) continue; const x = r.left + this._tlX(+e.start) / 100 * r.width, d = Math.abs(x - clientX); if (d < bd) { bd = d; best = e; } } return best; }
   _tlDragging() { return !!this.trk?.classList.contains('drag'); }
   _dayStart(t) { const d = new Date(t * 1000); d.setHours(0, 0, 0, 0); return d.getTime() / 1000; }
   // calendar: show one whole day (00:00–24:00, today up to now) on the timeline
-  _pickDay(t) { const now = Date.now() / 1000, a = this._dayStart(Math.max(Math.min(t, now), now - this._archSpan())), b = a + 86400;
-    if (b >= now) { this._tlFix = null; this._tlWin = now - a; } else { this._tlFix = [a, b]; this._tlWin = 86400; }
-    this.shadowRoot.querySelector('[data-t=win]').textContent = FastCameraCard.winLabel(this._tlWin); this._dayLabel(); this._tlLoad(); }
-  _dayLabel() { const b = this.shadowRoot.querySelector('[data-t=day]'); if (!b) return; const [f, e] = this._tlSpan(), now = Date.now() / 1000;
+  // calendar / ‹ ›: play that day from its first recording (the scale keeps its zoom, the day is under the centre line); today's future → live
+  _pickDay(t) { const now = Date.now() / 1000, a = this._dayStart(Math.max(Math.min(t, now), now - this._archSpan()));
+    if (a >= now - 5) return this._tlAct('live');
+    this._tlC = a; this._tlPend = performance.now() + 8000; this._tlPendT = this._pbNow(); this._tlMove(); this._seek(a); }
+  _dayLabel() { const b = this.shadowRoot.querySelector('[data-t=day]'); if (!b) return; const [f, e0] = this._tlSpan(), now = Date.now() / 1000, e = Math.min(e0, now);
     const a = this._dayStart(f + 1), same = this._dayStart(e - 1) === a;
     const sd = t => new Date(t * 1000).toLocaleDateString([], { day: '2-digit', month: '2-digit' }), y = t => new Date(t * 1000).getFullYear();   /* a window over two days: a short range "07.12 – 08.12" that fits a phone, not a cut "07.12.2026…" */
     b.textContent = same ? (a === this._dayStart(now) ? T('today') : fullDate(a)) : y(f) === y(e - 1) ? `${sd(f)} – ${sd(e - 1)}` : `${fullDate(f)} – ${fullDate(e - 1)}`;
-    this.shadowRoot.querySelector('[data-t=dnext]').disabled = !this._tlFix; }
+    this.shadowRoot.querySelector('[data-t=dnext]').disabled = this._dayStart(this._tlCen()) >= this._dayStart(now);
+    const w = this._win; this.shadowRoot.querySelector('[data-t=zin]').disabled = w <= 601;   /* the window length, not its part before now (live: + stayed off at 11 min) */ this.shadowRoot.querySelector('[data-t=zout]').disabled = w >= this._archSpan() - 1; }
   _ppIcon() { const p = this.pbV.paused; this.shadowRoot.querySelectorAll('[data-t=pp]').forEach(b => { b.querySelector('ha-icon').setAttribute('icon', p ? 'mdi:play' : 'mdi:pause'); b.title = T(p ? 'play' : 'pause'); }); }
   _tlAct(a) {
     const now = Date.now() / 1000, cur = this._pbNow() ?? now;
-    if (a === 'live') { this._tlFix = null; this._tlWin = Math.min(this._win, 86400); this._tlZoom(this._win); this._goLive(); }
+    if (a === 'live') { this._tlC = null; this._tlPend = 0; this._goLive(); this._tlMove(); }
     else if (a === 'pp') { const v = this.pbV; if (!this._pb) return; this._pbUserPaused = !v.paused; v.paused ? v.play().catch(() => {}) : v.pause(); this._ppIcon(); }
     else if (a === 'mute') this._act('mute');
     else if (a === 'back') { let t = cur - 10; const m0 = this._pb?.map?.[0];   // before the loaded piece in a gap → end of the previous recording
@@ -2045,13 +2124,15 @@ class FastCameraCard extends HTMLElement {
       if (this._pb && (!this._pbSt?.frame || this.box.classList.contains('wait'))) { this._pqUi(); return this._seek((this._pbSt?.frame ? this._pbNow() : this._pbSt?.t) ?? this._pb.t0, true); }   // still loading / stalled: start again in the new quality at once (no waiting for what was asked before)
       if (this._pbCur?.abr && n !== 'hd') { this._abrApply(); this._pqUi(); return; }   // the same player, no reload
       const lv = this._lvFor(); if (this._pb && (lv === 'abr' || this._pbCur?.abr)) { this._pqUi(); return this._seek(this._pbNow() ?? this._pb.t0, true); }   /* to / from the multi-quality player: restart at the playhead */ this._pqUi(lv); if (this._pb && lv !== (this._pbCur?.lv || 'hd')) this._qSwap(lv); }   // the other quality loads beside, the current one plays on
-    else if (a === 'rate') { const r = [1, 2, 4, 8], n = r[(r.indexOf(this._rate || 1) + 1) % r.length]; this._rate = n; this.pbV.playbackRate = n;
-      this.shadowRoot.querySelector('[data-t=rate]').textContent = n + '×'; }
-    else if (a === 'win') { const w = [3600, 21600, 86400, this._archSpan()].filter((x, i, l) => i < 3 || x > l[2]); this._tlFix = null; this._tlZoom(w.find(x => x > this._win * 1.01 + 60) || w[0]); }   // (the archive span grows with the clock: a tolerance, or it would match itself again)
+    else if (a === 'rate') { const r = [1, 2, 4, 8], n = r[(r.indexOf(this._rate || 1) + 1) % r.length]; this._rate = n; this.pbV.playbackRate = this.pbV.defaultPlaybackRate = n;   /* (default: a new source from hls.js resets the speed to it) */
+      this._rateBuf(); this._rateUi(); this._rateLv(); }
+    // − / +: the window twice as long / short (10 min … the whole archive), around the playhead when it is in view, else at the right edge
+    else if (a === 'zin' || a === 'zout') this._tlZoom(this._win * (a === 'zin' ? 0.5 : 2));   // around the centre line
+    else if (a === 'win') { const w = [3600, 21600, 86400, this._archSpan()].filter((x, i, l) => i < 3 || x > l[2]); this._tlZoom(w.find(x => x > this._win * 1.01 + 60) || w[0]); }   // (the archive span grows with the clock: a tolerance, or it would match itself again)
     else if (a === 'day') { const d = this.shadowRoot.querySelector('input.dayp'); const day = x => new Date(x * 1000 - new Date(x * 1000).getTimezoneOffset() * 60000).toISOString().slice(0, 10);
       const now = Date.now() / 1000; d.max = day(now); d.min = day(now - this._archSpan()); d.value = day(this._tlSpan()[0] + 1);
       try { d.showPicker(); } catch (_) { d.click(); } }
-    else if (a === 'dprev' || a === 'dnext') this._pickDay(this._dayStart(this._tlSpan()[0] + 1) + (a === 'dprev' ? -86400 : 86400) + 3600);
+    else if (a === 'dprev' || a === 'dnext') this._pickDay(this._dayStart(this._tlCen()) + (a === 'dprev' ? -86400 : 86400) + 3600);
   }
   // play recordings from time t (Frigate VOD = HLS through the HA Frigate proxy); within 5 s of now → live
   // what to ask the engine for: 'abr' (one player, all qualities — the engine and the server part can) or one level
@@ -2076,6 +2157,18 @@ class FastCameraCard extends HTMLElement {
       const lv = fccLvPick('sd', L.slice(0, mx + 1).filter(x => x !== 'hd')), i = Math.max(0, L.indexOf(lv));
       return this._abrWarm(L[i], Math.floor(this.pbV.currentTime / 2), () => { if (this._qMode() === m) { h.autoLevelCapping = i; h.currentLevel = i; h.loadLevel = -1; } }); }
     h.autoLevelCapping = Math.max(0, Math.min(cur, mx)); if (h.manualLevel !== -1) h.loadLevel = -1; }   // automatic again, up step by step (_abrUp)
+  // fast playback in Auto: HA's encoder makes ~2× real time on its 2 cores, the recorder's original needs no encoding — so at 2×–8× take
+  // the original when the link carries it at that speed (Wi-Fi / LAN). In the same player, from the next segment: what is buffered plays on, no pause
+  _rateHd() { const h = this._pbHls, p = this._pbCur, r = this._rate || 1; if (!h || !p?.abr || r <= 1 || this._qMode() !== 'auto') return false;
+    const hd = p.levels.indexOf('hd'), pr = this._rp && performance.now() - this._rp.at < 120000 ? this._rp.bps : 0;
+    const bw = Math.max(fccBw() ?? 0, h.bandwidthEstimate || 0, pr); if (hd < 0) return false; if (bw >= FCC_LV.hd * 1000 * Math.min(r, 4)) return hd; this._rateProbe(hd); return false; }
+  // the link, not HA's encoder: the encoded levels arrive only as fast as HA encodes them, so their download speed says little —
+  // fetch one original segment ahead of the playhead and time it (at most every 30 s)
+  _rateProbe() { const p = this._pbCur, v = this.pbV, n0 = performance.now(); if (!p?.url || (this._rpT && n0 - this._rpT < 30000)) return; this._rpT = n0;
+    const n = Math.floor(v.currentTime / 10) + 1, u = p.url.replace(/master\.m3u8.*$/, `hd/seg${String(n).padStart(5, '0')}.m4s`);
+    fetch(u).then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (!b || b.byteLength < 50000) return; this._rp = { at: performance.now(), bps: b.byteLength * 8 / Math.max(0.05, (performance.now() - n0) / 1000) }; this._rateLv(); }).catch(() => {}); }
+  _rateLv() { const h = this._pbHls, hd = this._rateHd(); if (hd === false || h.autoLevelCapping === hd) return;
+    this._abrW?.ac.abort(); this._abrW = null; h.autoLevelCapping = hd; h.nextLoadLevel = hd; }
   _abrUp() { const h = this._pbHls, p = this._pbCur, v = this.pbV; if (!h || !p?.abr || this._abrW || this._qMode() === 'hd') return;
     const L = p.levels, cap = h.autoLevelCapping, nx = cap + 1; if (cap < 0 || nx > this._abrMax(L, this._qMode()) || performance.now() < (this._abrHold || 0)) return;   // not in the first 10 s after a tap, nor 20 s after a step down
     const bw = fccBw(), b = v.buffered, ct = v.currentTime; let end = ct; for (let i = 0; i < b.length; i++) if (ct >= b.start(i) - 0.1 && ct <= b.end(i)) end = b.end(i);
@@ -2189,15 +2282,17 @@ class FastCameraCard extends HTMLElement {
   // play the loaded piece in v; once it plays, load the next piece in the background (motion clips are short: no wait between them)
   _pbRun(k, v, endW0, end) {
     const endW = () => { const m = this._pbKey === k && this._pb?.map, l = m?.[m.length - 1]; return l ? l[0] + l[2] : endW0; };   // grows once the real length is known
-    this._audio(); v.playbackRate = this._rate || 1;
-    v.onplaying = () => { if (this._pbKey !== k) return; clearTimeout(this._wT); clearInterval(this._wI); v.playbackRate = this._rate || 1; this._ppIcon();
+    this._audio(); v.playbackRate = v.defaultPlaybackRate = this._rate || 1;
+    v.onplaying = () => { if (this._pbKey !== k) return; clearTimeout(this._wT); clearInterval(this._wI); v.playbackRate = this._rate || 1; this._rateBuf(); this._rateLv(); this._ppIcon();
       const shown = () => { if (this._pbKey !== k) return; this.box.classList.remove('wait', 'pbfz', 'pbdim'); this._pbOldDone(); this._pbStat(k); };
       if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => requestAnimationFrame(shown)); else { const t0 = v.currentTime, f = () => { if (v.currentTime > t0 + 0.05) { v.removeEventListener('timeupdate', f); shown(); } }; v.addEventListener('timeupdate', f); } };
     v.onpause = () => this._ppIcon();
     // the next piece is loaded only once this one is fully downloaded: a Reolink camera serves one recording at a time
     v.ontimeupdate = () => { if (this._pbKey !== k) return; this._tlHead();
       if ((this._rate || 1) > 1) { const b = v.buffered, ct = v.currentTime; let ah = 0; for (let i = 0; i < b.length; i++) if (ct >= b.start(i) - 0.1 && ct <= b.end(i)) ah = b.end(i) - ct;   // fast playback: as fast as the download keeps up —
-        const r = ah < 3 && !(v.duration - ct < 3) ? 1 : ah > 8 || v.duration - ct < 3 ? this._rate : v.playbackRate; if (v.playbackRate !== r) v.playbackRate = r; }   // 1× while the buffer is thin, back up once it has 8 s (no 5 s stalls)
+        // the fastest of 1/2/4/8× the buffer holds for ~1 s of wall time (up: ~2 s), so a slow link plays at its real pace (2×, 4×) instead of 8 → 1 → 8 jumps
+        const cur = v.playbackRate, r = v.duration - ct < 3 ? this._rate : [1, 2, 4, 8].filter(x => x <= this._rate).reduce((m, x) => ah >= x * (x > cur ? 2 : 1) ? x : m, 1);
+        if (cur !== r) v.playbackRate = r; this._rateUi(); if (r < this._rate) this._rateLv(); }   // slower than chosen: the original, if the link has grown
       { const a = this._pbAt, b = v.buffered;   // link speed in "seconds of recording per second" from this piece's download
         if (a && a.k === k && !a.r && !this._pbCur?.live && v.duration > 0 && isFinite(v.duration) && b.length && b.end(b.length - 1) >= v.duration - 0.3) { a.r = v.duration / Math.max(0.2, ((a.done || performance.now()) - a.at) / 1000); this._pbR = a.r; } }   // (light stream: its download waits for the encoder — the link is measured per segment instead)
       const b = v.buffered, cp = this._pbCur, len = cp?.map?.reduce((x, m) => x + m[2], 0) || 0;
@@ -2302,7 +2397,7 @@ class FastCameraCard extends HTMLElement {
     this.shadowRoot.querySelector('.evc')?.classList.remove('on');
     this._pbKey = null; this._pbOldDone(); if (this._pbNext) this._pbDrop(this._pbNext); if (this._pbCur) { this.eng?.drop(this._pbCur); this._pbCur = null; } clearTimeout(this._stallT); this._pbHls?.destroy(); this._pbHls = null; const v = this.pbV; v.onended = v.ontimeupdate = v.onplaying = v.onloadedmetadata = null; v.removeAttribute('src'); v.load();
     const was = !!this._pb; this._pb = null; if (was) fccBusy(this, false); this.box.classList.remove('pb', 'pbfz', 'pbdim'); this._tlHead(); this._audio();
-    this._rate = 1; v.playbackRate = 1; { const rb = this.shadowRoot.querySelector('[data-t=rate]'); if (rb) rb.textContent = '1×'; }   // back to live → playback speed resets to 1×
+    this._rate = 1; v.playbackRate = v.defaultPlaybackRate = 1; { const rb = this.shadowRoot.querySelector('[data-t=rate]'); if (rb) rb.textContent = '1×'; }   // back to live → playback speed resets to 1×
     if (was && !quiet) { this._start(); this._showUi(); } else if (was) { this._snapshot(false); this._startSub(); this.ui.classList.remove('on'); clearTimeout(this._uit); }   // quiet = closing: don't leave controls pinned
   }
   async _openMedia() { this.gal.classList.add('on'); this.ui.classList.remove('on'); await this._loadEvents(); }
