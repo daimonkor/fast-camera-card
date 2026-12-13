@@ -1990,9 +1990,9 @@ class FastCameraCard extends HTMLElement {
     const lg = R.querySelector('.lgd'), ks = FCC_KINDS.filter(k => cnt[k]); lg.classList.toggle('on', ks.length > 0);
     const lh = ks.map(k => `<button data-k="${k}" class="k-${k}${off.has(k) ? ' off' : ''}" aria-pressed="${!off.has(k)}" title="${T('evCnt')}"><i></i>${T('k_' + k)}</button>`).join('');
     if (lg._h !== lh) lg.innerHTML = lg._h = lh;   // (unchanged chips are not rebuilt on every frame of a pinch)
-    const span = tl.now - tl.from, step = [60, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400].find(x => span / x <= 6) || 86400;
+    const span = tl.now - tl.from, step = [60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400].find(x => span / x <= 6) || 86400;
     const fmt = t => { const d = new Date(t * 1000); return step >= 43200 && d.getHours() === 0 ? d.toLocaleDateString([], { day: '2-digit', month: '2-digit', year: '2-digit' }) : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
-    let tks = ''; const tz = new Date().getTimezoneOffset() * 60; for (let t = Math.ceil((tl.from - tz) / step) * step + tz; t < tl.now - step / 3; t += step) { const x = this._tlX(t); if (x > 4 && x < 96) tks += `<b style="left:${pct(x)}"></b><i style="left:${pct(x)}">${fmt(t)}</i>`; }
+    let tks = ''; const tz = new Date().getTimezoneOffset() * 60; for (let t = Math.ceil((tl.from - tz) / step) * step + tz; t <= tl.now; t += step)   /* every tick inside the window (the edge ones are cut by x) */ { const x = this._tlX(t); if (x > 4 && x < 96) tks += `<b style="left:${pct(x)}"></b><i style="left:${pct(x)}">${fmt(t)}</i>`; }
     R.querySelector('.tks').innerHTML = tks; this._tlHead();
   }
   _tlHead() { const ph = this.shadowRoot.querySelector('.ph'); if (!this._tlFw) { this._tlFw = true; try { this._tlFollow(); } finally { this._tlFw = false; } } ph.style.left = '50%';

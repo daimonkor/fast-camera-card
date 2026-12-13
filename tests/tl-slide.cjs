@@ -43,6 +43,8 @@ async function run(b, vp, tag) {
   await p.waitForTimeout(1000); const a0 = await st(p); await p.waitForTimeout(2000); const a1 = await st(p);
   check(tag + ' playing: centre = playhead, playhead line at 50 %', Math.abs(a1.c - a1.t) < 0.01 && a1.ph === '50%', a1);
   check(tag + ' scale moves exactly with the video', Math.abs((a1.c - a0.c) - (a1.t - a0.t)) < 0.01 && a1.c > a0.c, { dc: a1.c - a0.c, dt: a1.t - a0.t });
+  { const tk = await p.evaluate(async () => { const w = card._win; card._tlZoom(600); await new Promise(r => setTimeout(r, 300)); const xs = [...card.shadowRoot.querySelectorAll('.tks>i')].map(i => parseFloat(i.style.left)); card._tlZoom(w); return xs; });
+    check(tag + ' 10 min: a time label every 2 min, up to the right edge', tk.length >= 4 && Math.max(...tk) > 80, tk); }
   // − / + around the centre
   await p.evaluate(() => card._tlAct('zout')); const z0 = await st(p); check(tag + ' − doubles the window around the centre', z0.w === 2400 && Math.abs(z0.c - z0.t) < 0.01, z0);
   await p.evaluate(() => card._tlAct('zin')); const z1 = await st(p); check(tag + ' + halves it', z1.w === 1200, z1);
