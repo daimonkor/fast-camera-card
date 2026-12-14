@@ -1082,7 +1082,7 @@ class FastCameraCard extends HTMLElement {
       .pb .ui.on .cpp{display:flex;pointer-events:auto}.pb.wait .cpp{display:none}
       .tlb .lv{background:#000a;letter-spacing:.5px}.tlb .lv::before{content:'';width:7px;height:7px;border-radius:50%;background:#888;margin-right:6px}
       .box:not(.pb) .tlb .lv{background:#e53935d9}.box:not(.pb) .tlb .lv::before{background:#fff;animation:fcc-blink 1.6s infinite}
-      .tlt{color:#fff;font:600 13px Roboto,sans-serif;text-shadow:0 1px 3px #000;border-radius:16px;padding:7px 6px;font-variant-numeric:tabular-nums;white-space:nowrap;flex:1 1 0;min-width:5.4em;overflow:hidden;text-overflow:ellipsis}.tlt:empty{visibility:hidden}
+      .tlt{color:#fff;font:600 13px Roboto,sans-serif;text-shadow:0 1px 3px #000;border-radius:16px;padding:7px 6px;line-height:15px;min-height:15px;font-variant-numeric:tabular-nums;white-space:nowrap;flex:1 1 0;min-width:5.4em;overflow:hidden;text-overflow:ellipsis}.tlt:empty{visibility:hidden}   /* the row keeps its height while empty: the first time text (~1 s after opening) grew the panel by 15 px and pushed the picture up */
       /* the playing time keeps one place in the row, with or without a date: a row that wrapped / unwrapped as it changed made the panel (and the popup) jump */
       .tlb button{white-space:nowrap}
       .trk{position:relative;height:36px;border-radius:8px;background:#0b0f14eb;overflow:hidden;touch-action:none;cursor:grab;box-shadow:inset 0 0 0 1px #ffffff33,0 1px 6px #0009}
