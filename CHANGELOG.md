@@ -7,6 +7,14 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.34.1 — 14.12.2026
+
+Camera cards no longer jump down while the dashboard is still loading.
+
+### Fixed
+- On page load a camera card stays invisible (its place kept, the stream already starting) until the cards and badges above it have finished loading, then fades in where it stays (at most 3 s).
+- The card file is now cached by the browser and the app and sent compressed (~105 KB instead of ~330 KB), so cameras appear sooner on a slow link.
+
 ## 1.34.0 — 13.12.2026
 
 The timeline now works like the Reolink app: the playhead is a fixed line in the centre and the scale moves under it.

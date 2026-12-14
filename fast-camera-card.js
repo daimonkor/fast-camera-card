@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.34.0';
+const FCC_VERSION = '1.34.1';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -908,6 +908,7 @@ class FastCameraCard extends HTMLElement {
     r.innerHTML = `<style>
       :host{display:block}
       ha-card{overflow:hidden;background:#000}
+      ha-card.settle{opacity:0!important;transition:none}ha-card.settled{animation:fcc-in .25s ease-out}   /* page load: hidden (place kept) until the layout around stops moving, see _layWait */
       .box{position:relative;aspect-ratio:4/3;background:#000;touch-action:pan-y;user-select:none;-webkit-user-select:none}   /* tile: one finger scrolls the page, two fingers pinch */
       .box.zoom,.box.exp,.box.full{touch-action:none}
       .box.full{position:fixed;inset:0;z-index:9999;aspect-ratio:auto}
@@ -1274,7 +1275,7 @@ class FastCameraCard extends HTMLElement {
       if (on) { this._busyStop = true; this._stopAll(); clearInterval(this._hdChk); this._snapshot(false); this.box.classList.remove('wait', 'hdwait'); } else if (this._busyStop) { this._busyStop = false;   // resume: cards on screen at once, the rest spread out (nine streams at once choke a 4G link)
         const r = this.getBoundingClientRect(), vis = r.bottom > 0 && r.top < innerHeight; clearTimeout(this._busyT);
         this._busyT = setTimeout(() => { if (!this._busyStop && !this._pb && !fccOther(this) && this.isConnected && document.visibilityState === 'visible') this._start(); }, vis ? 0 : 1500 + Math.random() * 3000); } };
-    window.addEventListener('fcc-busy', this._busy); document.addEventListener('visibilitychange', this._vis); this._start(); clearInterval(this._ozIv); this._ozIv = setInterval(() => this._ozTone(), 700);
+    window.addEventListener('fcc-busy', this._busy); document.addEventListener('visibilitychange', this._vis); this._layWait(); this._start(); clearInterval(this._ozIv); this._ozIv = setInterval(() => this._ozTone(), 700);
     // phone rotation (like YouTube): an open view (expanded / pinch popup) goes fullscreen in landscape and comes back in portrait;
     // any viewport change re-fits the popup
     this._mq = this._mq || matchMedia('(orientation: landscape)');
@@ -1311,7 +1312,18 @@ class FastCameraCard extends HTMLElement {
           for (let i = 0; i < d.length; i += 4) t += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
           lum = t / (36 * 255) * ((x1 - x0) * (y1 - y0)) / (o.width * o.height); } } catch (_) { lum = 0.5; }   // unreadable frame: keep the dark pill
       el.classList.toggle('lt', lum < 0.22); } }
-  disconnectedCallback() { if (this._recR) this._rec(false); clearTimeout(this._fpT); this._fpT = null; if (FCC_BUSY === this) fccBusy(this, false); window.removeEventListener('fcc-busy', this._busy); clearInterval(this._ozIv); if (this._hist) { this._hist = null; this._histUnwait(); removeEventListener('popstate', this._onPop); } document.removeEventListener('visibilitychange', this._vis); this._mq?.removeEventListener?.('change', this._orient); removeEventListener('resize', this._refit); window.visualViewport?.removeEventListener('resize', this._refit); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._vvKey = null; this._vvHls?.destroy(); this._vvHls = null; this._stopAll(); }
+  // page load: the dashboard keeps re-laying out for a moment (badges get their text and widen, cards above load later) and would drag the
+  // picture down with it. The card stays invisible (its place kept, the stream starts as usual) until its place has not moved for 0.3 s,
+  // at most 3 s, then fades in where it stays. Opening a view ends it at once.
+  _layWait() { cancelAnimationFrame(this._stlF); const c = this.card; if (!c) return; c.classList.remove('settled'); c.classList.add('settle');
+    const t0 = performance.now(); let k = null, since = t0;
+    const tick = now => { if (!this.isConnected) return; const r = this.getBoundingClientRect(), nk = r.width ? `${Math.round(r.left)},${Math.round(r.top + scrollY)},${Math.round(r.width)}` : '';
+      if (nk !== k) { k = nk; since = now; }
+      if (nk && now - since >= 300 || now - t0 > 3000) return this._layShow();
+      this._stlF = requestAnimationFrame(tick); };
+    this._stlF = requestAnimationFrame(tick); }
+  _layShow() { cancelAnimationFrame(this._stlF); this._stlF = 0; const c = this.card; if (c?.classList.contains('settle')) { c.classList.remove('settle'); c.classList.add('settled'); } }
+  disconnectedCallback() { cancelAnimationFrame(this._stlF); if (this._recR) this._rec(false); clearTimeout(this._fpT); this._fpT = null; if (FCC_BUSY === this) fccBusy(this, false); window.removeEventListener('fcc-busy', this._busy); clearInterval(this._ozIv); if (this._hist) { this._hist = null; this._histUnwait(); removeEventListener('popstate', this._onPop); } document.removeEventListener('visibilitychange', this._vis); this._mq?.removeEventListener?.('change', this._orient); removeEventListener('resize', this._refit); window.visualViewport?.removeEventListener('resize', this._refit); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._vvKey = null; this._vvHls?.destroy(); this._vvHls = null; this._stopAll(); }
 
   _start() { if (!this.c || !this._hass || document.visibilityState !== 'visible') return; if (!this._kind) { this._resolve(); if (this.c.muted === false && this.muted) this._act('mute'); }
     this._snapshot(false); this._startSub(); if (this._wantHd()) this._startHd(); }
@@ -1896,7 +1908,7 @@ class FastCameraCard extends HTMLElement {
     if (this._histAct) return; this._histAct = go; addEventListener('touchend', go, true); addEventListener('pointerup', go, true); addEventListener('keydown', go, true); }
   _histClose() { if (!this._hist) return; this._histUnwait(); const mine = !this._histPend && history.state?.fcc === this._hist; this._hist = null; this._histPend = false;
     if (mine) { this._popIgnore = true; history.back(); } else if (!this._popIgnore) removeEventListener('popstate', this._onPop); }
-  _setMode(m) {
+  _setMode(m) { if (m !== 'tile') this._layShow();
     const prev = this.mode || 'tile'; if (m === prev) return; this._stopAnim(); this._zOpen = false;
     if (prev === 'tile') this._tileHt = this.card.getBoundingClientRect().height || this.box.getBoundingClientRect().height;   // before the box leaves the page flow
     this.mode = m; this._openedAt = Date.now();
