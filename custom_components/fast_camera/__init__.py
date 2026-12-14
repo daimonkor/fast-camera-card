@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
+import gzip
 import logging
 import os
 import re
@@ -61,6 +63,30 @@ def _frigate_url(hass: HomeAssistant, instance_id: str | None) -> str | None:
 CARD_URL = "/fast_camera/fast-camera-card.js"
 
 
+def _gzip_card(path: str) -> None:
+    """Keep www/fast-camera-card.js.gz equal to the card: aiohttp serves a .gz / .br next to a file instead of the file itself,
+    so a copy left from another version would load the wrong card. Rewritten whenever its content differs."""
+    gz = path + ".gz"
+    with contextlib.suppress(OSError):
+        os.remove(path + ".br")   # never made by us: an old one would win over the card
+    try:
+        with open(path, "rb") as f:
+            data = f.read()
+        if os.path.isfile(gz):
+            with contextlib.suppress(OSError, EOFError, gzip.BadGzipFile):
+                with gzip.open(gz, "rb") as f:
+                    if f.read() == data:
+                        return
+        tmp = gz + ".tmp"
+        with gzip.open(tmp, "wb", compresslevel=9) as f:
+            f.write(data)
+        os.replace(tmp, gz)
+    except OSError as err:   # read-only install: serve the card itself, never a stale copy
+        _LOGGER.debug("no gzip copy of the card: %s", err)
+        with contextlib.suppress(OSError):
+            os.remove(gz)
+
+
 async def _register_card(hass: HomeAssistant) -> None:
     """The card ships inside the integration (one HACS update for both): served by HA and loaded on every dashboard,
     no dashboard resource to add. ?v= changes with each version, so browsers and the app fetch the new card at once."""
@@ -68,7 +94,11 @@ async def _register_card(hass: HomeAssistant) -> None:
     if not await hass.async_add_executor_job(os.path.isfile, path):   # a source checkout: the card is loaded as a resource instead
         _LOGGER.debug("no bundled card at %s", path)
         return
-    await hass.http.async_register_static_paths([StaticPathConfig(CARD_URL, path, False)])
+    await hass.async_add_executor_job(_gzip_card, path)
+    # cached for a month: ?v= changes with every version. Without it the browser / the app asked HA again on some page loads
+    # (and over a slow link waited for the whole card), the dashboard drew first and the camera cards popped in later, pushing
+    # the cards below them down. The .gz copy next to the card is sent instead of it (~105 KB instead of ~330 KB).
+    await hass.http.async_register_static_paths([StaticPathConfig(CARD_URL, path, True)])
     add_extra_js_url(hass, f"{CARD_URL}?v={VERSION}")
 
 
