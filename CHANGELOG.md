@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.34.2 — 14.12.2026
+
+The camera picture no longer jumps when the popup opens.
+
+### Fixed
+- The picture no longer jumps up ~1 s after the popup opens.
+
 ## 1.34.1 — 14.12.2026
 
 Camera cards no longer jump down while the dashboard is still loading.
