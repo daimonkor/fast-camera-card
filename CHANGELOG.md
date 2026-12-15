@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.34.3 — 15.12.2026
+
+Choosing «Original» in the popup while watching live now really switches the picture to the original.
+
+### Fixed
+- The quality button next to the timeline changed only the quality of recordings: picked in LIVE after Auto had dropped to SD on a slow link, it showed «Original» while the picture stayed SD (640×480). It now switches the live picture too, and the ⋮ menu and this button always show the same choice.
+
 ## 1.34.2 — 14.12.2026
 
 The camera picture no longer jumps when the popup opens.
