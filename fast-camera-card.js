@@ -908,7 +908,10 @@ class FastCameraCard extends HTMLElement {
     r.innerHTML = `<style>
       :host{display:block}
       ha-card{overflow:hidden;background:#000}
-      ha-card.settle{opacity:0!important;transition:none}ha-card.settled{animation:fcc-in .25s ease-out}   /* page load: hidden (place kept) until the layout around stops moving, see _layWait */
+      ha-card.settle{opacity:0!important;transition:none}ha-card.settled{animation:fcc-in .25s ease-out}
+      /* an open view (pinch popup / expanded / full): the scrim and the popup live in ha-card, which must not fade, move or become a stacking context or a
+         containing block (the page-load fade, HA's own transition: all, a theme's --ha-card-backdrop-filter): the popup would sit under the scrim = "only blur" */
+      ha-card.open{opacity:1!important;animation:none!important;transition:none!important;transform:none!important;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;contain:none!important;will-change:auto!important;isolation:auto!important}   /* page load: hidden (place kept) until the layout around stops moving, see _layWait */
       .box{position:relative;aspect-ratio:4/3;background:#000;touch-action:pan-y;user-select:none;-webkit-user-select:none}   /* tile: one finger scrolls the page, two fingers pinch */
       .box.zoom,.box.exp,.box.full{touch-action:none}
       .box.full{position:fixed;inset:0;z-index:9999;aspect-ratio:auto}
@@ -1168,7 +1171,7 @@ class FastCameraCard extends HTMLElement {
       .full .lgd button{background:#000000c2;box-shadow:0 0 0 1px #ffffff2e;font-size:13px;height:30px}.full .lgd button b{opacity:.85}.full .lgd button.off{background:#00000080}   /* fullscreen: chips sit over the picture */
       .view video,.view img{position:relative;flex:1;width:100%;min-height:0;object-fit:contain;pointer-events:auto;background:#000;opacity:1}
     </style>
-    <div class="back"></div><ha-card><img class="ghost" alt=""><div class="held-ic"><ha-icon icon="mdi:arrow-expand"></ha-icon><span>${T('opened')}</span></div><div class="box">
+    <ha-card><img class="ghost" alt=""><div class="held-ic"><ha-icon icon="mdi:arrow-expand"></ha-icon><span>${T('opened')}</span></div><div class="back"></div><div class="box">
       <div class="stage"><img><video class="sub" muted playsinline poster="${NOPOSTER}"></video><video class="hd" muted playsinline poster="${NOPOSTER}"></video><canvas class="pbf"></canvas><video class="pbv" muted playsinline poster="${NOPOSTER}"></video><video class="pbq" muted playsinline poster="${NOPOSTER}"></video><video class="pipv" muted playsinline poster="${NOPOSTER}"></video></div>
       <div class="ld"><div class="pg"></div></div><div class="pbt"></div>
       <div class="off-ov"><div class="ic"><ha-icon icon="mdi:video-off-outline"></ha-icon></div><div class="t1">${T('noSignal')}</div><div class="t2"></div><button data-a="retry"><ha-icon icon="mdi:refresh"></ha-icon>&nbsp;${T('retry')}</button></div>
@@ -1322,7 +1325,7 @@ class FastCameraCard extends HTMLElement {
       if (nk && now - since >= 300 || now - t0 > 3000) return this._layShow();
       this._stlF = requestAnimationFrame(tick); };
     this._stlF = requestAnimationFrame(tick); }
-  _layShow() { cancelAnimationFrame(this._stlF); this._stlF = 0; const c = this.card; if (c?.classList.contains('settle')) { c.classList.remove('settle'); c.classList.add('settled'); } }
+  _layShow(now) { cancelAnimationFrame(this._stlF); this._stlF = 0; const c = this.card; if (c?.classList.contains('settle')) { c.classList.remove('settle'); if (!now) c.classList.add('settled'); } }   // now: a view opens — no fade
   disconnectedCallback() { cancelAnimationFrame(this._stlF); if (this._recR) this._rec(false); clearTimeout(this._fpT); this._fpT = null; if (FCC_BUSY === this) fccBusy(this, false); window.removeEventListener('fcc-busy', this._busy); clearInterval(this._ozIv); if (this._hist) { this._hist = null; this._histUnwait(); removeEventListener('popstate', this._onPop); } document.removeEventListener('visibilitychange', this._vis); this._mq?.removeEventListener?.('change', this._orient); removeEventListener('resize', this._refit); window.visualViewport?.removeEventListener('resize', this._refit); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._vvKey = null; this._vvHls?.destroy(); this._vvHls = null; this._stopAll(); }
 
   _start() { if (!this.c || !this._hass || document.visibilityState !== 'visible') return; if (!this._kind) { this._resolve(); if (this.c.muted === false && this.muted) this._act('mute'); }
@@ -1909,14 +1912,15 @@ class FastCameraCard extends HTMLElement {
     if (this._histAct) return; this._histAct = go; addEventListener('touchend', go, true); addEventListener('pointerup', go, true); addEventListener('keydown', go, true); }
   _histClose() { if (!this._hist) return; this._histUnwait(); const mine = !this._histPend && history.state?.fcc === this._hist; this._hist = null; this._histPend = false;
     if (mine) { this._popIgnore = true; history.back(); } else if (!this._popIgnore) removeEventListener('popstate', this._onPop); }
-  _setMode(m) { if (m !== 'tile') this._layShow();
-    const prev = this.mode || 'tile'; if (m === prev) return; this._stopAnim(); this._zOpen = false;
+  _setMode(m) { if (m !== 'tile') this._layShow(true);
+    const prev = this.mode || 'tile'; if (m === prev && (m === 'tile' || this.box.classList.contains(m))) return; this._stopAnim(); this._zOpen = false;
     if (prev === 'tile') this._tileHt = this.card.getBoundingClientRect().height || this.box.getBoundingClientRect().height;   // before the box leaves the page flow
     this.mode = m; this._openedAt = Date.now();
     if (m === 'zoom') { this.card.style.minHeight = (this._tileHt || 0) + 'px'; this._zoomBox(); }   // the tile keeps its place in the page (also after zoom → full → zoom on rotation)
     if (prev === 'zoom') { Object.assign(this.box.style, { left: '', top: '', height: '', width: '' }); this.card.style.minHeight = ''; this.box.classList.remove('zpc'); }
-    this._hold(m === 'exp' || m === 'zoom');
-    if (m === 'tile') this._histClose(); else if (prev === 'tile') this._histOpen();
+    this.card.classList.toggle('open', m !== 'tile');
+    try { this._hold(m === 'exp' || m === 'zoom'); } catch (e) { console.warn('fast-camera-card hold', e); }   // a failed side step must not leave the scrim without the popup
+    try { if (m === 'tile') this._histClose(); else if (prev === 'tile') this._histOpen(); } catch (e) { console.warn('fast-camera-card history', e); }
     if (m === 'exp') this._arUpd();
     this.box.classList.toggle('full', m === 'full'); this.box.classList.toggle('exp', m === 'exp'); this.box.classList.toggle('zoom', m === 'zoom'); this.backEl.classList.toggle('on', m === 'exp' || m === 'zoom');
     if (m === 'zoom') this._zoomBox();   // again with the controls panel laid out (its real height)
