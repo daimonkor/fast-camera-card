@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.34.4 — 15.12.2026
+
+The card's update shows up only once in Settings → Updates again.
+
+### Fixed
+- Newer HACS registers its update entities under the name «marketplace», so the card no longer found HACS's entry: the update showed twice, and installing it skipped HACS, which then still offered the version already installed. The card finds HACS under either name again, hides HACS's duplicate entry and installs through HACS.
+
 ## 1.34.3 — 15.12.2026
 
 Choosing «Original» in the popup while watching live now really switches the picture to the original.
