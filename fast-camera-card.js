@@ -1863,6 +1863,7 @@ class FastCameraCard extends HTMLElement {
   _qUi() { const r = this.shadowRoot; r.querySelectorAll('.mq [data-a]').forEach(b => b.classList.toggle('on', b.dataset.a === 'q' + this._qual));
     this.box.classList.toggle('nohd', !this.hd || this._hdSpec === this._sdSpec); this.box.classList.toggle('no720', !(this.hd instanceof ChainStream)); this._menuVis(); }
   _setQ(q) { this._q = q; try { sessionStorage.setItem(this._qKey(), q); } catch (_) {} this._qUi();
+    if (!this._pb && q !== '720') { this._qOver = null; try { sessionStorage.setItem('fcc_q', q); } catch (_) {} this._pqUi(); }   // live: the ⋮ menu and the bar's quality button show the same choice
     if (this._pb) return;   // recording on screen: applies when back to live
     if (this._wantHd()) { this._hdSlowUntil = 0; this.hd?.stop(); this._startHd(); }   // the chosen quality may need another way (original / our 720p copy)
     else { if (this.shadowRoot.pictureInPictureElement === this.hdV) { this._pipSwap = true; Promise.resolve(this.subV.requestPictureInPicture()).catch(() => {}).finally(() => { this._pipSwap = false; this.hd?.stop(); }); }   // SD: the PiP window moves to the sub-stream first (stop() would blank it)
@@ -2133,6 +2134,9 @@ class FastCameraCard extends HTMLElement {
       this._seek(t); }
     else if (a === 'fwd') this._pb && this._seek(cur + 10);
     else if (a === 'pq') { const m = ['auto', 'hd', 'sd'], n = m[(m.indexOf(this._qMode()) + 1) % m.length]; this._qOver = null; try { sessionStorage.setItem('fcc_q', n); } catch (_) {}   // remembered on this device
+      // one button, one choice: it sets live too (before 1.34.3 it changed only the recording quality, so «Оригинал» picked in LIVE
+      // after Auto had dropped to SD on a slow link left the picture at SD — the label said Original, the badge 640×480)
+      this._setQ(n); if (!this._pb) { this._pqUi(); return; }
       if (this._pb && (!this._pbSt?.frame || this.box.classList.contains('wait'))) { this._pqUi(); return this._seek((this._pbSt?.frame ? this._pbNow() : this._pbSt?.t) ?? this._pb.t0, true); }   // still loading / stalled: start again in the new quality at once (no waiting for what was asked before)
       if (this._pbCur?.abr && n !== 'hd') { this._abrApply(); this._pqUi(); return; }   // the same player, no reload
       const lv = this._lvFor(); if (this._pb && (lv === 'abr' || this._pbCur?.abr)) { this._pqUi(); return this._seek(this._pbNow() ?? this._pb.t0, true); }   /* to / from the multi-quality player: restart at the playhead */ this._pqUi(lv); if (this._pb && lv !== (this._pbCur?.lv || 'hd')) this._qSwap(lv); }   // the other quality loads beside, the current one plays on
