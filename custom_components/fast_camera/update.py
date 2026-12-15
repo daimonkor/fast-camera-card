@@ -35,6 +35,16 @@ from .const import DOMAIN
 _LOGGER = logging.getLogger(__name__)
 REPO = "daimonkor/fast-camera-card"
 REPO_ID = "1482321144"           # GitHub's id of the repo = the unique_id of HACS's update entity for it
+HACS_DOMAINS = ("hacs", "marketplace")   # HACS registers its entities under "marketplace" in newer releases
+
+
+def hacs_entity_id(hass: HomeAssistant) -> str | None:
+    """HACS's own update entity for this repo, whatever name HACS's integration has."""
+    reg = er.async_get(hass)
+    for dom in HACS_DOMAINS:
+        if eid := reg.async_get_entity_id("update", dom, REPO_ID):
+            return eid
+    return None
 SCAN_INTERVAL = timedelta(hours=1)
 BACKUP_TAG = "fast_camera_update"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -89,7 +99,7 @@ class FastCameraUpdate(UpdateEntity):
 
     # ── where updates come from ──
     def _hacs_entity_id(self) -> str | None:
-        return er.async_get(self.hass).async_get_entity_id("update", "hacs", REPO_ID)
+        return hacs_entity_id(self.hass)
 
     def _hacs_state(self):
         eid = self._hacs_entity_id()

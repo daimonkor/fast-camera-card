@@ -97,9 +97,10 @@ async def test_no_backup_when_switch_off(hass, inst, aioclient_mock):
     gm.assert_not_called()
 
 
-async def test_through_hacs_and_hides_its_entity(hass, inst, aioclient_mock):
+@pytest.mark.parametrize("hacs_domain", ["hacs", "marketplace"])   # newer HACS registers as "marketplace"
+async def test_through_hacs_and_hides_its_entity(hass, inst, aioclient_mock, hacs_domain):
     reg = er.async_get(hass)
-    hacs = reg.async_get_or_create("update", "hacs", "1482321144", suggested_object_id="fast_camera_card_update")
+    hacs = reg.async_get_or_create("update", hacs_domain, "1482321144", suggested_object_id="fast_camera_card_update")
     hass.states.async_set(hacs.entity_id, "on", {"installed_version": "v9.0.0", "latest_version": "v9.0.2"})
     calls = []
 

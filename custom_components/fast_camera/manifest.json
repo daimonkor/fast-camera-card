@@ -14,7 +14,8 @@
     "ffmpeg",
     "frigate",
     "backup",
-    "hacs"
+    "hacs",
+    "marketplace"
   ],
   "documentation": "https://github.com/daimonkor/fast-camera-card",
   "integration_type": "service",

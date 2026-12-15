@@ -138,10 +138,10 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """The integration is removed: HACS's own update entity (hidden while ours was there) comes back."""
     from homeassistant.helpers import entity_registry as er
 
-    from .update import REPO_ID
+    from .update import hacs_entity_id
 
     reg = er.async_get(hass)
-    if (eid := reg.async_get_entity_id("update", "hacs", REPO_ID)) and (ent := reg.async_get(eid)) and ent.hidden_by is er.RegistryEntryHider.INTEGRATION:
+    if (eid := hacs_entity_id(hass)) and (ent := reg.async_get(eid)) and ent.hidden_by is er.RegistryEntryHider.INTEGRATION:
         reg.async_update_entity(eid, hidden_by=None)
 
 
