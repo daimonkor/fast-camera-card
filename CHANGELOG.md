@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.34.6 — 15.12.2026
+
+The popup on a computer no longer opens with black bands at the sides.
+
+### Fixed
+- The popup on a computer opens at the picture's own shape at once, without black bands on the left and right until HD arrives.
+
 ## 1.34.5 — 15.12.2026
 
 The camera popup always opens on top of its blurred background.
