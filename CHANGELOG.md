@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.34.5 — 15.12.2026
+
+The camera popup always opens on top of its blurred background.
+
+### Fixed
+- Opened in the first seconds after the dashboard loaded (while the cards are still fading in), the popup showed only the blurred background. The background now lives together with the popup, so the popup is always on top of it, whatever the card's fade or a theme does to the card.
+
 ## 1.34.4 — 15.12.2026
 
 The card's update shows up only once in Settings → Updates again.
