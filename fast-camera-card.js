@@ -1042,16 +1042,16 @@ class FastCameraCard extends HTMLElement {
       ${Object.entries(FCC_SHOW).map(([k, sel]) => `.h-${k} ${sel}`).join(',')}{display:none!important}
       .noptz .pad,.nozoom .oz{display:none}
       .zclose{display:none}.zoom .zclose{display:flex}   /* the pinch popup closes only with this button */
-      /* desktop popup: a header strip above the picture holds the buttons (fixed, so it sits outside the clipped player box), ✕ outside at the top right */
-      .box.zpc{border-top-left-radius:0!important;border-top-right-radius:0!important;box-shadow:0 0 0 1px rgba(255,255,255,.06)}
-      .zpc .bar{position:fixed;left:var(--zl);top:calc(var(--zt) - 52px);width:var(--zw);right:auto;height:52px;box-sizing:border-box;padding:6px 8px;align-items:center;flex-wrap:nowrap;background:var(--card-background-color,#1c1c1e);border-radius:var(--ha-card-border-radius,16px) var(--ha-card-border-radius,16px) 0 0;border-bottom:1px solid var(--divider-color,rgba(255,255,255,.08));box-shadow:0 -8px 40px rgba(0,0,0,.35),0 0 0 1px rgba(255,255,255,.06);pointer-events:auto;opacity:1!important}
+      /* desktop popup: a header strip above the picture holds the buttons (absolute above the box, which is clipped by clip-path with the strip left open), ✕ outside at the top right */
+      .box.zpc{border-top-left-radius:0!important;border-top-right-radius:0!important;box-shadow:none;overflow:visible!important;clip-path:inset(-52px 0 0 0 round 0 0 12px 12px)}   /* WebKit (the HA Mac app / iOS) clips a position:fixed child of an overflow:hidden + rounded box → the header is absolute INSIDE the box and the player is clipped by clip-path, which leaves the 52 px strip above it open */
+      .zpc .bar{position:absolute;left:0;top:-52px;width:100%;right:auto;height:52px;z-index:8;box-sizing:border-box;padding:6px 8px;align-items:center;flex-wrap:nowrap;background:var(--card-background-color,#1c1c1e);border-radius:var(--ha-card-border-radius,16px) var(--ha-card-border-radius,16px) 0 0;border-bottom:1px solid var(--divider-color,rgba(255,255,255,.08));box-shadow:0 -8px 40px rgba(0,0,0,.35),0 0 0 1px rgba(255,255,255,.06);pointer-events:auto;opacity:1!important}
       .zpc .bar button{filter:none;color:var(--primary-text-color,#fff)}.zpc .bar button:hover{background:rgba(127,127,127,.16)}
       .zpc .ui::before{display:none}
       .zpc .zclose{position:static;margin-left:4px;width:40px;height:40px;min-width:40px;padding:0;border-radius:50%;justify-content:center;background:transparent!important;color:var(--primary-text-color,#fff)!important;flex:none}   /* Material 3 windowed dialog: ✕ inside the header, at its trailing end */
       .zpc .zclose:hover{background:rgba(127,127,127,.16)!important}
       .zpc .menu{top:8px}
       .box:is(.zoom,.full) .menu [data-a=exp]{display:none}   /* already in the popup / fullscreen: «Развернуть» would only swap one big view for another */
-      .box.zoom.zpc{animation:fcc-in .18s ease-out}   /* no scale-in: a transform would move the fixed header / ✕ for a moment */
+      .box.zoom.zpc{animation:fcc-in .18s ease-out}   /* no scale-in: a transform would move the header / ✕ for a moment */
       /* timeline (Frigate recordings) — in the expanded / fullscreen / pinch views, not on the tile */
       .tl{position:absolute;left:6px;right:6px;bottom:6px;display:none;flex-direction:column;gap:6px;padding:6px;border-radius:14px;background:#000000b8;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 2px 12px #0008}   /* one dark panel: readable over snow / sky */
       .exp:not(.norec) .tl,.full:not(.norec) .tl,.zoom:not(.norec) .tl{display:flex}
