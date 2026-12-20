@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.34.7 — 20.12.2026
+
+The header of the camera popup is back in the Home Assistant app on Mac.
+
+### Fixed
+- The popup on a computer shows its header (buttons and ✕) in the Home Assistant app on Mac and in Safari: it no longer sits in a fixed layer that WebKit clipped away.
+
 ## 1.34.6 — 15.12.2026
 
 The popup on a computer no longer opens with black bands at the sides.
