@@ -18,6 +18,7 @@ import os
 import re
 from datetime import timedelta
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 import voluptuous as vol
 from aiohttp import web
@@ -26,9 +27,10 @@ from homeassistant.components import websocket_api
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import HomeAssistantView, StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.core import Event, HomeAssistant, callback
 
-from .const import DOMAIN, LEVELS, MAX_SPAN, VERSION
+from .const import COPY, DOMAIN, LEVELS, MAX_SPAN, VERSION
 
 from .transcode import Transcoder, grab_frame
 from .vod import Vod
@@ -120,6 +122,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     ir.async_delete_issue(hass, DOMAIN, "restart_required")   # HA has restarted since an update from GitHub
     hass.async_add_executor_job(_drop_old_copies, hass.config.path(".fast_camera_backup"))
+
+    async def _stop(_: Event) -> None:   # no ffmpeg left behind when Home Assistant itself stops (it does not unload entries then)
+        await tc.stop_all()
+        await tc.vod.stop_all()
+
+    entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _stop))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
@@ -161,7 +169,7 @@ def _tc(hass: HomeAssistant) -> Transcoder | None:
 @websocket_api.websocket_command({vol.Required("type"): "fast_camera/info"})
 @callback
 def ws_info(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    connection.send_result(msg["id"], {"version": VERSION, "transcode": _tc(hass) is not None, "frame": _tc(hass) is not None, "live": _tc(hass) is not None, "vod": _tc(hass) is not None, "levels": list(LEVELS),
+    connection.send_result(msg["id"], {"version": VERSION, "transcode": _tc(hass) is not None, "frame": _tc(hass) is not None, "live": _tc(hass) is not None, "copy": _tc(hass) is not None, "vod": _tc(hass) is not None, "levels": list(LEVELS),
                                           "paced": getattr(getattr(_tc(hass), "vod", None), "_burst", None),
                                           "vod": _tc(hass).vod.diag() if _tc(hass) and getattr(_tc(hass), "vod", None) else [],
                                           "streams": _tc(hass).diag() if _tc(hass) else []})   # ffmpeg reads at 2× real time (None: not asked yet)
@@ -217,7 +225,23 @@ async def _source(hass: HomeAssistant, msg: dict[str, Any], frame: float | None 
     return f"{base}/vod/{cam}/start/{start:.2f}/end/{end:.2f}/index.m3u8", 0, False
 
 
-@websocket_api.websocket_command({vol.Required("type"): "fast_camera/transcode", vol.Required("level"): vol.In(list(LEVELS)), **SOURCE})
+def _other_stream(hass: HomeAssistant, entity_id: str, src: str, name: str) -> str:
+    """Another stream of the go2rtc that a Frigate camera comes from (its sub-stream): rtsp://host:8554/front → rtsp://host:8554/front_sub.
+    Only the last part of the camera's own address changes, and only for a Frigate camera."""
+    from homeassistant.helpers import entity_registry as er
+
+    ent, url = er.async_get(hass).async_get(entity_id), urlsplit(src)
+    if ent is None or ent.platform != "frigate" or url.scheme not in ("rtsp", "rtsps"):
+        raise ValueError("stream: for Frigate cameras only")
+    return urlunsplit((url.scheme, url.netloc, f"{url.path.rpartition('/')[0]}/{name}", "", ""))
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "fast_camera/transcode",
+    vol.Required("level"): vol.In([*LEVELS, COPY]),   # copy: a live camera (entity_id) as it is, for players that know HLS only
+    vol.Optional("stream"): vol.All(str, vol.Match(CAMERA_RE)),   # with copy: the go2rtc stream to take instead (a Frigate camera's sub-stream)
+    **SOURCE,
+})
 @websocket_api.async_response
 async def ws_transcode(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     tc = _tc(hass)
@@ -229,7 +253,12 @@ async def ws_transcode(hass: HomeAssistant, connection: websocket_api.ActiveConn
         return
     try:
         src, seek, live = await _source(hass, msg)
-        st = await tc.start(src, msg["level"], seek, live)
+        if msg["level"] != COPY:
+            st = await tc.start(src, msg["level"], seek, live)
+        elif live:
+            st = await tc.copy(_other_stream(hass, msg["entity_id"], src, msg["stream"]) if "stream" in msg else src)
+        else:
+            raise ValueError("copy: a live camera only (entity_id)")
     except Exception as err:  # noqa: BLE001
         connection.send_error(msg["id"], "invalid" if isinstance(err, ValueError) else "ffmpeg", str(err))
         return
@@ -292,7 +321,8 @@ async def ws_vod(hass: HomeAssistant, connection: websocket_api.ActiveConnection
 @websocket_api.async_response
 async def ws_stop(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     if tc := _tc(hass):
-        await tc.stop(msg["sid"])
+        if (st := tc.streams.get(msg["sid"])) is None or st.level != COPY:   # a copy is shared: others may be watching it
+            await tc.stop(msg["sid"])
         await tc.vod.stop(msg["sid"])
     connection.send_result(msg["id"])
 

@@ -5,6 +5,10 @@ The card asks for a stream over the WebSocket API (authenticated), gets an ungue
 /api/fast_camera/tc/<id>/index.m3u8 with hls.js / the built-in player. ffmpeg writes 2 s fMP4 segments into a temp folder;
 the playlist is an EVENT playlist that grows until ffmpeg is done (then #EXT-X-ENDLIST). A request for a segment that is
 not written yet waits for it. A stream nobody asks for any more is stopped and its files deleted.
+
+A live camera can also be passed on as it is (level "copy", copy_args): for players that know HLS only — the Home Assistant app
+on macOS has neither MediaSource nor WebRTC. Home Assistant's own HLS answers after the first whole segment (6 s and more)
+and stops 30 s after the last viewer, so a camera nobody had just watched took 10–12 s to show; this one takes about 2 s.
 """
 
 from __future__ import annotations
@@ -22,7 +26,7 @@ from dataclasses import dataclass, field
 
 from aiohttp import web
 
-from .const import FPS, IDLE_DROP, IDLE_KILL, LEVELS, MAX_LIVE, MAX_RUNNING, SEG_TIME
+from .const import COPY, COPY_LIST, COPY_SEG, COPY_START, FPS, IDLE_DROP, IDLE_KILL, LEVELS, MAX_COPY, MAX_LIVE, MAX_RUNNING, SEG_TIME
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -59,6 +63,23 @@ def ffmpeg_args(binary: str, src: str, level: str, out: str, seek: float = 0, li
         "-fps_mode", "cfr", "-threads", "2",   # even frame times: passed-through Frigate times put a ~0-length frame after each key frame → grey in Chrome
         "-af", "aresample=async=1", "-c:a", "aac", "-b:a", "48k", "-ac", "1",
         "-f", "hls", "-hls_time", str(SEG_TIME), *hls, "-hls_segment_type", "fmp4",
+        "-hls_fmp4_init_filename", "init.mp4",
+        "-hls_segment_filename", os.path.join(out, "seg%05d.m4s"),
+        os.path.join(out, "index.m3u8"),
+    ]
+
+
+def copy_args(binary: str, src: str, out: str) -> list[str]:
+    """ffmpeg command for a live camera as it is: src → out/index.m3u8 + init.mp4 + pieces of COPY_SEG s, picture untouched
+    (almost no CPU), sound to AAC (cameras also send G.711, which HLS players don't take)."""
+    return [
+        binary, "-hide_banner", "-nostdin", "-loglevel", "error",
+        "-fpsprobesize", "0",   # don't watch 20 frames to guess the frame rate first: 1–2 s
+        *input_args(src),
+        "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "copy", "-af", "aresample=async=1", "-c:a", "aac", "-b:a", "48k", "-ac", "1",
+        "-max_interleave_delta", "1000000",   # a sound track that stays silent holds the picture back for 1 s, not 10
+        "-f", "hls", "-hls_time", str(COPY_SEG), "-hls_list_size", str(COPY_LIST), "-hls_delete_threshold", "10",
+        "-hls_flags", "split_by_time+delete_segments+omit_endlist+temp_file", "-hls_segment_type", "fmp4",
         "-hls_fmp4_init_filename", "init.mp4",
         "-hls_segment_filename", os.path.join(out, "seg%05d.m4s"),
         os.path.join(out, "index.m3u8"),
@@ -113,34 +134,53 @@ class Transcoder:
         self.binary = binary
         self.streams: dict[str, Stream] = {}
         self._gc: asyncio.Task | None = None
+        self._lock = asyncio.Lock()
+
+    async def copy(self, src: str) -> Stream:
+        """A live camera as it is. One ffmpeg per source for all its viewers; it goes on for IDLE_DROP s after the last one left,
+        so whoever comes back soon has the picture at once."""
+        async with self._lock:   # two tiles of one camera ask in the same moment
+            copies = sorted((s for s in self.streams.values() if s.level == COPY and s.running), key=lambda s: s.hit)
+            for st in copies:
+                if st.src == src:
+                    st.hit = time.monotonic()
+                    return st
+            if len(copies) >= MAX_COPY:
+                if time.monotonic() - copies[0].hit < 10:   # someone watches each of them
+                    raise RuntimeError("busy: too many live streams")
+                await self.stop(copies[0].sid)
+            return await self._open(src, COPY, live=True)
 
     async def start(self, src: str, level: str, seek: float = 0, live: bool = False) -> Stream:
         if level not in LEVELS:
             raise ValueError(f"unknown level {level}")
-        if live and sum(1 for s in self.streams.values() if s.live and s.running) >= MAX_LIVE:
+        if live and sum(1 for s in self.streams.values() if s.live and s.running and s.level != COPY) >= MAX_LIVE:
             raise RuntimeError("busy: too many live light streams")   # the card falls back to the camera's own stream
         running = sorted((s for s in self.streams.values() if s.running and not s.live), key=lambda s: s.hit)
         for old in running[: max(0, len(running) - MAX_RUNNING + 1)]:   # oldest first: a seek leaves the previous stream behind
             await self._kill(old)
-        sid = secrets.token_urlsafe(18)
-        st = Stream(sid=sid, src=src, level=level, live=live, dir=await asyncio.get_running_loop().run_in_executor(None, tempfile.mkdtemp, "", "fcc-tc-"))
+        return await self._open(src, level, seek, live)
+
+    async def _open(self, src: str, level: str, seek: float = 0, live: bool = False) -> Stream:
+        sid, copy = secrets.token_urlsafe(18), level == COPY
+        st = Stream(sid=sid, src=src, level=level, live=live, dir=await asyncio.get_running_loop().run_in_executor(None, _folder, copy))
         self.streams[sid] = st
-        args = ffmpeg_args(self.binary, src, level, st.dir, seek, live)
-        st.proc = await asyncio.create_subprocess_exec(*args, preexec_fn=_low, stdin=asyncio.subprocess.DEVNULL,
+        args = copy_args(self.binary, src, st.dir) if copy else ffmpeg_args(self.binary, src, level, st.dir, seek, live)
+        st.proc = await asyncio.create_subprocess_exec(*args, preexec_fn=None if copy else _low, stdin=asyncio.subprocess.DEVNULL,
                                                        stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
         asyncio.get_running_loop().create_task(self._wait(st))
         if self._gc is None or self._gc.done():
             self._gc = asyncio.get_running_loop().create_task(self._collect())
-        _LOGGER.debug("stream %s: %s @ %sp", sid[:6], re.sub(r"//[^/@]*@", "//***@", src.split("?")[0]), level)
+        _LOGGER.debug("stream %s: %s @ %s", sid[:6], _safe(src.split("?")[0]), level)
         return st
 
     async def _wait(self, st: Stream) -> None:
         assert st.proc is not None
         _, err = await st.proc.communicate()
         if st.proc.returncode not in (0, None) and not st.err:
-            st.err = (err or b"").decode(errors="replace").strip()[-500:] or f"ffmpeg exit {st.proc.returncode}"
+            st.err = _safe((err or b"").decode(errors="replace")).strip()[-500:] or f"ffmpeg exit {st.proc.returncode}"
             if st.proc.returncode > 0:
-                _LOGGER.warning("ffmpeg failed for %s: %s", re.sub(r"//[^/@]*@", "//***@", st.src), st.err)   # no camera password in the log
+                _LOGGER.warning("ffmpeg failed for %s: %s", _safe(st.src), st.err)
         st.done.set()
 
     async def _kill(self, st: Stream) -> None:
@@ -170,13 +210,15 @@ class Transcoder:
             for st in list(self.streams.values()):
                 if now - st.hit > IDLE_DROP:
                     await self.stop(st.sid)
-                elif st.running and now - st.hit > IDLE_KILL:
+                elif st.running and st.level != COPY and now - st.hit > IDLE_KILL:
                     await self._kill(st)
 
     async def serve(self, sid: str, name: str) -> web.StreamResponse:
         st = self.streams.get(sid)
         if st is None or not NAME_RE.match(name):
             raise web.HTTPNotFound()
+        if st.live:
+            return _answer(name, await self._live(st, name))
         st.hit = time.monotonic()
         path = os.path.join(st.dir, name)
         limit = WAIT_PLAYLIST if name == "index.m3u8" else WAIT_SEGMENT
@@ -196,16 +238,62 @@ class Transcoder:
                 break
             await asyncio.sleep(0.1)
             st.hit = time.monotonic()
-        headers = {"Cache-Control": "no-store", "Access-Control-Allow-Origin": "*"}
-        data = await asyncio.get_running_loop().run_in_executor(None, _read, path)   # no blocking file I/O in HA's event loop
-        if name == "index.m3u8":
-            return web.Response(body=data, content_type="application/vnd.apple.mpegurl", headers=headers)
-        return web.Response(body=data, content_type="video/mp4", headers=headers)
+        return _answer(name, await asyncio.get_running_loop().run_in_executor(None, _read, path))   # no blocking file I/O in HA's event loop
+
+    async def _live(self, st: Stream, name: str) -> bytes:
+        """A file of a live stream. The playlist: once it has enough pieces for the player to start. A piece: as soon as the playlist
+        names it — ffmpeg does that after closing the file, so it is whole (no waiting for the next one)."""
+        loop, t0 = asyncio.get_running_loop(), time.monotonic()
+        need, m = COPY_START if st.level == COPY else 1, re.match(r"seg(\d{5})\.m4s$", name)
+        while True:
+            if st.done.is_set():   # the camera is gone: an error, not an old playlist — the card starts again at once
+                raise web.HTTPNotFound(text="the stream has ended")
+            st.hit = time.monotonic()
+            index = await loop.run_in_executor(None, _read_if, os.path.join(st.dir, "index.m3u8"))
+            segs = re.findall(rb"^seg(\d{5})\.m4s", index or b"", re.M)
+            if name == "index.m3u8" and len(segs) >= need:
+                return index.replace(b"TARGETDURATION:0\n", b"TARGETDURATION:1\n")   # ffmpeg rounds 0.5 s to 0
+            if segs and (name == "init.mp4" or m and int(m[1]) <= int(segs[-1])):
+                data = await loop.run_in_executor(None, _read_if, os.path.join(st.dir, name))
+                if data is None:   # left the playlist long ago
+                    raise web.HTTPNotFound(text="no such segment")
+                return data.replace(b"hev1", b"hvc1", 1) if name == "init.mp4" else data   # H.265: Apple's player takes it under this name only
+            if time.monotonic() - t0 > WAIT_PLAYLIST:
+                raise web.HTTPNotFound(text="no picture from the camera")
+            await asyncio.sleep(0.05)
+
+
+def _safe(text: str) -> str:
+    """No camera password in the log (ffmpeg's own messages repeat the address)."""
+    return re.sub(r"//[^/@\s]*@", "//***@", text)
+
+
+def _answer(name: str, data: bytes) -> web.Response:
+    return web.Response(body=data, content_type="application/vnd.apple.mpegurl" if name == "index.m3u8" else "video/mp4",
+                        headers={"Cache-Control": "no-store", "Access-Control-Allow-Origin": "*"})
 
 
 def _read(path: str) -> bytes:
     with open(path, "rb") as f:
         return f.read()
+
+
+def _read_if(path: str) -> bytes | None:
+    try:
+        return _read(path)
+    except OSError:
+        return None
+
+
+def _folder(ram: bool) -> str:
+    """A folder for a stream's files. ram: live pieces are written all the time and deleted seconds later — to memory when it has room,
+    not to the disk (often an SD card)."""
+    if ram:
+        with contextlib.suppress(OSError, AttributeError):
+            fs = os.statvfs("/dev/shm")
+            if fs.f_bavail * fs.f_frsize > 32 << 20:
+                return tempfile.mkdtemp("", "fcc-tc-", "/dev/shm")
+    return tempfile.mkdtemp("", "fcc-tc-")
 
 
 def _low() -> None:
