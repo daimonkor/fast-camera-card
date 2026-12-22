@@ -23,3 +23,4 @@ COPY = "copy"            # "level" of a live stream that is not re-encoded
 COPY_SEG = 0.5           # s per piece of it, cut between key frames too
 COPY_START = 4           # pieces before its playlist is given out: AVPlayer (the HA app on macOS) starts moving with 4, not with 3
 COPY_LIST = 8            # pieces in the playlist: the player starts 3 s behind the newest one
+COPY_STUCK = 5           # s without a new piece: the camera has fallen silent

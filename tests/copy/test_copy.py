@@ -3,6 +3,7 @@ Run: pip install aiohttp pytest pytest-asyncio; pytest tests/copy -o asyncio_mod
 import asyncio
 import os
 import re
+import signal
 import socket
 import subprocess
 import sys
@@ -114,6 +115,21 @@ async def test_camera_gone_is_an_error_then_a_new_start(tc, camera):
     new = await tc.copy(src2)
     assert new is not st
     await tc.serve(new.sid, "index.m3u8")
+
+
+async def test_silent_camera_is_not_shown_as_live(tc, camera, monkeypatch):
+    """The connection is still open but nothing comes through it: an error and a new connection, not the last old seconds once more."""
+    monkeypatch.setattr(transcode, "COPY_STUCK", 1.5)
+    src, cam = camera("h264")
+    st = await tc.copy(src)
+    await tc.serve(st.sid, "index.m3u8")
+    cam.send_signal(signal.SIGSTOP)
+    await asyncio.sleep(2.5)
+    assert st.running
+    with pytest.raises(web.HTTPNotFound):
+        await tc.serve(st.sid, "index.m3u8")
+    new = await tc.copy(src)
+    assert new is not st and not st.running and list(tc.streams) == [new.sid]
 
 
 async def test_no_camera(tc):

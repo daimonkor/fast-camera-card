@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 
 from aiohttp import web
 
-from .const import COPY, COPY_LIST, COPY_SEG, COPY_START, FPS, IDLE_DROP, IDLE_KILL, LEVELS, MAX_COPY, MAX_LIVE, MAX_RUNNING, SEG_TIME
+from .const import COPY, COPY_LIST, COPY_SEG, COPY_START, COPY_STUCK, FPS, IDLE_DROP, IDLE_KILL, LEVELS, MAX_COPY, MAX_LIVE, MAX_RUNNING, SEG_TIME
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -141,10 +141,12 @@ class Transcoder:
         so whoever comes back soon has the picture at once."""
         async with self._lock:   # two tiles of one camera ask in the same moment
             copies = sorted((s for s in self.streams.values() if s.level == COPY and s.running), key=lambda s: s.hit)
-            for st in copies:
-                if st.src == src:
+            if st := next((s for s in copies if s.src == src), None):
+                if not await asyncio.get_running_loop().run_in_executor(None, _stuck, st):
                     st.hit = time.monotonic()
                     return st
+                copies.remove(st)   # still connected, but nothing comes from the camera any more: a new connection
+                await self.stop(st.sid)
             if len(copies) >= MAX_COPY:
                 if time.monotonic() - copies[0].hit < 10:   # someone watches each of them
                     raise RuntimeError("busy: too many live streams")
@@ -252,6 +254,8 @@ class Transcoder:
             index = await loop.run_in_executor(None, _read_if, os.path.join(st.dir, "index.m3u8"))
             segs = re.findall(rb"^seg(\d{5})\.m4s", index or b"", re.M)
             if name == "index.m3u8" and len(segs) >= need:
+                if st.level == COPY and await loop.run_in_executor(None, _stuck, st):   # not the last seconds before the camera fell silent as if they were live
+                    raise web.HTTPNotFound(text="nothing new from the camera")
                 return index.replace(b"TARGETDURATION:0\n", b"TARGETDURATION:1\n")   # ffmpeg rounds 0.5 s to 0
             if segs and (name == "init.mp4" or m and int(m[1]) <= int(segs[-1])):
                 data = await loop.run_in_executor(None, _read_if, os.path.join(st.dir, name))
@@ -283,6 +287,14 @@ def _read_if(path: str) -> bytes | None:
         return _read(path)
     except OSError:
         return None
+
+
+def _stuck(st: Stream) -> bool:
+    """No new piece for COPY_STUCK s (ffmpeg writes the playlist anew with each one). ffmpeg itself waits 10 s for a silent camera."""
+    try:
+        return time.time() - os.stat(os.path.join(st.dir, "index.m3u8")).st_mtime > COPY_STUCK
+    except OSError:   # none yet: it is just starting
+        return False
 
 
 def _folder(ram: bool) -> str:

@@ -159,6 +159,7 @@ class MseStream {
       ws.onmessage = e => {
         if (typeof e.data === 'string') {
           const m = JSON.parse(e.data);
+          if (m.type === 'error' && !sb) { console.warn('fast-camera-card:', src, '—', m.value); return this._stalled(); }   // go2rtc can't reach the camera right now (or has no such stream) and sends nothing more: the next try soon, not after 20 s of silence
           if (m.type === 'mse') {
             try { sb = ms.addSourceBuffer(m.value); sb.mode = 'segments'; } catch (err) { console.warn('fast-camera-card mse', err); return this._stalled(); }
             sb.addEventListener('updateend', () => {
@@ -260,7 +261,7 @@ class WebRtcStream {
 }
 
 // HLS through Home Assistant's stream integration — fallback for browsers / links where WebRTC does not work.
-// Native HLS (Safari, Android) or hls.js (Firefox, desktop Chrome) loaded on demand.
+// Native HLS (Safari, the HA app on a Mac / iPhone) or hls.js (Chrome, Android, Firefox) loaded on demand.
 let HLSJS = null;
 // the light minified build (≈90 KB gzip instead of ≈240 KB for the unminified full one): no subtitles / DRM / alt audio — none used here.
 // It is a UMD file: imported as a module it sets globalThis.Hls. Loaded ahead when a view with the timeline opens (_hlsWarm).
@@ -308,6 +309,12 @@ const fccFitMap = (m, dur) => { if (!m?.length || !(dur > 0) || !isFinite(dur)) 
 let FCC_PLAYER = null; try { FCC_PLAYER = localStorage.getItem('fcc_player'); } catch (_) {}
 const fccNativeHls = v => { const can = !!v.canPlayType('application/vnd.apple.mpegurl'); if (!window.MediaSource && !window.ManagedMediaSource) return can;
   return FCC_PLAYER === 'native' ? can : false; };
+// live HLS: Apple's player where it is (Safari, the HA app: starts at once, AirPlay), hls.js elsewhere. Chrome answers "maybe" too since 142, but its
+// own HLS player gives up on live pieces that do not start with a key frame (level "copy")
+const fccLiveNative = v => fccNativeHls(v) || !!v.canPlayType('application/vnd.apple.mpegurl') && 'webkitSetPresentationMode' in v;
+// hls.js comes from the internet: where that does not answer in 3 s (a home network without internet) the browser's own player gets its try, later ones without the wait
+let FCC_NO_CDN = 3000;
+const fccLiveHls = v => v.canPlayType('application/vnd.apple.mpegurl') ? Promise.race([loadHls(), new Promise(r => setTimeout(() => { FCC_NO_CDN = 0; r(null); }, FCC_NO_CDN))]) : loadHls();
 // two-way audio: browser microphone → go2rtc → camera speaker (RTSP backchannel / ONVIF / Tapo / …).
 // route: a go2rtc stream (Frigate proxy or direct url) with go2rtc's WebSocket signalling, or a camera entity through HA's WebRTC (built-in go2rtc)
 class TalkStream {
@@ -376,11 +383,12 @@ class HlsStream {
     if (!url) try { url = h.hassUrl((await fccCall(this.getHass, { type: 'camera/stream', entity_id: entity, format: 'hls' })).url); } catch (e) { console.warn('fast-camera-card hls', entity, e.message || e); }
     if (this.tok !== tok) return;
     if (!url) { setTimeout(() => this.tok === tok && this._stalled(), 3000); return; }
-    const Hls = v.canPlayType('application/vnd.apple.mpegurl') ? null : await loadHls().catch(() => null);
+    const Hls = fccLiveNative(v) ? null : await fccLiveHls(v).catch(() => null);
     if (this.tok !== tok) return;
     if (Hls && Hls.isSupported()) {
       const hls = this.hls = new Hls({ lowLatencyMode: true, liveSyncDurationCount: 2, liveMaxLatencyDurationCount: 5, backBufferLength: 10, maxBufferLength: 10 });
       hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal && this.hls === hls) this._stalled(); });
+      hls.on(Hls.Events.BUFFER_APPENDED, () => { const b = v.buffered; if (!this.live && this.hls === hls && b.length && v.currentTime < b.start(0)) v.currentTime = b.start(0); });   // the first piece began between key frames: on to the key frame at once
       hls.loadSource(url); hls.attachMedia(v);
     } else { v.src = url; v.addEventListener('error', this._bad = () => this.tok === tok && v.error && this._stalled()); }
     const first = () => { if (this.tok !== tok) return; this.live = true; v.classList.add('live'); onFirst && onFirst(); this.onChange && this.onChange(); };
@@ -388,7 +396,7 @@ class HlsStream {
       const tu = () => { if (d) return v.removeEventListener('timeupdate', tu); if (v.currentTime > 0) { v.removeEventListener('timeupdate', tu); f1(); } }; v.addEventListener('timeupdate', tu); }   // WebKit (HA macOS app) may never call requestVideoFrameCallback: first time update counts too
     v.play().catch(() => {});
     clearInterval(this.wd); const still = fccStill(v);
-    this.wd = setInterval(() => { if (this.live && still() >= 8) this._stalled(); }, 1000);
+    this.wd = setInterval(() => { if (this.live && still() >= this.hang) this._stalled(); }, 1000);
   }
   _stalled() { const s = this.src; this.stop(); this.onStall && this.onStall(s); }
   stop() {
@@ -397,6 +405,7 @@ class HlsStream {
     if (this._bad) { this.v.removeEventListener('error', this._bad); this._bad = null; }
     this.v.classList.remove('live'); this.v.removeAttribute('src'); this.v.load();
   }
+  get hang() { return 8; }   // s the picture may stand still before the stream counts as dead
   get slow() { return true; }   // Home Assistant's own HLS shows nothing before its first whole piece is there: 10–12 s after a break, not "no signal"
 }
 
@@ -405,6 +414,7 @@ class HlsStream {
 class CopyStream extends HlsStream {
   constructor(video, getHass, stream) { super(video, getHass, null); this.stream = stream; }   // stream: a go2rtc stream next to the entity's own one (a Frigate camera's sub-stream)
   get slow() { return false; }
+  get hang() { return 4; }   // half-second pieces, 2–3 s ahead: nothing for 4 s = the server's ffmpeg has lost the camera
   async start(entity, onFirst) {
     this.stop(); this.src = entity; const tok = this.ctok = {}; let r = null;
     try { r = await fccCall(this.getHass, { type: 'fast_camera/transcode', entity_id: entity, level: 'copy', ...(this.stream ? { stream: this.stream } : {}) }); } catch (e) { console.info('[fcc] quick HLS:', entity, e.message || e); }
@@ -951,11 +961,11 @@ class FastCameraCard extends HTMLElement {
     const mse = v => new MseStream(v, src => this._wsUrl(src), null);
     const mk = (video, spec, mode, onStall) => {
       const tile = video === this.subV, none = { start() { setTimeout(() => this.onStall?.(), 0); }, stop() {}, live: false };   // none: a light copy without a stream to fall back to
-      const quick = (e, name) => ({ s: new CopyStream(video, g, name), src: e, ms: 8000, kind: 'quick hls' }), l720 = e => ({ s: new LightStream(video, g, none, e, '720'), src: e, ms: 20000, kind: 'light 720p', copy: true });
+      const quick = (e, name, ms = 8000) => ({ s: new CopyStream(video, g, name), src: e, ms, kind: 'quick hls' }), l720 = e => ({ s: new LightStream(video, g, none, e, '720'), src: e, ms: 20000, kind: 'light 720p', copy: true });
       // no MSE in this browser (the HA app on macOS, old iOS): the camera entity over WebRTC where there is one, then HLS (the built-in player) — the quick one from our
       // server part (for the tile: the camera's sub-stream), else Home Assistant's own
       if (!window.MediaSource && !window.ManagedMediaSource) { const own = /^camera\./.test(spec), e = own ? spec : ent;
-        if (e) return { s: new ChainStream([...(window.RTCPeerConnection ? [{ s: new WebRtcStream(video, g, null), src: e, ms: FIRST_MS, kind: 'webrtc' }] : []), quick(e, own ? null : spec),
+        if (e) return { s: new ChainStream([...(window.RTCPeerConnection ? [{ s: new WebRtcStream(video, g, null), src: e, ms: FIRST_MS, kind: 'webrtc' }] : []), quick(e, own ? null : spec, 12000),
           { s: new HlsStream(video, g, null), src: e, ms: 20000, kind: 'hls' }, ...(tile ? [] : [l720(e)])], onStall), src: e }; }
       if (!/^camera\./.test(spec)) { const s1 = mse(video); s1.onStall = onStall; return { s: s1, src: spec }; }
       const fr = spec === ent ? live : isFrig(spec);
@@ -977,7 +987,8 @@ class FastCameraCard extends HTMLElement {
     const sub = mk(this.subV, sd, c.sd_mode, () => this._subFailed());
     const hdS = mk(this.hdV, hd, c.hd_mode, () => { if (!this._wantHd()) return;   // every way of a chain failed before any picture (Auto): SD with a toast, not an endless retry
       if (this.hd instanceof ChainStream && !this.hd.got && this._qual === 'auto' && this.c.slow_link && this.sub?.live) return this._hdGiveUp('every way failed');
-      setTimeout(() => this._startHd(), 500); });
+      const t = Date.now(), n = this._hdFails = t - (this._hdFailAt || 0) < 30000 ? (this._hdFails || 0) + 1 : 1; this._hdFailAt = t; clearTimeout(this._hdRt);   // again in 0.5 s, then 1, 2, 4… while no picture comes
+      this._hdRt = setTimeout(() => this._wantHd() && this._startHd(), Math.min(15000, 500 * 2 ** (n - 1))); });
     this.sub = sub.s; this.subSrc = sub.src; this.sub.onChange = () => this._ld();
     this.hd = hdS.s; this.hdSrc = hdS.src; this.hd.onChange = () => this._ld();
     this._sdSpec = sd; this._hdSpec = hd;
@@ -1429,7 +1440,7 @@ class FastCameraCard extends HTMLElement {
     if (this.hd instanceof ChainStream && this._qual === 'auto' && this.sub && !this.sub.live) { this._hdAfterSub = true; this._ld(); return; }
     this._hdAfterSub = false;
     if (!this.sub?.live) this._snapshot(true);
-    this._st(); this.hdV.muted = this.muted; this.hd.start(this.hdSrc, () => { clearTimeout(this._hdFirst); this._st(); }, this._qual === '720' ? 'copy' : 'full');   // Auto and Original: the original (WebRTC → HLS); the server's 720p copy only when chosen — on HA's 2 cores it does not keep up with a 2560×1920 main stream   // HD chosen = the original, never a copy; 720p chosen = our server's copy
+    this._st(); this.hdV.muted = this.muted; this.hd.start(this.hdSrc, () => { clearTimeout(this._hdFirst); this._hdFails = 0; this._st(); }, this._qual === '720' ? 'copy' : 'full');   // Auto and Original: the original (WebRTC → HLS); the server's 720p copy only when chosen — on HA's 2 cores it does not keep up with a 2560×1920 main stream   // HD chosen = the original, never a copy; 720p chosen = our server's copy
     this._ld();
     // Auto: HD that shows no frame in 12 s (a heavy main stream over 4G: WebRTC finds no route, HLS of 2560×1920 does not get
     // through) is dropped for 2 min — the picture stays SD, the loading bar goes, a toast says why; the quality button forces HD
@@ -1473,7 +1484,7 @@ class FastCameraCard extends HTMLElement {
       tick(); this._cd = setInterval(tick, 500); } else t2.textContent = text || '';
     this._snapshot(false); this._offSnap = setInterval(() => this._snapshot(false), 15000); }   // keep the still picture fresh while the stream is down
   _retryNow() { if (this._noFrigate) { this._setOff(false); this.box.classList.add('wait'); return fccFrigProbe(this._hass).then(() => this._reResolve()); }   /* Retry: HA's own answer first, then everything from the start */ clearTimeout(this._rt); clearTimeout(this._ffT); this._fails = 0; this._setOff(true, T('conn')); this.sub.stop(); this._startSub(); }
-  _stopAll() { clearTimeout(this._snT); clearTimeout(this._hdFirst); if (this._talkOn) this._talk(false); clearTimeout(this._rt); clearTimeout(this._offT); clearTimeout(this._ffT); clearInterval(this._cd); clearInterval(this._offSnap); this.sub && this.sub.stop(); this.hd && this.hd.stop(); }
+  _stopAll() { clearTimeout(this._snT); clearTimeout(this._hdFirst); clearTimeout(this._hdRt); if (this._talkOn) this._talk(false); clearTimeout(this._rt); clearTimeout(this._offT); clearTimeout(this._ffT); clearInterval(this._cd); clearInterval(this._offSnap); this.sub && this.sub.stop(); this.hd && this.hd.stop(); }
   // loading state: .wait = no live video yet (only the progress bar over the snapshot / skeleton, no spinner), .hdwait = live sub, HD still loading
   _ld() { if (!this.box) return; const live = this.sub?.live || this.hd?.live;
     this.box.classList.toggle('wait', !live); this.box.classList.toggle('hdwait', false); this._st(); }   // HD loading over a live SD picture: only the status text ("Original…"), no progress bar over a picture that plays   // always a boolean: toggle(x, undefined) would flip
@@ -2833,10 +2844,15 @@ class FastCameraCardEditor extends HTMLElement {
     this._render();
   }
 }
-if (!customElements.get('fast-camera-card-editor')) customElements.define('fast-camera-card-editor', FastCameraCardEditor);
+/* Home Assistant's index.html loads its own code and this file at the same time, and its code then replaces the browser's element registry with its own (scoped registries).
+   When this file comes first, HA does not find the card in the new one ("Custom element doesn't exist" until the page is reloaded) — so it registers once more as soon as HA is there. */
+const fccDefine = () => { const R = window.customElements;
+  if (!R.get('fast-camera-card-editor')) R.define('fast-camera-card-editor', FastCameraCardEditor);
+  if (!R.get('fast-camera-card')) R.define('fast-camera-card', FastCameraCard);
+  return R.get('fast-camera-card') === FastCameraCard; };
 // loaded twice (the integration serves the card itself; an old dashboard resource may still point at another copy): the first one stays
-if (customElements.get('fast-camera-card')) console.info(`fast-camera-card ${FCC_VERSION}: another copy is already loaded — remove the old dashboard resource (the integration loads the card itself)`);
-else { customElements.define('fast-camera-card', FastCameraCard);
+if (!fccDefine()) console.info(`fast-camera-card ${FCC_VERSION}: another copy is already loaded — remove the old dashboard resource (the integration loads the card itself)`);
+else { customElements.whenDefined('home-assistant').then(fccDefine);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: 'fast-camera-card', name: 'Fast Camera Card', description: 'Fast-loading camera card: instant snapshot → live sub-stream → HD on expand. Works with any camera entity, Frigate features built in.', preview: false }); }
 console.info(`%c fast-camera-card ${FCC_VERSION} `, 'background:#03a9f4;color:#fff');
