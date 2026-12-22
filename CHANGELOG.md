@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.35.2 — 22.12.2026
+
+The Create backup switch is now there when you update from the HACS / Marketplace page too.
+
+### Fixed
+- The Update button on the HACS / Marketplace page opened a dialog without the Create backup switch. It now opens the card's own dialog, which has it, like add-ons do.
+
 ## 1.35.1 — 22.12.2026
 
 The camera window on a computer takes the shape of the picture at once, without black bands at the sides.
