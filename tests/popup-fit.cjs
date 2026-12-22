@@ -27,5 +27,12 @@ const srv = http.createServer((q, r) => { if (q.url === '/mdi.js') { r.setHeader
       await new Promise(r => setTimeout(r, 150)); const a = pic(); await new Promise(r => setTimeout(r, 1000)); return { at150: +a.toFixed(3), at1150: +pic().toFixed(3), phone: !card.box.classList.contains('zpc') }; });
     const good = r.phone || (Math.abs(r.at150 - 4 / 3) < 0.02 && Math.abs(r.at1150 - 4 / 3) < 0.02);
     console.log(tag.padEnd(12), good ? 'OK' : 'FAIL', JSON.stringify(r)); ok = ok && good; await p.close(); }
+  // the window must fit without waiting for the ResizeObserver: at 1400×875 the panel wraps to two rows only after the first sizing (808 px wide, side bands)
+  for (const mode of ['zoom', 'exp']) { const p = await b.newPage({ viewport: { width: 1400, height: 875 } }); p.on('pageerror', e => { console.log('pageerror', e.message); ok = false; });
+    await p.addInitScript(() => { window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }; });
+    await p.goto('http://localhost:8768/'); await p.waitForFunction(() => window.ready && card.subV.videoWidth > 0);
+    const r = await p.evaluate(async mode => { const s = card.shadowRoot; card._setMode(mode); await new Promise(r => setTimeout(r, 400));   // past the opening animation
+      const b = card.box, h = s.querySelector('.tl').offsetHeight; return { w: b.offsetWidth, panel: h, ar: +(b.offsetWidth / (b.offsetHeight - h)).toFixed(3) }; }, mode);
+    const good = Math.abs(r.ar - 4 / 3) < 0.02; console.log(('no-RO ' + mode).padEnd(12), good ? 'OK' : 'FAIL', JSON.stringify(r)); ok = ok && good; await p.close(); }
   await b.close(); srv.close(); process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });

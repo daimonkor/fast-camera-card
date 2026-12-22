@@ -2034,6 +2034,7 @@ class FastCameraCard extends HTMLElement {
     if (m === 'exp') this._arUpd();
     this.box.classList.toggle('full', m === 'full'); this.box.classList.toggle('exp', m === 'exp'); this.box.classList.toggle('zoom', m === 'zoom'); this.backEl.classList.toggle('on', m === 'exp' || m === 'zoom');
     if (m === 'zoom') this._zoomBox();   // again with the controls panel laid out (its real height)
+    if (m === 'exp') for (let i = 0; i < 4 && this._tlhUpd(); i++);   // the expanded window is sized in CSS from --tlh: same dependency, settled before the first frame
     const r = this.shadowRoot;
     r.querySelector('[data-a=full] ha-icon').setAttribute('icon', m === 'full' ? 'mdi:fullscreen-exit' : 'mdi:fullscreen');
     r.querySelector('[data-a=exp] ha-icon').setAttribute('icon', m === 'exp' ? 'mdi:arrow-collapse' : 'mdi:arrow-expand'); r.querySelector('[data-a=exp] span').textContent = T(m === 'exp' ? 'collapse' : 'exp');
@@ -2600,7 +2601,14 @@ class FastCameraCard extends HTMLElement {
   // aspect of the picture on screen: the playing video (recording / HD / sub), else the snapshot
   _ar(dflt) { const v = [this._pb ? this.pbV : null, this.hd?.live ? this.hdV : null, this.sub?.live ? this.subV : null, this.hdV, this.subV].find(x => x?.videoWidth && x.videoHeight);
     return v ? v.videoWidth / v.videoHeight : this.img.naturalWidth ? this.img.naturalWidth / this.img.naturalHeight : dflt; }
-  _zoomBox() { const vv = window.visualViewport, vw = vv?.width || innerWidth, vh = vv?.height || innerHeight, pn = this._pnl();
+  // the panel's height depends on the window's width (its buttons wrap to a second row below 820 px) and the window's size on the panel's height:
+  // settle both at once. Waiting for the ResizeObserver showed the still picture between black side bands until it reported the new row
+  _zoomBox() { for (let i = 0; i < 4; i++) { this._zoomFit(); if (!this._tlhUpd()) return; } }
+  // take the panel's real height now; true = it has changed
+  _tlhUpd() { const h = this.shadowRoot.querySelector('.tl').offsetHeight, was = parseFloat(this.box.style.getPropertyValue('--tlh'));
+    if (!h || Math.abs(was - h) <= 1) return false;
+    this.box.style.setProperty('--tlh', h + 'px'); return true; }
+  _zoomFit() { const vv = window.visualViewport, vw = vv?.width || innerWidth, vh = vv?.height || innerHeight, pn = this._pnl();
     const ar = this._ar(16 / 9);
     // phone: the whole screen, like the Reolink player; desktop / tablet: a window over the page as big as the screen allows (32 px margins) at the picture's aspect
     // desktop: the buttons sit in a strip above the picture (never over the camera's own name / clock stamp), ✕ at the strip's right end (Material 3 windowed dialog)
