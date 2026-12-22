@@ -53,7 +53,7 @@ Nothing else to install: the video conversion for slow links uses the ffmpeg tha
 ## What you get
 
 **Video**
-- Snapshot → live → HD, with automatic reconnect when the tab comes back or a stream stalls; a "no signal" screen with Retry.
+- Snapshot → live → HD, with automatic reconnect when the tab comes back or a stream stalls; a "no signal" screen with Retry. While the video is still starting, the still picture is refreshed again and again, so the tile shows what happens now from the first moment.
 - Loading shows only a thin bar at the bottom of the picture, never a spinner over it.
 - HD over WebRTC through Home Assistant (about 1 s), falling back to MSE / HLS by itself; for a camera without Frigate, a 720p copy from the integration is the last resort.
 - **Quality** in the ⋮ menu: **Auto** (sub-stream on the tile, the original when opened, SD on a slow link), **Original** (the camera's full quality, never re-encoded, no automatic fallback), **720p** (a copy made by the integration, for cameras not in Frigate) or **SD**. A quality picked by hand lasts while the view is open; closing it goes back to the card's `quality`.
@@ -64,7 +64,7 @@ Nothing else to install: the video conversion for slow links uses the ffmpeg tha
 - **Record video** of what the card shows (live or a recording being played): ● starts, a red `● 01:23` timer runs at the bottom, ■ (or a tap on the timer) stops and saves `Camera_YYYY-MM-DD_HH-MM-SS.mp4` (WebM where the browser cannot write MP4). The SD → HD switch and quality changes during the recording do not break the file; sound is recorded when the stream has it. Recording is done in the browser, so it sends nothing extra over a slow link; it stops by itself after 30 minutes. On a phone the file goes to the share sheet (Gallery, Telegram…), in the HA app to its downloads.
 - **Picture in picture**. On an HTTPS dashboard in desktop Chrome / Edge / Firefox it gets its own window with Auto / HD / SD, sound, microphone, the `controls:` buttons (floodlight, siren… — ones that ask for confirmation need a second tap) and photo. Opening it keeps the sound on. Over plain http browsers only give their own video window: it switches to HD a few seconds after opening and has pause (stops the stream, no traffic) and sound; the microphone stays on the card. In the Home Assistant app the mini window shows the sound / quality state; the app does not let a page add buttons there.
 - **Phone fullscreen** keeps the buttons clear of the camera cutout (portrait and landscape).
-- **Home Assistant macOS / iOS app**: its web view has no MediaSource / WebRTC, so live video goes over HA HLS there (camera entities; a card that only has a go2rtc stream name cannot play in it).
+- **Home Assistant app on macOS** (and other browsers without MediaSource / WebRTC): live video goes over HLS there. The integration makes a quick HLS for it — the camera's own stream, unchanged, in half-second pieces: the picture is there in 2–3 s, and at once if the camera was watched in the last 2 minutes (Home Assistant's own HLS, the fallback, needs 10–12 s). For camera entities; a card that only has a go2rtc stream name cannot play in that app.
 - Sound on / off.
 
 **Opened views**
@@ -282,9 +282,9 @@ Load: only the quality being watched is encoded (another one starts when the pla
 4. **The player picks the level.** It measures how fast pieces arrive and moves up or down inside the same buffer, without a pause or a grey frame. On **Original** the recorder's own pieces pass through unchanged and ffmpeg does not run.
 5. **It stops by itself.** ffmpeg stops once it is 30 s ahead of what you watch, or when nobody has asked for 30 s; the temporary files are deleted after 2 minutes.
 
-**Live video** needs ffmpeg only for a camera with one stream (no sub-stream): the tile then plays a light 540p copy, and an opened view uses a 720p copy if WebRTC and HLS show no picture. A camera with a sub-stream, or a Frigate camera, plays live without ffmpeg.
+**Live video** is re-encoded only for a camera with one stream (no sub-stream): the tile then plays a light 540p copy, and an opened view uses a 720p copy if WebRTC and HLS show no picture. A camera with a sub-stream, or a Frigate camera, plays live as it is. Where only HLS plays (the Home Assistant app on macOS, or WebRTC finds no way) ffmpeg cuts the live stream into half-second pieces without touching the picture: about 1–3 % of a processor core per camera, one process for all viewers, stopped 2 minutes after the last one.
 
-**Load on Home Assistant.** Software encoding (x264, "superfast") on Home Assistant's own processor, no video card needed. So that Home Assistant itself stays responsive, ffmpeg runs at a low priority, reads the recording at most at twice real time after a quick start, encodes only the level being watched, and at most 3 recording and 2 live conversions run at once. One light stream takes roughly half to one processor core.
+**Load on Home Assistant.** Software encoding (x264, "superfast") on Home Assistant's own processor, no video card needed. So that Home Assistant itself stays responsive, ffmpeg runs at a low priority, reads the recording at most at twice real time after a quick start, encodes only the level being watched, and at most 3 recording and 2 live conversions run at once (plus up to 8 live streams that are only cut into pieces, not re-encoded). One light stream takes roughly half to one processor core.
 
 **Privacy.** Everything stays inside Home Assistant: ffmpeg gets recordings through Home Assistant (signed short-lived links) or the Frigate integration, stream links are random and expire, and camera passwords are hidden in the log.
 
@@ -294,8 +294,8 @@ Goal: on a slow link the card does not shrink or re-encode anything, it shows ex
 
 1. Open the dashboard → ✏️ **Edit dashboard** → click the camera card → the card editor opens.
 2. Section **Video (works without Frigate)**:
-   - **SD transport (camera entity)** → `WebRTC` (`sd_mode: webrtc`). If you watch in the Home Assistant app on iOS / macOS, pick `HLS` instead: that app has no WebRTC.
-   - **HD transport (camera entity)** → `WebRTC` (`hd_mode: webrtc`), or `HLS` for the same reason.
+   - **SD transport (camera entity)** → `WebRTC` (`sd_mode: webrtc`). The Home Assistant app on macOS has no WebRTC: there the card takes HLS by itself, whatever is set here.
+   - **HD transport (camera entity)** → `WebRTC` (`hd_mode: webrtc`).
    - **Auto: drop to SD on a slow link** → off (`slow_link: false`). This is not ffmpeg: in Auto the card switches an opened view from the original back to the camera's sub-stream when the link can't keep up. Off = the original stays, even if it stutters.
    - For a **Frigate camera** leave both transports on `Auto`: Frigate's live video never goes through ffmpeg; only the last switch matters.
 3. At the bottom of the editor → **Show code editor** and add the recordings line (it has no field in the visual editor):
@@ -310,7 +310,7 @@ The whole card then looks like this:
 ```yaml
 type: custom:fast-camera-card
 entity: camera.driveway
-sd_mode: webrtc      # tile: the camera's own stream (hls in the HA app on iOS / macOS)
+sd_mode: webrtc      # tile: the camera's own stream
 hd_mode: webrtc      # opened view: the camera's own main stream, no 720p copy
 slow_link: false     # opened view: stay on the original on a slow link (not ffmpeg)
 nvr:
@@ -347,18 +347,19 @@ What each one does, and what you give up:
 
 | Option | Without it (`auto`) | With it | What you lose |
 |---|---|---|---|
-| `sd_mode: webrtc` (or `hls`) | A camera with one stream only (no sub-stream) gets a light 540p copy on the tile, made by ffmpeg | The tile plays the camera's own stream | On a slow link that camera's tile loads its full stream. With `webrtc` there is no fallback to HLS if WebRTC fails (e.g. the Home Assistant app on macOS / iOS has no WebRTC): use `hls` there |
-| `hd_mode: webrtc` (or `hls`) | An opened view of a non-Frigate camera tries WebRTC, then HA HLS, and as a last resort a 720p copy made by ffmpeg; the ⋮ menu offers **720p** | Only the chosen transport, no 720p copy, no **720p** item in the menu | If that transport shows nothing, the view stays on the sub-stream / "no signal" instead of the copy |
+| `sd_mode: webrtc` (or `hls`) | A camera with one stream only (no sub-stream) gets a light 540p copy on the tile, made by ffmpeg | The tile plays the camera's own stream | On a slow link that camera's tile loads its full stream. With `webrtc` there is no fallback to HLS if WebRTC finds no way (the Home Assistant app on macOS, which has no WebRTC, plays HLS anyway) |
+| `hd_mode: webrtc` (or `hls`) | An opened view of a non-Frigate camera tries WebRTC, then HLS (the integration's quick one, then Home Assistant's own), and as a last resort a 720p copy made by ffmpeg; the ⋮ menu offers **720p** | Only the chosen transport, no 720p copy, no **720p** item in the menu | If that transport shows nothing, the view stays on the sub-stream / "no signal" instead of the copy |
 | `nvr.quality: hd` | Recordings start in **Auto**: a light stream encoded by ffmpeg, the original only on a steady fast link | Recordings always start as the **Original**: Frigate's own HLS or the camera's file, passed through untouched | Over 4G / a relay the first frame of a recording can take tens of seconds |
 
-Frigate cameras never use ffmpeg for live video (their sub-stream comes from Frigate's go2rtc), so for them only `nvr.quality` matters.
+Frigate cameras are never re-encoded for live video (their sub-stream comes from Frigate's go2rtc), so for them only `nvr.quality` matters.
 
-Two things still go through ffmpeg even with all three:
+Three things still go through ffmpeg even with all three:
 
 - **The still frame after a tap on the timeline**: one small JPEG of that moment (a fraction of a second of work, nothing runs afterwards).
 - **A quality picked by hand**: the recording quality button on the timeline still offers Auto / SD, and picking one starts ffmpeg for that view. The choice lasts until the view is closed. `show_quality: false` hides only the ⋮ menu item, not this button.
+- **Live video in the Home Assistant app on macOS**: ffmpeg only cuts the camera's stream into pieces for it, nothing is re-encoded.
 
-If you never want ffmpeg to run at all, the only way today is to not use recordings and keep the three options above; removing the integration is not an option, because it is also what loads the card.
+If you never want ffmpeg to run at all, the only way today is to not use recordings, not to watch in the macOS app, and keep the three options above; removing the integration is not an option, because it is also what loads the card.
 
 ## Updates with a backup, like add-ons
 

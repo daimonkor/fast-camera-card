@@ -6,6 +6,8 @@
 | Black tile, no snapshot | The entity has no image — check it in Home Assistant (Developer tools → States → `entity_picture`). |
 | Snapshot, but video never starts (Frigate) | Wrong `sd` stream name in Frigate's go2rtc config, or a codec the browser can't play via MSE (H.264 is safest). |
 | Snapshot, but video never starts (other camera) | The entity has no stream, or WebRTC is blocked by the network — check the camera in HA's own more-info dialog. |
+| Home Assistant app on a Mac: the video needs 10 s and more | Update the integration to 1.35.0 or newer: it makes its own quick HLS for that app (2–3 s, at once if the camera was watched in the last 2 minutes). Slower than that all the time: Home Assistant can't reach the camera's stream directly — open the camera in HA's own more-info dialog to compare. |
+| "Custom element doesn't exist: fast-camera-card" now and then, gone after a reload | Fixed in 1.35.0 (the card's file had run before Home Assistant's own code). |
 | Works on the LAN, not remotely | You use `url` (direct mode). Remove it — without `url` everything goes through Home Assistant. |
 | Video starts after 4–6 s | Key-frame interval too long — set it to 1× frame rate; add `preload` (Frigate). |
 | Short freezes in HD | Normal MSE lag is ~0.7 s; the card catches up with playback speed and seeks only if it falls > 4 s behind. Frequent freezes mean the device decodes the HD stream too slowly — use a lighter `hd` source or set quality to SD. |
