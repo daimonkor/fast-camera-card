@@ -363,7 +363,7 @@ If you never want ffmpeg to run at all, the only way today is to not use recordi
 
 ## Updates with a backup, like add-ons
 
-The integration has its own update entity, **Fast Camera Card** (Settings → Updates). Its update dialog has Home Assistant's **Create backup** switch, the same as add-ons and ESPHome have. With it on, Home Assistant makes a backup before the update (Settings → System → Backups: Home Assistant settings with `custom_components`, without the database and add-ons, so it is quick; the newest such backup is kept), then installs the new version: through HACS when HACS manages the integration, otherwise straight from the GitHub release. Then restart Home Assistant (a repair offers it). To go back, restore that backup in Settings → System → Backups.
+The integration has its own update entity, **Fast Camera Card** (Settings → Updates). Its update dialog has Home Assistant's **Create backup** switch, the same as add-ons and ESPHome have. **Update** on the HACS / Marketplace page opens this dialog too. With it on, Home Assistant makes a backup before the update (Settings → System → Backups: Home Assistant settings with `custom_components`, without the database and add-ons, so it is quick; the newest such backup is kept), then installs the new version: through HACS when HACS manages the integration, otherwise straight from the GitHub release. Then restart Home Assistant (a repair offers it). To go back, restore that backup in Settings → System → Backups.
 
 HACS's own update entry for this repository is hidden, so the update is not listed twice; it comes back if the integration is removed.
 
