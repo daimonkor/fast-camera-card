@@ -7,6 +7,25 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.35.0 — 22.12.2026
+
+Live video starts faster everywhere, most of all in the Home Assistant app on Mac: about 2–3 seconds instead of 10–12.
+
+### Added
+- Quick live video for the Home Assistant app on Mac (and any browser that plays HLS only). The integration passes the camera's own stream on in half-second pieces, nothing is re-encoded: the picture is there in 2–3 s, and at once if the camera was watched in the last 2 minutes. Home Assistant's own HLS, which needs 10–12 s after a break, stays as the fallback.
+- While the video is still starting, the still picture keeps moving, so the tile shows what happens now from the first moment.
+
+### Fixed
+- Live video in browsers appeared a second later than it could and stayed that second behind: the decoder was waiting for frames that never come. The card now tells it not to.
+- When a camera refused the connection for a moment, the card waited silently for 20 seconds. It tries again after half a second.
+- Now and then the dashboard showed "Custom element doesn't exist: fast-camera-card" instead of the camera until the page was reloaded.
+- "No signal" no longer appears in the Mac app while Home Assistant is still preparing the video.
+- A light copy of a camera with one stream only starts about 2 seconds sooner.
+
+### Changed
+- In the Mac app a tile now plays the camera's sub-stream, like everywhere else; the full picture comes when the camera is opened.
+- Live HLS in Chrome is played by hls.js, not by Chrome's own new player, which gives up on some streams.
+
 ## 1.34.7 — 20.12.2026
 
 The header of the camera popup is back in the Home Assistant app on Mac.
