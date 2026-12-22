@@ -76,6 +76,70 @@ const baseUrl = u => { u = String(u).trim().replace(/\/+$/, ''); if (!/^https?:\
 const fccStill = v => { let t = -1, f = -1, n = 0; return () => { const q = v.getVideoPlaybackQuality?.(), fr = q ? q.totalVideoFrames : -1;
   n = v.currentTime === t || (fr > 0 && fr === f) ? n + 1 : 0; t = v.currentTime; f = fr; return n; }; };
 
+// Home Assistant closes the page's connection when it has been hidden for 5 min and opens it again on return — the very moment the streams
+// start: a call that fails because of that waits for the connection instead of costing the stream a whole failed try.
+const fccCall = async (getHass, msg) => { for (let n = 0; ; n++) { const h = getHass(); try { return await h.callWS(msg); } catch (e) { const c = h.connection; if (n > 1 || !c || c.connected !== false) throw e;
+  await new Promise(r => { const f = () => { clearTimeout(t); c.removeEventListener('ready', f); r(); }, t = setTimeout(f, 10000); c.addEventListener('ready', f); }); } } };
+
+// ───── MSE without the decoder's hidden second ─────
+// Few cameras say in their H.264 header (SPS) that frames come in the order they are shown. A hardware decoder then waits for as many frames
+// as could still come out of order — about 10 — before it shows the first one, and stays that far behind: at 10 fps exactly 1 s, on every start.
+// WebRTC rewrites this field in the browser itself, MSE does not, so the card does it.
+// fccSps(SPS NAL) → the same SPS that says "0 reordered frames"; null = nothing to do (it says so already) or an SPS we can't read
+const fccSps = nal => {
+  const r = [], out = []; for (let i = 0; i < nal.length; i++) if (!(i > 2 && nal[i] === 3 && !nal[i - 1] && !nal[i - 2])) r.push(nal[i]);   // without the emulation prevention bytes
+  let p = 8;
+  const bit = () => { if (p >> 3 >= r.length) throw new Error('sps'); const b = (r[p >> 3] >> (7 - (p & 7))) & 1; p++; return b; }, u = n => { let v = 0; while (n--) v = v * 2 + bit(); return v; };
+  const ue = () => { let z = 0; while (!bit()) z++; return 2 ** z - 1 + u(z); }, se = () => { const k = ue(); return k & 1 ? (k + 1) / 2 : -k / 2; };
+  const copy = n => { for (let i = 0; i < n; i++) out.push((r[i >> 3] >> (7 - (i & 7))) & 1); }, w = (v, n) => { while (n--) out.push((v >> n) & 1); }, wue = v => { const n = 32 - Math.clz32(++v); w(0, n - 1); w(v, n); };
+  const hrd = () => { let n = ue() + 1; u(8); while (n--) { ue(); ue(); u(1); } u(20); };
+  try {
+    const profile = u(8); u(16); ue();
+    if ([100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 139, 134, 135].includes(profile)) { const chroma = ue(); if (chroma === 3) u(1); ue(); ue(); u(1);
+      if (u(1)) for (let i = 0; i < (chroma === 3 ? 12 : 8); i++) if (u(1)) for (let j = 0, last = 8, next = 8; j < (i < 6 ? 16 : 64); j++) { if (next) next = (last + se() + 256) % 256; last = next || last; } }   // scaling lists
+    ue(); const poc = ue(); if (poc === 0) ue(); else if (poc === 1) { u(1); se(); se(); for (let n = ue(); n--;) se(); }
+    const refs = ue(); u(1); ue(); ue(); if (!u(1)) u(1); u(1); if (u(1)) { ue(); ue(); ue(); ue(); }
+    let at = p;   // the rest is the VUI: copied up to its last part, that one (bitstream_restriction) written anew
+    if (u(1)) { if (u(1) && u(8) === 255) u(32); if (u(1)) u(1); if (u(1)) { u(4); if (u(1)) u(24); } if (u(1)) { ue(); ue(); } if (u(1)) u(65);
+      const a = u(1); if (a) hrd(); const b = u(1); if (b) hrd(); if (a || b) u(1); u(1); at = p;
+      if (u(1)) { u(1); ue(); ue(); ue(); ue(); if (!ue()) return null; }
+      copy(at); } else { copy(at); w(1, 1); w(0, 8); }
+    w(3, 2); wue(0); wue(0); wue(16); wue(16); wue(0); wue(Math.max(1, refs)); w(1, 1); while (out.length & 7) out.push(0);
+  } catch (_) { return null; }
+  const q = []; for (let i = 0, z = 0; i < out.length; i += 8) { let v = 0; for (let j = 0; j < 8; j++) v = v * 2 + out[i + j]; if (z > 1 && v < 4) { q.push(3); z = 0; } q.push(v); z = v ? 0 : z + 1; }
+  return new Uint8Array(q); };
+const fcc4 = s => [...s].reduce((v, c) => v * 256 + c.charCodeAt(0), 0);
+const fccBox = (d, from, to, type) => { const t = fcc4(type); for (let a = from; a >= 0 && a + 8 <= to;) { const n = d.getUint32(a); if (d.getUint32(a + 4) === t) return a; if (n < 8) break; a += n; } return -1; };   // offset of a box, -1 = none
+// one stream's fMP4 (go2rtc: a header, then a fragment per frame), piece by piece: run(piece) → the piece with that SPS in it, null = the stream does
+// have reordered frames (B-frames), nothing may be changed. on = it is being rewritten
+class FccNoDelay {
+  constructor() { this.on = false; this.head = true; }
+  run(buf) { try { return this.head ? this._head(buf) : this.on ? this._frag(buf) : buf; } catch (e) { console.warn('fast-camera-card sps', e); this.on = false; return buf; } }
+  // `nal` instead of the len bytes at `at`; sizes = where the 32-bit lengths around it are
+  _put(u, at, len, nal, sizes) { const k = nal.length - len, o = new Uint8Array(u.length + k), d = new DataView(o.buffer); o.set(u.subarray(0, at)); o.set(nal, at); o.set(u.subarray(at + len), at + nal.length);
+    for (const x of sizes) d.setUint32(x, d.getUint32(x) + k); return o; }
+  _head(buf) { this.head = false; const u = new Uint8Array(buf), d = new DataView(buf), moov = fccBox(d, 0, u.length, 'moov'); if (moov < 0) return buf; const end = moov + d.getUint32(moov);
+    for (let t = moov + 8; (t = fccBox(d, t, end, 'trak')) >= 0; t += d.getUint32(t)) {
+      const path = [moov, t]; let a = t, skip = 8;
+      for (const [type, next] of [['mdia', 8], ['minf', 8], ['stbl', 8], ['stsd', 16], ['avc1', 86], ['avcC', 0]]) { a = fccBox(d, a + skip, a + d.getUint32(a), type); if (a < 0) break; path.push(a); skip = next; }
+      if (a < 0) continue;
+      const at = a + 16, len = d.getUint16(a + 14), nal = fccSps(u.subarray(at, at + len)); if (!nal) return buf;
+      const h = fccBox(d, t + 8, t + d.getUint32(t), 'tkhd'); this.id = d.getUint32(h + (u[h + 8] ? 28 : 20)); this.on = true;
+      const o = this._put(u, at, len, nal, path); new DataView(o.buffer).setUint16(a + 14, nal.length); return o.buffer; }
+    return buf; }
+  _frag(buf) { const u = new Uint8Array(buf), d = new DataView(buf), moof = fccBox(d, 0, u.length, 'moof'), mdat = fccBox(d, 0, u.length, 'mdat'); if (moof < 0 || mdat < 0) return buf;
+    const mEnd = moof + d.getUint32(moof), traf = fccBox(d, moof + 8, mEnd, 'traf'), tEnd = traf + d.getUint32(traf), tfhd = fccBox(d, traf + 8, tEnd, 'tfhd'), trun = fccBox(d, traf + 8, tEnd, 'trun');
+    if (d.getUint32(tfhd + 12) !== this.id || d.getUint32(trun + 12) !== 1) return buf;   // sound, or not one frame per fragment
+    const f = d.getUint32(tfhd + 8); if (!(f & 16)) return buf;
+    const size = tfhd + 16 + (f & 1 ? 8 : 0) + (f & 2 ? 4 : 0) + (f & 8 ? 4 : 0), end = mdat + d.getUint32(mdat); let sps = 0;
+    for (let a = mdat + 8; a + 6 < end; a += 4 + d.getUint32(a)) { const type = u[a + 4] & 31; if (type === 7) sps ||= a;
+      if (type === 1 && this._b(u, a + 5)) return null; if (type === 1 || type === 5) break; }
+    if (!sps) return buf;
+    const nal = fccSps(u.subarray(sps + 4, sps + 4 + d.getUint32(sps))); return nal ? this._put(u, sps + 4, d.getUint32(sps), nal, [mdat, size, sps]).buffer : buf; }
+  _b(u, at) { let p = 0; const bit = () => (u[at + (p >> 3)] >> (7 - (p++ & 7))) & 1, ue = () => { let z = 0, v = 0; while (!bit() && z < 32) z++; for (let i = 0; i < z; i++) v = v * 2 + bit(); return 2 ** z - 1 + v; }; ue(); return ue() % 5 === 1; }   // slice header: first macroblock, slice type
+}
+const FCC_BF = new Set();   // streams with B-frames: played as they are
+
 // MSE over a go2rtc WebSocket. urlFor(src) → Promise<ws url> (direct host or a signed Home Assistant proxy path)
 class MseStream {
   constructor(video, urlFor, onStall) { this.v = video; this.urlFor = urlFor; this.onStall = onStall; }
@@ -88,7 +152,7 @@ class MseStream {
       if (this.tok !== tok) return;
       if (!url) { setTimeout(() => this.tok === tok && this._stalled(), 2000); return; }
       const ws = this.ws = new WebSocket(url); ws.binaryType = 'arraybuffer';
-      let sb = null; const q = [];
+      let sb = null, slow = false; const q = [], fix = FCC_BF.has(src) ? null : new FccNoDelay();
       // after a decode error the source buffer is dead: appendBuffer throws (InvalidStateError) — restart the stream instead of throwing on every message
       const broke = err => { if (this.tok !== tok) return; console.warn('fast-camera-card mse restart', err?.name || err); this._stalled(); };
       ws.onopen = () => ws.send(JSON.stringify({ type: 'mse', value: CODECS() }));
@@ -106,15 +170,18 @@ class MseStream {
                 // stay near the live edge: ~0.7 s lag is normal for MSE segments. Catch up smoothly with playbackRate;
                 // seek only on a big lag — every seek waits for a key-frame decode and freezes the picture.
                 const lag = end - v.currentTime;
+                // without the decoder's delay (fix) the picture starts right at the edge: a touch slower until ~0.6 s are in hand, so a hiccup of the link is no freeze.
+                if (fix?.on) slow = lag < 0.3 || lag < 0.6 && slow;
                 if (lag > 4) v.currentTime = end - 0.5;
-                else v.playbackRate = lag > 1.5 ? 1.25 : lag > 1.0 ? 1.1 : 1;
+                else v.playbackRate = lag > 1.5 ? 1.25 : lag > 1.0 ? 1.1 : slow ? 0.92 : 1;
                 if (!sb.updating && v.currentTime - v.buffered.start(0) > 10) try { sb.remove(v.buffered.start(0), v.currentTime - 5); } catch (_) {}
               }
             });
           }
           return;
         }
-        if (sb && this.tok === tok) { if (sb.updating || q.length) { q.push(e.data); if (q.length > 1000) broke(new Error('queue overflow')); } else try { sb.appendBuffer(e.data); } catch (err) { broke(err); } }
+        if (sb && this.tok === tok) { const data = fix ? fix.run(e.data) : e.data; if (!data) { FCC_BF.add(src); return this.start(src, onFirst); }
+          if (sb.updating || q.length) { q.push(data); if (q.length > 1000) broke(new Error('queue overflow')); } else try { sb.appendBuffer(data); } catch (err) { broke(err); } }
       };
       ws.onclose = () => { if (this.ws === ws) this._stalled(); };
     }, { once: true });
@@ -149,7 +216,7 @@ class WebRtcStream {
   async start(entity, onFirst) {
     this.stop(); const v = this.v, h = this.getHass(); this.src = entity; this.live = false; const tok = this.tok = {};
     if (!h) return;
-    let cfg = {}; try { cfg = await h.callWS({ type: 'camera/webrtc/get_client_config', entity_id: entity }); } catch (_) {}
+    let cfg = {}; try { cfg = await fccCall(this.getHass, { type: 'camera/webrtc/get_client_config', entity_id: entity }); } catch (_) {}
     if (this.tok !== tok) return;
     const pc = this.pc = new RTCPeerConnection(cfg.configuration || {});
     pc.addTransceiver('video', { direction: 'recvonly' }); pc.addTransceiver('audio', { direction: 'recvonly' });
@@ -306,7 +373,7 @@ class HlsStream {
     this.stop(); const v = this.v, h = this.getHass(); this.src = entity; this.live = false; const tok = this.tok = {};
     if (!h) return;
     let url = this._preUrl; this._preUrl = null;
-    if (!url) try { url = h.hassUrl((await h.callWS({ type: 'camera/stream', entity_id: entity, format: 'hls' })).url); } catch (e) { console.warn('fast-camera-card hls', entity, e.message || e); }
+    if (!url) try { url = h.hassUrl((await fccCall(this.getHass, { type: 'camera/stream', entity_id: entity, format: 'hls' })).url); } catch (e) { console.warn('fast-camera-card hls', entity, e.message || e); }
     if (this.tok !== tok) return;
     if (!url) { setTimeout(() => this.tok === tok && this._stalled(), 3000); return; }
     const Hls = v.canPlayType('application/vnd.apple.mpegurl') ? null : await loadHls().catch(() => null);
@@ -315,7 +382,7 @@ class HlsStream {
       const hls = this.hls = new Hls({ lowLatencyMode: true, liveSyncDurationCount: 2, liveMaxLatencyDurationCount: 5, backBufferLength: 10, maxBufferLength: 10 });
       hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal && this.hls === hls) this._stalled(); });
       hls.loadSource(url); hls.attachMedia(v);
-    } else v.src = url;
+    } else { v.src = url; v.addEventListener('error', this._bad = () => this.tok === tok && v.error && this._stalled()); }
     const first = () => { if (this.tok !== tok) return; this.live = true; v.classList.add('live'); onFirst && onFirst(); this.onChange && this.onChange(); };
     { let d = false; const f1 = () => { if (!d) { d = true; first(); } }; if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(f1); else v.addEventListener('playing', f1, { once: true });
       const tu = () => { if (d) return v.removeEventListener('timeupdate', tu); if (v.currentTime > 0) { v.removeEventListener('timeupdate', tu); f1(); } }; v.addEventListener('timeupdate', tu); }   // WebKit (HA macOS app) may never call requestVideoFrameCallback: first time update counts too
@@ -327,8 +394,24 @@ class HlsStream {
   stop() {
     clearInterval(this.wd); this.tok = null; const was = this.live; this.live = false; if (was && this.onChange) this.onChange();
     if (this.hls) { try { this.hls.destroy(); } catch (_) {} this.hls = null; }
+    if (this._bad) { this.v.removeEventListener('error', this._bad); this._bad = null; }
     this.v.classList.remove('live'); this.v.removeAttribute('src'); this.v.load();
   }
+  get slow() { return true; }   // Home Assistant's own HLS shows nothing before its first whole piece is there: 10–12 s after a break, not "no signal"
+}
+
+// the camera's own stream passed on by our server part (fast_camera, level "copy": not re-encoded) as HLS in 0.5 s pieces: a picture in about 2 s,
+// at once if someone watched it in the last 2 min. For players that know HLS only — the HA app on macOS — and where WebRTC finds no way.
+class CopyStream extends HlsStream {
+  constructor(video, getHass, stream) { super(video, getHass, null); this.stream = stream; }   // stream: a go2rtc stream next to the entity's own one (a Frigate camera's sub-stream)
+  get slow() { return false; }
+  async start(entity, onFirst) {
+    this.stop(); this.src = entity; const tok = this.ctok = {}; let r = null;
+    try { r = await fccCall(this.getHass, { type: 'fast_camera/transcode', entity_id: entity, level: 'copy', ...(this.stream ? { stream: this.stream } : {}) }); } catch (e) { console.info('[fcc] quick HLS:', entity, e.message || e); }
+    if (this.ctok !== tok) return;
+    if (!r) return this._stalled();   // no server part, or it can't take this camera: the next way at once
+    this._preUrl = this.getHass().hassUrl(r.url); return super.start(entity, onFirst); }
+  stop() { this.ctok = null; super.stop(); }
 }
 
 // WebRTC first, fallback stream if WebRTC gives no picture: no first frame within FIRST_MS or it fails before the first frame.
@@ -352,6 +435,7 @@ class LightStream extends HlsStream {
   get live() { return this.cur === this.fb ? !!this.fb.live : !!this._live; } set live(x) { this._live = x; }
   get pc() { return this.cur === this.fb ? this.fb.pc : null; }
   get kind() { return this.cur === this.fb ? this.fb.kind || 'fallback' : 'light'; }
+  get slow() { return this.cur === this.fb && !!this.fb.slow; }
   rate() { return this.cur === this.fb ? this.fb.rate?.() ?? null : null; }
   async start(entity, onFirst) {
     this.stop(); const tok = this.ltok = {}, h = this.getHass(); const i = h && await fccTcInfo(h); if (this.ltok !== tok) return;
@@ -372,6 +456,7 @@ class AutoStream {
   get live() { return !!this.cur?.live; }
   get pc() { return this.cur?.pc; }
   get kind() { return this.cur === this.prim ? 'webrtc' : this.cur ? 'fallback' : ''; }
+  get slow() { return !!this.cur?.slow; }
   rate() { return this.cur?.rate?.() ?? null; }
   start(_, onFirst) {
     this.stop(); const tok = this.tok = {}; this.onFirst = onFirst; this.got = false;
@@ -399,6 +484,7 @@ class ChainStream {
   get live() { return !!this.cur?.s.live; }
   get pc() { return this.cur?.s.pc; }
   get kind() { return this.cur ? this.cur.kind : ''; }
+  get slow() { return !!this.cur?.s.slow; }
   rate() { return this.cur?.s.rate?.() ?? null; }
   // mode: 'full' = the original quality only (HD chosen) — no step that re-encodes it; 'copy' = only the copy our server encodes (720p chosen)
   start(_, onFirst, mode) { this.stop(); this.tok = {}; this.onFirst = onFirst; this.got = false; this.tried = 0;
@@ -864,24 +950,27 @@ class FastCameraCard extends HTMLElement {
     // a source is: camera.xxx → WebRTC through HA (fallback MSE for Frigate cameras, HLS otherwise); anything else (go2rtc stream name or URL) → MSE through the HA Frigate proxy
     const mse = v => new MseStream(v, src => this._wsUrl(src), null);
     const mk = (video, spec, mode, onStall) => {
-      // no MSE in this browser (HA macOS / iOS app WebView): camera entity over WebRTC, or HLS (played natively) when WebRTC is missing too
-      if (!window.MediaSource && !window.ManagedMediaSource) { const e = /^camera\./.test(spec) ? spec : ent;
-        if (e) { const s1 = window.RTCPeerConnection ? new WebRtcStream(video, g, null) : new HlsStream(video, g, null); s1.onStall = onStall; return { s: s1, src: e }; } }
+      const tile = video === this.subV, none = { start() { setTimeout(() => this.onStall?.(), 0); }, stop() {}, live: false };   // none: a light copy without a stream to fall back to
+      const quick = (e, name) => ({ s: new CopyStream(video, g, name), src: e, ms: 8000, kind: 'quick hls' }), l720 = e => ({ s: new LightStream(video, g, none, e, '720'), src: e, ms: 20000, kind: 'light 720p', copy: true });
+      // no MSE in this browser (the HA app on macOS, old iOS): the camera entity over WebRTC where there is one, then HLS (the built-in player) — the quick one from our
+      // server part (for the tile: the camera's sub-stream), else Home Assistant's own
+      if (!window.MediaSource && !window.ManagedMediaSource) { const own = /^camera\./.test(spec), e = own ? spec : ent;
+        if (e) return { s: new ChainStream([...(window.RTCPeerConnection ? [{ s: new WebRtcStream(video, g, null), src: e, ms: FIRST_MS, kind: 'webrtc' }] : []), quick(e, own ? null : spec),
+          { s: new HlsStream(video, g, null), src: e, ms: 20000, kind: 'hls' }, ...(tile ? [] : [l720(e)])], onStall), src: e }; }
       if (!/^camera\./.test(spec)) { const s1 = mse(video); s1.onStall = onStall; return { s: s1, src: spec }; }
       const fr = spec === ent ? live : isFrig(spec);
       const fbSrc = fr ? (spec === ent ? c.stream || this.cam : h.states[spec]?.attributes?.camera_name || spec.split('.')[1]) : spec;
       const fb = fr ? mse(video) : new HlsStream(video, g, null), rtc = new WebRtcStream(video, g, null);
       const chain = mode === 'auto' && !fr && window.RTCPeerConnection;
       const s1 = mode === 'webrtc' ? rtc : mode === 'mse' && fr || mode === 'hls' && !fr ? fb
-        : chain ? new ChainStream([{ s: rtc, src: spec, ms: FIRST_MS, kind: 'webrtc' }, { s: fb, src: spec, ms: video === this.subV ? 10000 : 8000, kind: 'hls' },
+        : chain ? new ChainStream([{ s: rtc, src: spec, ms: FIRST_MS, kind: 'webrtc' }, quick(spec), { s: fb, src: spec, ms: tile ? 10000 : 8000, kind: 'hls' },
           // last: the copy our HA server encodes (the engine contract: any stream the link can't carry goes through it) — 540p for
           // the tile, 720p for HD (a 2560×1920 main stream over 4G); busy (2 at most) = this step fails, the card stays on SD
-          video === this.subV ? { s: new LightStream(video, g, new HlsStream(video, g, null), spec), src: spec, ms: 15000, kind: 'light', copy: true }
-            : { s: new LightStream(video, g, { start() { setTimeout(() => this.onStall?.(), 0); }, stop() {}, live: false }, spec, '720'), src: spec, ms: 20000, kind: 'light 720p', copy: true }], onStall)
+          tile ? { s: new LightStream(video, g, new HlsStream(video, g, null), spec), src: spec, ms: 15000, kind: 'light', copy: true } : l720(spec)], onStall)
         : mode === 'auto' && (!fr || this.base == null) ? new AutoStream(rtc, spec, fb, fbSrc, onStall) : fb;
       if (!(s1 instanceof AutoStream) && !(s1 instanceof ChainStream)) s1.onStall = onStall;
       // one stream only (no sub-stream): the tile gets a light copy encoded by HA (sd_mode: light forces it, another sd_mode turns it off)
-      if (video === this.subV && !fr && (mode === 'light' || mode === 'auto' && spec === hd)) { const l = new LightStream(video, g, s1, s1 === rtc ? spec : fbSrc); l.onStall = onStall; return { s: l, src: spec }; }
+      if (tile && !fr && (mode === 'light' || mode === 'auto' && spec === hd)) { const l = new LightStream(video, g, s1, s1 === rtc ? spec : fbSrc); l.onStall = onStall; return { s: l, src: spec }; }
       return { s: s1, src: s1 === rtc ? spec : fbSrc };
     };
     [this.sub, this.hd].forEach(x => x && x.stop());
@@ -897,7 +986,7 @@ class FastCameraCard extends HTMLElement {
   _qInit() { let q = null; try { q = sessionStorage.getItem(this._qKey()); } catch (_) {} this._q = ['auto', 'hd', '720', 'sd'].includes(q) ? q : ['auto', 'hd', '720', 'sd'].includes(this.c.quality) ? this.c.quality : 'auto'; this._qUi(); }
   async _wsUrl(src) {
     if (this.base) return `${this.base.ws}/live/mse/api/ws?src=${encodeURIComponent(src)}`;
-    const r = await this._hass.callWS({ type: 'auth/sign_path', path: `/api/frigate/${this.inst}/mse/api/ws?src=${encodeURIComponent(src)}`, expires: 60 });
+    const r = await fccCall(() => this._hass, { type: 'auth/sign_path', path: `/api/frigate/${this.inst}/mse/api/ws?src=${encodeURIComponent(src)}`, expires: 60 });
     return this._hass.hassUrl(r.path).replace(/^http/, 'ws');
   }
   getCardSize() { return 5; }
@@ -1340,7 +1429,8 @@ class FastCameraCard extends HTMLElement {
     if (this.hd instanceof ChainStream && this._qual === 'auto' && this.sub && !this.sub.live) { this._hdAfterSub = true; this._ld(); return; }
     this._hdAfterSub = false;
     if (!this.sub?.live) this._snapshot(true);
-    this._st(); this.hdV.muted = this.muted; this.hd.start(this.hdSrc, () => { clearTimeout(this._hdFirst); this._st(); }, this._qual === '720' ? 'copy' : 'full');   // Auto and Original: the original (WebRTC → HLS); the server's 720p copy only when chosen — on HA's 2 cores it does not keep up with a 2560×1920 main stream   // HD chosen = the original, never a copy; 720p chosen = our server's copy this._ld();
+    this._st(); this.hdV.muted = this.muted; this.hd.start(this.hdSrc, () => { clearTimeout(this._hdFirst); this._st(); }, this._qual === '720' ? 'copy' : 'full');   // Auto and Original: the original (WebRTC → HLS); the server's 720p copy only when chosen — on HA's 2 cores it does not keep up with a 2560×1920 main stream   // HD chosen = the original, never a copy; 720p chosen = our server's copy
+    this._ld();
     // Auto: HD that shows no frame in 12 s (a heavy main stream over 4G: WebRTC finds no route, HLS of 2560×1920 does not get
     // through) is dropped for 2 min — the picture stays SD, the loading bar goes, a toast says why; the quality button forces HD
     clearTimeout(this._hdFirst); const hd = this.hd;
@@ -1361,11 +1451,14 @@ class FastCameraCard extends HTMLElement {
   _hdGiveUp(why) { clearTimeout(this._hdFirst); console.info(`[fcc] HD: ${why} — staying on SD for 2 min`); this._hdSlowUntil = Date.now() + 120000; this.hd?.stop(); clearInterval(this._hdChk); this._st(); this._ld(); }   // Auto: quietly SD (the status says it); the quality menu forces Original
   _startSub() { if (this._pb || fccOther(this)) return; if (this._noFrigate) { this._frigPoll(); const hs = this._hass?.config?.state; if (hs && hs !== 'RUNNING') { this._frigWait = true; this._setOff(false); this.box.classList.add('wait'); return; } this._setOff(true, T('noFrigateHint')); this.shadowRoot.querySelector('.off-ov .t1').textContent = T('noFrigate'); return; }
     this._st(); this.box.classList.add('wait'); clearTimeout(this._offT);
-    this._offT = setTimeout(() => { if (!this.sub?.live) this._setOff(true, T('conn')); }, (this.c.offline_after ?? 9) * 1000);     // no picture after 9 s → "no signal" screen
+    const t0 = Date.now(), off = () => { if (this.sub?.live) return; if (this.sub?.slow && Date.now() - t0 < 16000) { this._offT = setTimeout(off, 1000); return; } this._setOff(true, T('conn')); };
+    this._offT = setTimeout(off, (this.c.offline_after ?? 9) * 1000);     // no picture after 9 s → "no signal" screen
+    this._snapRun();
     clearTimeout(this._ffT); const sub = this.sub;   // still no picture after 20 s (a transport that never starts on this link): restart, next try may take another transport
-    this._ffT = setTimeout(() => { if (this.sub !== sub || sub.live || this._pb) return;   // a chain of transports has its own steps (6 + 10 + 15 s) console.warn('fast-camera-card: no picture in 20 s —', this.subSrc, sub.kind || '');
+    this._ffT = setTimeout(() => { if (this.sub !== sub || sub.live || this._pb) return;
+      console.warn('fast-camera-card: no picture —', this.subSrc, sub.kind || '');
       if (sub instanceof LightStream && sub.cur === sub) LightStream.badUntil = Date.now() + 600000;   // the light copy never started here: the camera's own stream for 10 min
-      sub.stop(); this._subFailed(); }, sub instanceof ChainStream ? 40000 : 20000);
+      sub.stop(); this._subFailed(); }, sub instanceof ChainStream ? 40000 : 20000);   // a chain of transports has its own steps (6 + 8 + 10 + 15 s)
     this.sub.start(this.subSrc, () => { clearTimeout(this._ffT); this._st(); this._fails = 0; this._setOff(false);
       if (this._hdAfterSub) { this._hdAfterSub = false; if (this._wantHd() && !this.hd?.live) this._startHd(); } }); }
   // sub-stream dropped / failed: retry with back-off (0.5, 1, 2, 4, 8, 15 s…); from the 3rd failure in a row show the "no signal" screen
@@ -1380,17 +1473,23 @@ class FastCameraCard extends HTMLElement {
       tick(); this._cd = setInterval(tick, 500); } else t2.textContent = text || '';
     this._snapshot(false); this._offSnap = setInterval(() => this._snapshot(false), 15000); }   // keep the still picture fresh while the stream is down
   _retryNow() { if (this._noFrigate) { this._setOff(false); this.box.classList.add('wait'); return fccFrigProbe(this._hass).then(() => this._reResolve()); }   /* Retry: HA's own answer first, then everything from the start */ clearTimeout(this._rt); clearTimeout(this._ffT); this._fails = 0; this._setOff(true, T('conn')); this.sub.stop(); this._startSub(); }
-  _stopAll() { clearTimeout(this._hdFirst); if (this._talkOn) this._talk(false); clearTimeout(this._rt); clearTimeout(this._offT); clearTimeout(this._ffT); clearInterval(this._cd); clearInterval(this._offSnap); this.sub && this.sub.stop(); this.hd && this.hd.stop(); }
+  _stopAll() { clearTimeout(this._snT); clearTimeout(this._hdFirst); if (this._talkOn) this._talk(false); clearTimeout(this._rt); clearTimeout(this._offT); clearTimeout(this._ffT); clearInterval(this._cd); clearInterval(this._offSnap); this.sub && this.sub.stop(); this.hd && this.hd.stop(); }
   // loading state: .wait = no live video yet (only the progress bar over the snapshot / skeleton, no spinner), .hdwait = live sub, HD still loading
   _ld() { if (!this.box) return; const live = this.sub?.live || this.hd?.live;
     this.box.classList.toggle('wait', !live); this.box.classList.toggle('hdwait', false); this._st(); }   // HD loading over a live SD picture: only the status text ("Original…"), no progress bar over a picture that plays   // always a boolean: toggle(x, undefined) would flip
   // the badge: only the resolution of the picture that plays now (live SD / original / server copy / recording), at the bottom; empty while nothing plays
   _st() { if (!this.st) return; const v = this._curVideo(), on = v?.videoWidth && !(this._pb ? !this._pbSt?.frame : !(this.sub?.live || this.hd?.live)), t = on ? `${v.videoWidth}×${v.videoHeight}` : '';
     if (this.st.textContent !== t) this.st.textContent = t; this.st.style.display = t ? '' : 'none'; }
-  _snapshot(full) {
+  // While the video starts, the still is asked for again and again — the next one when the last has come — so the tile shows what happens now from the
+  // first moment on any transport. MSE and WebRTC start within a second or so: they get 1.5 s first (on a slow link the stills would take it from them).
+  _snapRun() { clearTimeout(this._snT); if (!this.c.snapshot) return; const sub = this.sub, t0 = performance.now();
+    const next = () => { const a = performance.now(); if (this.sub !== sub || sub.live || this._pb || a - t0 > 30000 || !this.isConnected || document.visibilityState !== 'visible' || this.box.classList.contains('off')) return;
+      this._snapshot(false, ok => { clearTimeout(this._snT); this._snT = setTimeout(next, ok ? Math.max(250, (performance.now() - a) * 2) : 3000); }); };
+    this._snT = setTimeout(next, window.MediaSource || window.ManagedMediaSource ? 1500 : 250); }
+  _snapshot(full, done) {
     if (!full && !this.c.snapshot) return;   // snapshot: false → live video only
     const H = this.c.snapshot_height ? `height=${this.c.snapshot_height}&` : '';
-    const i = this._snapI = new Image(); i.onload = () => { if (this._snapI === i) this._snapI = null; this.img.src = i.src; this.box.classList.add('hasimg'); };
+    const i = this._snapI = new Image(); i.onload = () => { if (this._snapI === i) this._snapI = null; this.img.src = i.src; this.box.classList.add('hasimg'); done?.(true); }; i.onerror = () => done?.(false);
     if (this.base) i.src = `${this.base.http}/api/${this.cam}/latest.jpg?${full ? '' : H}quality=${full ? 85 : 70}&t=${Date.now()}`;
     else { const p = this._hass.states[this.c.entity]?.attributes?.entity_picture; if (!p) return;      // camera_proxy with a rotating token
       i.src = this._hass.hassUrl(`${p}${p.includes('?') ? '&' : '?'}${full ? '' : H}t=${Date.now()}`); }
