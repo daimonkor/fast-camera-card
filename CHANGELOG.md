@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.35.1 — 22.12.2026
+
+The camera window on a computer takes the shape of the picture at once, without black bands at the sides.
+
+### Fixed
+- The opened camera could show black bands left and right of the picture when the buttons under it took two rows.
+
 ## 1.35.0 — 22.12.2026
 
 Live video starts faster everywhere, most of all in the Home Assistant app on Mac: about 2–3 seconds instead of 10–12.
