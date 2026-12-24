@@ -7,6 +7,14 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.35.3 — 24.12.2026
+
+On a phone the buttons of an open camera stay clear of the status bar and the camera cutout, upright and sideways.
+
+### Fixed
+- On a phone the buttons of an open camera no longer lie under the status bar, the camera cutout or the home strip, upright and sideways.
+- A camera opened with the phone held sideways fills the screen instead of shrinking to a strip.
+
 ## 1.35.2 — 22.12.2026
 
 The Create backup switch is now there when you update from the HACS / Marketplace page too.
