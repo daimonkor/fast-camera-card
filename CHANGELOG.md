@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.36.0 — 24.12.2026
+
+The badge in the corner of the picture now shows frames per second next to the resolution.
+
+### Added
+- The badge shows how many frames per second are really shown, next to the resolution, e.g. `2048×1536 · 15 fps`, live and in recordings. On a narrow tile it appears when the camera is opened.
+
 ## 1.35.3 — 24.12.2026
 
 On a phone the buttons of an open camera stay clear of the status bar and the camera cutout, upright and sideways.

@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.35.3';
+const FCC_VERSION = '1.36.0';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -1517,7 +1517,7 @@ class FastCameraCard extends HTMLElement {
   _st() { if (!this.st) return; const v = this._curVideo(), on = v?.videoWidth && !(this._pb ? !this._pbSt?.frame : !(this.sub?.live || this.hd?.live)), t = on ? `${v.videoWidth}×${v.videoHeight}${this._fps && this._fpsV === v && this._fpsFit() ? ` · ${this._fps} fps` : ''}` : '';
     if (this.st.textContent !== t) this.st.textContent = t; this.st.style.display = t ? '' : 'none'; }
   // a narrow tile has no room for the camera name, the resolution and the FPS in one row: the FPS waits for the opened view
-  _fpsFit() { const n = this._nameEl ||= this.shadowRoot.querySelector('.name'); return this.mode !== 'tile' || !n?.offsetWidth || this.box.clientWidth >= n.offsetWidth + 135; }
+  _fpsFit() { const n = this._nameEl ||= this.shadowRoot.querySelector('.name'); return (this.mode && this.mode !== 'tile') || !n?.offsetWidth || this.box.clientWidth >= n.offsetWidth + 135; }
   // frames really shown per second over the last 4 s (dropped ones do not count); no number until 2 s are measured, on pause, or where the browser does not count frames
   _fpsTick() { const v = this._curVideo(), n = fccFrames(v), now = performance.now(), l = this._fpsL ||= [];
     if (this._fpsV !== v || v.paused || v.seeking || document.hidden || n < 0 || (l.length && n < l[l.length - 1][1])) { l.length = 0; this._fps = 0; this._fpsV = v; }
