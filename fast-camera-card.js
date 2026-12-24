@@ -1014,6 +1014,10 @@ class FastCameraCard extends HTMLElement {
       ha-card.open{opacity:1!important;animation:none!important;transition:none!important;transform:none!important;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;contain:none!important;will-change:auto!important;isolation:auto!important}   /* page load: hidden (place kept) until the layout around stops moving, see _layWait */
       .box{position:relative;aspect-ratio:4/3;background:#000;touch-action:pan-y;user-select:none;-webkit-user-select:none}   /* tile: one finger scrolls the page, two fingers pinch */
       .box.zoom,.box.exp,.box.full{touch-action:none}
+      /* the phone's status bar, camera cutout and home strip: the Home Assistant app draws the page under them and sends their sizes as --app-safe-area-inset-*,
+         a browser reports them as env(). .sa is an invisible probe of these sizes: _zoomFit reads them, and a ResizeObserver tells when they arrive after a rotation */
+      .box{--sat:var(--app-safe-area-inset-top,env(safe-area-inset-top,0px));--sar:var(--app-safe-area-inset-right,env(safe-area-inset-right,0px));--sab:var(--app-safe-area-inset-bottom,env(safe-area-inset-bottom,0px));--sal:var(--app-safe-area-inset-left,env(safe-area-inset-left,0px))}
+      .sa{position:absolute;left:0;top:0;box-sizing:content-box;width:var(--sal);height:var(--sat);padding:var(--sat) var(--sar) var(--sab) var(--sal);visibility:hidden;pointer-events:none}
       .box.full{position:fixed;inset:0;z-index:9999;aspect-ratio:auto}
       .box.zoom{position:fixed;z-index:9999;aspect-ratio:auto;overflow:hidden;border-radius:12px;box-shadow:0 10px 40px #000;animation:fcc-zin .18s ease-out}   /* pinch: a player popup over the page (Reolink-like, size in _zoomBox); the page layout does not move */
       .zoom .stage{bottom:var(--pnl,0px);background:none}.zoom img,.zoom video{object-fit:contain}   /* picture letterboxed at 1×; zoom fills the bands */
@@ -1161,14 +1165,22 @@ class FastCameraCard extends HTMLElement {
       .notl .pad,.notl .oz{bottom:8px!important}
       /* phone fullscreen: keep the controls out of the system gesture strips (home swipe at the bottom, back swipe at the sides) */
       /* phone fullscreen: keep the top buttons out of the camera cutout / status area — the browser reports it (viewport-fit=cover) as safe-area insets; where it reports none, a margin of the usual punch-hole size */
-      @media (pointer:coarse) and (orientation:portrait){ .box.full{--gt:max(30px,env(safe-area-inset-top,0px));--gx:max(4px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))} }
-      @media (pointer:coarse) and (orientation:landscape){ .box.full{--gt:max(4px,env(safe-area-inset-top,0px));--gx:max(36px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))} }
-      .box.full .bar{top:var(--gt,4px);left:var(--gx,4px);right:var(--gx,4px)}
-      .box.full :is(.menu,.pop){top:calc(42px + var(--gt,4px))} .box.full .menu{right:calc(4px + var(--gx,4px))} .box.full .st{left:calc(4px + var(--gs,var(--gx,4px)));bottom:var(--gb,8px)}.box.full:not(.norec):not(.notl) .st{bottom:calc(var(--tlh,72px) + 14px + var(--gb,0px))}
-      @media (pointer:coarse){ .box.full{--gb:max(32px,env(safe-area-inset-bottom,0px));--gs:max(20px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))}
+      @media (pointer:coarse) and (orientation:portrait){ .box.full{--gt:max(30px,var(--sat));--gx:max(4px,var(--sal),var(--sar))} }
+      @media (pointer:coarse) and (orientation:landscape){ .box.full{--gt:max(4px,var(--sat));--gx:max(36px,var(--sal),var(--sar))} }
+      .box.zoom:not(.zpc){--gt:max(4px,var(--sat));--gx:max(4px,var(--sal),var(--sar))}   /* the phone popup fills the screen too */
+      .box.zoom:not(.zpc) .ui::before{height:calc(72px + var(--gt))}
+      .box:is(.full,.zoom:not(.zpc)) :is(.toast,.evc){top:calc(50px + var(--gt,4px))}
+      .box:is(.full,.zoom:not(.zpc)) :is(.gal,.view){box-sizing:border-box;padding:var(--sat) var(--sar) var(--sab) var(--sal)}
+      .box:is(.full,.zoom:not(.zpc)) .bar{top:var(--gt,4px);left:var(--gx,4px);right:var(--gx,4px)}
+      .box:is(.full,.zoom:not(.zpc)) :is(.menu,.pop){top:calc(42px + var(--gt,4px))} .box.full .menu{right:calc(4px + var(--gx,4px))} .box.full .st{left:calc(4px + var(--gs,var(--gx,4px)));bottom:var(--gb,8px)}.box.full:not(.norec):not(.notl) .st{bottom:calc(var(--tlh,72px) + 14px + var(--gb,0px))}
+      @media (pointer:coarse){ .box.full{--gb:max(32px,var(--sab));--gs:max(20px,var(--sal),var(--sar))}
         .full .tl{bottom:var(--gb);left:var(--gs);right:var(--gs)}
         .full:not(.norec):not(.notl) :is(.pad,.oz,.tkb){bottom:calc(var(--tlh,72px) + 14px + var(--gb))}
         .full:not(.norec):not(.notl) .ui::after{height:calc(var(--tlh,72px) + 44px + var(--gb))} }
+      /* phone held sideways: zoom ± and PTZ clear of the cutout strip; the pad is a little smaller to fit between the top buttons and the timeline, and under a full panel it moves to the free middle */
+      @media (max-height:500px) and (orientation:landscape) and (pointer:coarse){
+        .box:is(.full,.exp,.zoom) .oz{right:calc(8px + var(--sar))} .box:is(.full,.exp,.zoom) .pad{right:calc(56px + var(--sar));transform:scale(.75);transform-origin:100% 100%} .box.nozoom:is(.full,.exp,.zoom) .pad{right:calc(8px + var(--sar))}
+        .box:is(.exp,.zoom):not(.norec):not(.notl) :is(.oz,.pad){bottom:calc(var(--tlh,72px) + 4px)} .box:is(.exp,.zoom):not(.norec):not(.notl) .pad{right:calc(300px + var(--sar))} .box:is(.exp,.zoom) .st{left:calc(8px + var(--sal))} }
       .tlb{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.tlb .sp{flex:1}
       .tld{display:flex;align-items:center;gap:6px;margin-left:auto}   /* narrow screens: ‹ date › and the window size wrap to a second line on the right */
       /* … always below 820 px, not by what the row happens to hold: a row that wrapped when the speed / quality / time appeared made the panel
@@ -1229,7 +1241,7 @@ class FastCameraCard extends HTMLElement {
       @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.back{background:rgba(0,0,0,.6)}}
       .box:is(.exp,.zoom):not(.norec):not(.notl){--pnl:var(--tlh,72px)}
       .no720 [data-a=q720]{display:none}
-      .box.exp{--pnl:0px;--ew:min(calc(100vw - 64px),calc((100dvh - 64px - var(--pnl)) / var(--arh,.5625)));width:var(--ew);height:calc(var(--ew) * var(--arh,.5625) + var(--pnl));aspect-ratio:auto;
+      .box.exp{--pnl:0px;--mt:max(32px,calc(var(--sat) + 8px));--mb:max(32px,calc(var(--sab) + 8px));--ew:min(calc(100vw - 64px),calc((100dvh - var(--mt) - var(--mb) - var(--pnl)) / var(--arh,.5625)));top:calc(50% + (var(--mt) - var(--mb)) / 2);width:var(--ew);height:calc(var(--ew) * var(--arh,.5625) + var(--pnl));aspect-ratio:auto;
         border-radius:var(--ha-card-border-radius,16px);background:var(--card-background-color,#1c1c1e);box-shadow:0 24px 64px rgba(0,0,0,.4),0 0 0 1px rgba(255,255,255,.06);animation:fcc-pop .18s ease-out}
       .box.exp:not(.norec):not(.notl){--pnl:var(--tlh,72px)}
       /* the picture sits at the top edge: a big corner radius would clip the camera OSD (name / clock in the corners) */
@@ -1240,8 +1252,13 @@ class FastCameraCard extends HTMLElement {
       /* phone: expanded view = bottom sheet, full width, video edge to edge, rounded top, safe-area padding under the controls */
       @media (max-width:600px) and (orientation:portrait){
         .box.exp{--ew:100vw;left:0;top:auto;bottom:0;transform:none;width:100vw;height:calc(100vw * var(--arh,.5625) + var(--pnl));border-radius:24px 24px 0 0;animation:fcc-up .22s cubic-bezier(.2,.8,.2,1)}
-        .box.exp .tl{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+        .box.exp .tl{padding-bottom:calc(12px + var(--sab))}
         .box.exp::before{content:'';position:absolute;left:50%;top:6px;z-index:5;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:#ffffff8c;box-shadow:0 1px 3px #0006;pointer-events:none} }
+      /* a phone held sideways is too low for a window with margins (the picture shrank to nothing): the whole screen, controls clear of the cutout */
+      @media (max-height:500px) and (orientation:landscape) and (pointer:coarse){
+        .box.exp{--ew:100vw;left:0;top:0;transform:none;width:100vw;height:100dvh;border-radius:0!important;animation:none;--gt:max(4px,var(--sat));--gx:max(4px,var(--sal),var(--sar))}
+        .box.exp .bar{top:var(--gt);left:var(--gx);right:var(--gx)} .box.exp :is(.toast,.evc){top:calc(50px + var(--gt))}
+        .box.exp :is(.gal,.view){box-sizing:border-box;padding:var(--sat) var(--sar) var(--sab) var(--sal)} }
       :is(.exp,.zoom) .ld,:is(.exp,.zoom) .off-ov,:is(.exp,.zoom) .fl{bottom:var(--pnl,0px)}
       .exp .stage{bottom:var(--pnl,0px);background:#000}
       :is(.exp,.zoom) .pbt{top:calc((100% - var(--pnl,0px)) / 2)}
@@ -1250,6 +1267,8 @@ class FastCameraCard extends HTMLElement {
       :is(.exp,.zoom) .ui::before{height:72px;background:linear-gradient(rgba(0,0,0,.55),transparent);transition:opacity .2s}:is(.exp,.zoom) .ui:not(.on)::before{opacity:0}
       :is(.exp,.zoom) .ui::after{display:none}
       :is(.exp,.zoom) .tl{left:0;right:0;bottom:0;gap:6px;padding:8px 12px 12px;border-radius:0;background:var(--card-background-color,#1c1c1e);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;border-top:1px solid var(--divider-color,rgba(255,255,255,.08));pointer-events:auto}
+      .box.zoom:not(.zpc) .tl{padding-bottom:calc(12px + var(--sab))}
+      @media (max-height:500px) and (orientation:landscape) and (pointer:coarse){.box:is(.exp,.zoom) .tl{padding:4px max(12px,var(--sar)) max(4px,var(--sab)) max(12px,var(--sal))}}
       :is(.exp,.zoom) .tlb{gap:2px}:is(.exp,.zoom) .tlb button{height:40px;min-width:40px}
       :is(.exp,.zoom) .tlb button:not(.lv){color:var(--primary-text-color,#fff);filter:none}
       :is(.exp,.zoom) .tlb button:not(.lv):hover{background:rgba(127,127,127,.16)}:is(.exp,.zoom) .tlb button:not(.lv):active{background:rgba(127,127,127,.26)}
@@ -1271,7 +1290,7 @@ class FastCameraCard extends HTMLElement {
       .full .lgd button{background:#000000c2;box-shadow:0 0 0 1px #ffffff2e;font-size:13px;height:30px}.full .lgd button b{opacity:.85}.full .lgd button.off{background:#00000080}   /* fullscreen: chips sit over the picture */
       .view video,.view img{position:relative;flex:1;width:100%;min-height:0;object-fit:contain;pointer-events:auto;background:#000;opacity:1}
     </style>
-    <ha-card><img class="ghost" alt=""><div class="held-ic"><ha-icon icon="mdi:arrow-expand"></ha-icon><span>${T('opened')}</span></div><div class="back"></div><div class="box">
+    <ha-card><img class="ghost" alt=""><div class="held-ic"><ha-icon icon="mdi:arrow-expand"></ha-icon><span>${T('opened')}</span></div><div class="back"></div><div class="box"><div class="sa"></div>
       <div class="stage"><img><video class="sub" muted playsinline poster="${NOPOSTER}"></video><video class="hd" muted playsinline poster="${NOPOSTER}"></video><canvas class="pbf"></canvas><video class="pbv" muted playsinline poster="${NOPOSTER}"></video><video class="pbq" muted playsinline poster="${NOPOSTER}"></video><video class="pipv" muted playsinline poster="${NOPOSTER}"></video></div>
       <div class="ld"><div class="pg"></div></div><div class="pbt"></div>
       <div class="off-ov"><div class="ic"><ha-icon icon="mdi:video-off-outline"></ha-icon></div><div class="t1">${T('noSignal')}</div><div class="t2"></div><button data-a="retry"><ha-icon icon="mdi:refresh"></ha-icon>&nbsp;${T('retry')}</button></div>
@@ -1361,6 +1380,7 @@ class FastCameraCard extends HTMLElement {
       lg.addEventListener('click', e => { e.stopPropagation(); const b = e.composedPath().find(x => x.dataset?.k); if (!b) return; const off = this._evOff();
         off.has(b.dataset.k) ? off.delete(b.dataset.k) : off.add(b.dataset.k); try { localStorage.setItem('fcc-evoff', JSON.stringify([...off])); } catch (_) {} this._tlDraw(); }); }
     if (window.ResizeObserver) new ResizeObserver(() => { const h = $('.tl').offsetHeight; if (!h) return; const was = parseFloat(this.box.style.getPropertyValue('--tlh')); this.box.style.setProperty('--tlh', h + 'px'); if (this.mode === 'zoom' && !(Math.abs(was - h) <= 1)) this._refit?.(); }).observe($('.tl'));   // !(… <= 1): the FIRST measure (was = NaN) re-fits too — the popup was sized with the half-laid-out panel and kept black side bands until HD came
+    if (window.ResizeObserver) new ResizeObserver(() => { if (this.mode === 'zoom') this._refit?.(); }).observe($('.sa'), { box: 'border-box' });   // the app sends the new insets after the rotation's resize
     if (window.ResizeObserver) new ResizeObserver(en => { this._trkW = en[0].contentRect.width || this._trkW; }).observe($('.trk'));   // the track width for drawing, without a forced layout per frame   /* zoom popup: the panel grew (legend chips, a wrapped row) → the window grows with it, the picture keeps its size, no side bands */
     { const d = $('input.dayp'); ['pointerdown', 'pointerup', 'click'].forEach(n => d.addEventListener(n, e => e.stopPropagation()));
       d.addEventListener('change', () => { if (!d.value) return; const [y, m, dd] = d.value.split('-').map(Number); this._pickDay(new Date(y, m - 1, dd, 12).getTime() / 1000); this._showUi(); }); }
@@ -1394,6 +1414,8 @@ class FastCameraCard extends HTMLElement {
   // double tap: a zoomed-in picture goes back to 1× first (animated); otherwise the double_tap action
   _dblTap() { if (this.z.s > 1.01) { const z = { s: 1, x: 0, y: 0 }; this._clamp(z); this._animTo(z, 250); } else this._dbl(); }
   _dbl() { const d = this.c.double_tap; if (d === 'none') return; this._setMode(this.mode === 'tile' || !this.mode ? (d === 'fullscreen' ? 'full' : 'zoom') : 'tile'); }   // double tap / double click: the same popup a pinch opens (timeline and buttons in it)
+  // a phone held sideways: no room for a window with margins
+  _lowLand() { return matchMedia('(max-height: 500px) and (orientation: landscape) and (pointer: coarse)').matches; }
   _onOrient(landscape, force) {
     if (!this.c.rotate_fullscreen) return;
     if (!force && !matchMedia('(pointer: coarse)').matches) return;          // phones / tablets only
@@ -2022,7 +2044,8 @@ class FastCameraCard extends HTMLElement {
     if (this._histAct) return; this._histAct = go; addEventListener('touchend', go, true); addEventListener('pointerup', go, true); addEventListener('keydown', go, true); }
   _histClose() { if (!this._hist) return; this._histUnwait(); const mine = !this._histPend && history.state?.fcc === this._hist; this._hist = null; this._histPend = false;
     if (mine) { this._popIgnore = true; history.back(); } else if (!this._popIgnore) removeEventListener('popstate', this._onPop); }
-  _setMode(m) { if (m !== 'tile') this._layShow(true);
+  _setMode(m) { if ((m === 'exp' || m === 'zoom') && this.c.rotate_fullscreen && this._lowLand()) { this._autoFull = m; m = 'full'; }   // opened sideways = opened upright and turned: fullscreen, and the popup once turned back
+    if (m !== 'tile') this._layShow(true);
     const prev = this.mode || 'tile'; if (m === prev && (m === 'tile' || this.box.classList.contains(m))) return; this._stopAnim(); this._zOpen = false;
     if (prev === 'tile') this._tileHt = this.card.getBoundingClientRect().height || this.box.getBoundingClientRect().height;   // before the box leaves the page flow
     this.mode = m; this._openedAt = Date.now();
@@ -2612,7 +2635,9 @@ class FastCameraCard extends HTMLElement {
     const ar = this._ar(16 / 9);
     // phone: the whole screen, like the Reolink player; desktop / tablet: a window over the page as big as the screen allows (32 px margins) at the picture's aspect
     // desktop: the buttons sit in a strip above the picture (never over the camera's own name / clock stamp), ✕ at the strip's right end (Material 3 windowed dialog)
-    const phone = vw <= 600 && vh > vw, hd = phone ? 0 : 52, W = Math.round(phone ? vw : Math.min(vw - 64, (vh - 64 - pn - hd) * ar)), H = Math.round(phone ? vh : W / ar + pn), L = Math.round((vw - W) / 2), T0 = Math.round((vh - H - hd) / 2) + hd;
+    const phone = vw <= 600 && vh > vw || this._lowLand(), hd = phone ? 0 : 52, sa = getComputedStyle(this.shadowRoot.querySelector('.sa')), m = s => Math.max(32, (parseFloat(sa['padding' + s]) || 0) + 8);   // margins: 32 px, more where a system bar is wider
+    const mt = m('Top'), ml = m('Left'), aw = vw - ml - m('Right'), ah = vh - mt - m('Bottom');
+    const W = Math.round(phone ? vw : Math.min(aw, (ah - pn - hd) * ar)), H = Math.round(phone ? vh : W / ar + pn), L = phone ? 0 : Math.round(ml + (aw - W) / 2), T0 = phone ? 0 : Math.round(mt + (ah - H - hd) / 2) + hd;
     this.box.classList.toggle('zpc', !phone);
     Object.assign(this.box.style, { left: L + 'px', top: T0 + 'px', width: W + 'px', height: H + 'px' });
     this.box.style.setProperty('--zl', L + 'px'); this.box.style.setProperty('--zt', T0 + 'px'); this.box.style.setProperty('--zw', W + 'px'); }
