@@ -57,7 +57,7 @@ Nothing else to install: the video conversion for slow links uses the ffmpeg tha
 - Loading shows only a thin bar at the bottom of the picture, never a spinner over it.
 - HD over WebRTC through Home Assistant (about 1 s), falling back to MSE / HLS by itself; for a camera without Frigate, a 720p copy from the integration is the last resort.
 - **Quality** in the ⋮ menu: **Auto** (sub-stream on the tile, the original when opened, SD on a slow link), **Original** (the camera's full quality, never re-encoded, no automatic fallback), **720p** (a copy made by the integration, for cameras not in Frigate) or **SD**. A quality picked by hand lasts while the view is open; closing it goes back to the card's `quality`.
-- The **resolution badge** in the bottom corner shows the real size of the picture that plays now (e.g. `2048×1536`).
+- The **resolution badge** in the bottom corner shows the real size of the picture that plays now and how many frames per second are really shown (e.g. `2048×1536 · 15 fps`).
 - **Recovers by itself after a Home Assistant restart**: while HA starts the card shows loading instead of an error, then picks Frigate and the streams up again without a page reload.
 - Digital zoom 1× / 2× / 4×, pinch, mouse wheel, drag to pan. The pinch works like in phone camera apps (Reolink): the picture stays under your fingers, two fingers pan while zooming, it springs back at the edges, a swipe glides on, a double tap on a zoomed picture returns to 1×. A pinch on the tile opens a player popup over the page (whole frame); the next pinch zooms; the picture is letterboxed in it and zooming fills the black bands first, like the Reolink app.
 - **Save photo** of the current frame in full resolution, as `Camera_YYYY-MM-DD_HH-MM-SS.jpg`.
@@ -223,7 +223,7 @@ Entities that report no state (a Reolink siren, buttons, scripts) are lit by the
 | **What to show** | | |
 | `show_mute`, `show_photo`, `show_record`, `show_pip`, `show_fullscreen` | `true` | Top bar buttons |
 | `show_menu`, `show_expand`, `show_zoom`, `show_quality`, `show_events` | `true` | The ⋮ menu and its items; ⋮ hides itself when empty |
-| `show_name`, `show_status`, `show_timeline` | `true` | Camera name, resolution badge (bottom corner, the size of the picture that plays now), timeline |
+| `show_name`, `show_status`, `show_timeline` | `true` | Camera name, resolution and FPS badge (bottom corner, the size and frame rate of the picture that plays now), timeline |
 | **Behaviour** | | |
 | `double_tap` | `expand` | `expand` (the popup a pinch opens, with the timeline), `fullscreen` or `none` |
 | `pinch_popup` | `true` | Pinch on the tile opens a zoom popup |
@@ -324,7 +324,7 @@ What you see on 4G after that:
 | Tile | the camera's sub-stream as is (a camera with one stream: its only stream) | loads slower, no light copy |
 | Opened view / fullscreen | the camera's main stream as is | stays on it, may stutter |
 | Recording after a timeline tap | Frigate's own recording / the camera's own file | first frame can take tens of seconds |
-| Resolution badge | the real size of what plays, e.g. `2048×1536` | — |
+| Resolution badge | the real size and frame rate of what plays, e.g. `2048×1536 · 15 fps` | — |
 
 `Default quality` (`quality`) stays **Auto**: the tile plays the sub-stream and the opened view the original. `Original` (`quality: hd`) would play the main stream on the tile too, which is heavy on 4G.
 

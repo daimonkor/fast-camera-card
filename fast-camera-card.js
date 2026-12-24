@@ -15,7 +15,7 @@ const I18N = {
         ed_snapshot: 'Still picture before video', ed_snapshot_height: 'Still picture height, px (0 = full)', ed_sd_mode: 'SD transport (camera entity)', ed_hd_mode: 'HD transport (camera entity)',
         ed_timeline: 'Recordings timeline', ed_timeline_window: 'Timeline window on open', ed_archive_days: 'Archive depth, days (0 = the whole archive)', ed_events: 'Events gallery', ed_media_limit: 'Events in the gallery', ed_known_sub_labels: 'Known objects (sub labels)', edh_known_sub_labels: 'comma-separated, e.g. my_truck — own colour and a «Known» chip on the timeline',
         ed_ptz: 'PTZ arrows', ed_ptz_zoom: 'Optical zoom ±', ed_double_tap: 'Double tap', ed_pinch_popup: 'Pinch on the tile opens a zoom popup', ed_rotate_fullscreen: 'Landscape phone → fullscreen', ed_muted: 'Start muted', ed_ui_timeout: 'Hide controls after, s (0 = never)',
-        ed_show_name: 'Camera name', ed_show_status: 'Resolution badge', ed_show_mute: 'Sound button', ed_show_photo: 'Photo button', ed_show_pip: 'Picture-in-picture button', ed_show_fullscreen: 'Fullscreen button', ed_show_menu: '⋮ menu', ed_show_expand: '⋮ Expand', ed_show_events: '⋮ Events', ed_show_zoom: '⋮ Digital zoom', ed_show_quality: '⋮ Quality', ed_show_timeline: 'Recordings timeline', sec_show: 'What to show',
+        ed_show_name: 'Camera name', ed_show_status: 'Resolution and FPS badge', ed_show_mute: 'Sound button', ed_show_photo: 'Photo button', ed_show_pip: 'Picture-in-picture button', ed_show_fullscreen: 'Fullscreen button', ed_show_menu: '⋮ menu', ed_show_expand: '⋮ Expand', ed_show_events: '⋮ Events', ed_show_zoom: '⋮ Digital zoom', ed_show_quality: '⋮ Quality', ed_show_timeline: 'Recordings timeline', sec_show: 'What to show',
         ed_instance: 'Frigate instance id (Frigate only)', ed_hide_grace: 'Keep streams after the page is hidden, s', ed_offline_after: '"No signal" after, s', ed_url: 'Direct Frigate URL (unauthenticated, LAN only)',
         sec_video: 'Video (works without Frigate)', sec_frigate: 'Recordings and events — from the recorder', sec_frigate_off: 'Recordings and events — off (no recorder)', sec_controls: 'Controls', sec_advanced: 'Advanced',
         edh_sd: 'camera.xxx (any HA camera) — or, with Frigate: a go2rtc stream name / rtsp://… — empty = automatic', edh_hd: 'same choices — empty = automatic', auto_is: 'now: ',
@@ -33,7 +33,7 @@ const I18N = {
         ed_snapshot: 'Снимок до видео', ed_snapshot_height: 'Высота снимка, px (0 = полный)', ed_sd_mode: 'Транспорт SD (для сущности камеры)', ed_hd_mode: 'Транспорт HD (для сущности камеры)',
         ed_timeline: 'Таймлайн записей', ed_timeline_window: 'Окно таймлайна при открытии', ed_archive_days: 'Глубина архива, дней (0 = весь архив)', ed_events: 'Галерея событий', ed_media_limit: 'Событий в галерее', ed_known_sub_labels: 'Известные объекты (подписи)', edh_known_sub_labels: 'через запятую, например gruzovik — свой цвет и чип «Свои» на таймлайне',
         ed_ptz: 'Стрелки PTZ', ed_ptz_zoom: 'Оптический зум ±', ed_double_tap: 'Двойной тап', ed_pinch_popup: 'Щипок по плитке открывает окно зума', ed_rotate_fullscreen: 'Телефон горизонтально → весь экран', ed_muted: 'Без звука при старте', ed_ui_timeout: 'Скрывать кнопки через, с (0 = никогда)',
-        ed_show_name: 'Название камеры', ed_show_status: 'Значок разрешения', ed_show_mute: 'Кнопка звука', ed_show_photo: 'Кнопка фото', ed_show_pip: 'Кнопка «картинка в картинке»', ed_show_fullscreen: 'Кнопка «весь экран»', ed_show_menu: 'Меню ⋮', ed_show_expand: '⋮ Развернуть', ed_show_events: '⋮ События', ed_show_zoom: '⋮ Цифровой зум', ed_show_quality: '⋮ Качество', ed_show_timeline: 'Таймлайн записей', sec_show: 'Что показывать',
+        ed_show_name: 'Название камеры', ed_show_status: 'Значок разрешения и FPS', ed_show_mute: 'Кнопка звука', ed_show_photo: 'Кнопка фото', ed_show_pip: 'Кнопка «картинка в картинке»', ed_show_fullscreen: 'Кнопка «весь экран»', ed_show_menu: 'Меню ⋮', ed_show_expand: '⋮ Развернуть', ed_show_events: '⋮ События', ed_show_zoom: '⋮ Цифровой зум', ed_show_quality: '⋮ Качество', ed_show_timeline: 'Таймлайн записей', sec_show: 'Что показывать',
         ed_instance: 'Instance id интеграции Frigate (только Frigate)', ed_hide_grace: 'Держать потоки после ухода со страницы, с', ed_offline_after: '«Нет сигнала» через, с', ed_url: 'Прямой адрес Frigate (без авторизации, только локалка)',
         sec_video: 'Видео (работает и без Frigate)', sec_frigate: 'Записи и события — из выбранного движка', sec_frigate_off: 'Записи и события — выключены (движка нет)', sec_controls: 'Управление', sec_advanced: 'Дополнительно',
         edh_sd: 'camera.xxx (любая камера HA) — или, с Frigate: имя потока go2rtc / rtsp://… — пусто = автоматически', edh_hd: 'те же варианты — пусто = автоматически', auto_is: 'сейчас: ',
@@ -51,7 +51,7 @@ const I18N = {
         ed_snapshot: 'Знімок до відео', ed_snapshot_height: 'Висота знімка, px (0 = повний)', ed_sd_mode: 'Транспорт SD (для сутності камери)', ed_hd_mode: 'Транспорт HD (для сутності камери)',
         ed_timeline: 'Таймлайн записів', ed_timeline_window: 'Вікно таймлайна під час відкриття', ed_archive_days: 'Глибина архіву, днів (0 = увесь архів)', ed_events: 'Галерея подій', ed_media_limit: 'Подій у галереї', ed_known_sub_labels: 'Відомі об’єкти (підписи)', edh_known_sub_labels: 'через кому, наприклад gruzovik — свій колір і чип «Свої» на таймлайні',
         ed_ptz: 'Стрілки PTZ', ed_ptz_zoom: 'Оптичний зум ±', ed_double_tap: 'Подвійний тап', ed_pinch_popup: 'Щипок по плитці відкриває вікно зуму', ed_rotate_fullscreen: 'Телефон горизонтально → увесь екран', ed_muted: 'Без звуку на старті', ed_ui_timeout: 'Ховати кнопки через, с (0 = ніколи)',
-        ed_show_name: 'Назва камери', ed_show_status: 'Значок роздільності', ed_show_mute: 'Кнопка звуку', ed_show_photo: 'Кнопка фото', ed_show_pip: 'Кнопка «картинка в картинці»', ed_show_fullscreen: 'Кнопка «увесь екран»', ed_show_menu: 'Меню ⋮', ed_show_expand: '⋮ Розгорнути', ed_show_events: '⋮ Події', ed_show_zoom: '⋮ Цифровий зум', ed_show_quality: '⋮ Якість', ed_show_timeline: 'Таймлайн записів', sec_show: 'Що показувати',
+        ed_show_name: 'Назва камери', ed_show_status: 'Значок роздільності та FPS', ed_show_mute: 'Кнопка звуку', ed_show_photo: 'Кнопка фото', ed_show_pip: 'Кнопка «картинка в картинці»', ed_show_fullscreen: 'Кнопка «увесь екран»', ed_show_menu: 'Меню ⋮', ed_show_expand: '⋮ Розгорнути', ed_show_events: '⋮ Події', ed_show_zoom: '⋮ Цифровий зум', ed_show_quality: '⋮ Якість', ed_show_timeline: 'Таймлайн записів', sec_show: 'Що показувати',
         ed_instance: 'Instance id інтеграції Frigate (лише Frigate)', ed_hide_grace: 'Тримати потоки після виходу зі сторінки, с', ed_offline_after: '«Немає сигналу» через, с', ed_url: 'Пряма адреса Frigate (без авторизації, лише локальна мережа)',
         sec_video: 'Відео (працює й без Frigate)', sec_frigate: 'Записи та події — з обраного рушія', sec_frigate_off: 'Записи та події — вимкнені (рушія немає)', sec_controls: 'Керування', sec_advanced: 'Додатково',
         edh_sd: 'camera.xxx (будь-яка камера HA) — або, з Frigate: ім’я потоку go2rtc / rtsp://… — порожньо = автоматично', edh_hd: 'ті самі варіанти — порожньо = автоматично', auto_is: 'зараз: ',
@@ -75,6 +75,9 @@ const baseUrl = u => { u = String(u).trim().replace(/\/+$/, ''); if (!/^https?:\
 // audio kept the clock running (a remote link that drops the video only: the clock in the picture froze, nothing restarted)
 const fccStill = v => { let t = -1, f = -1, n = 0; return () => { const q = v.getVideoPlaybackQuality?.(), fr = q ? q.totalVideoFrames : -1;
   n = v.currentTime === t || (fr > 0 && fr === f) ? n + 1 : 0; t = v.currentTime; f = fr; return n; }; };
+
+// frames shown so far, −1 = the browser does not say (WebKit without getVideoPlaybackQuality has its own counters)
+const fccFrames = v => { const q = v?.getVideoPlaybackQuality?.(); return q ? q.totalVideoFrames - q.droppedVideoFrames : v?.webkitDecodedFrameCount >= 0 ? v.webkitDecodedFrameCount - (v.webkitDroppedFrameCount || 0) : -1; };
 
 // Home Assistant closes the page's connection when it has been hidden for 5 min and opens it again on return — the very moment the streams
 // start: a call that fails because of that waits for the connection instead of costing the stream a whole failed try.
@@ -537,7 +540,7 @@ const FCC_DEFAULTS = {
   offline_after: 9,         // s without a picture → "no signal" screen
   // what is shown — every element can be turned off (timeline / events appear only for a Frigate camera anyway)
   show_name: true,          // camera name on the tile
-  show_status: true,        // resolution badge (bottom corner)
+  show_status: true,        // resolution and FPS badge (bottom corner)
   show_mute: true,          // sound button
   show_photo: true,         // save-photo button
   show_record: true,        // record-video button (record → mm:ss timer → stop → the file is saved)
@@ -1139,7 +1142,7 @@ class FastCameraCard extends HTMLElement {
       .zoomv button{pointer-events:auto}
       .name{position:absolute;left:8px;bottom:8px;z-index:2;color:#fff;background:#0008;padding:2px 8px;border-radius:10px;font:500 12px Roboto,sans-serif}
       .ui.on ~ .name{display:none}.ui.on ~ .st{right:auto;left:8px}   /* tile with controls up: the badge takes the name's corner (zoom ± / PTZ use the right one) */
-      .st{position:absolute;right:8px;bottom:8px;z-index:2;color:#fff;font:11px Roboto,sans-serif;font-variant-numeric:tabular-nums;background:#0008;padding:1px 6px;border-radius:8px;opacity:.8;pointer-events:none}
+      .st{position:absolute;white-space:nowrap;right:8px;bottom:8px;z-index:2;color:#fff;font:11px Roboto,sans-serif;font-variant-numeric:tabular-nums;background:#0008;padding:1px 6px;border-radius:8px;opacity:.8;pointer-events:none}
       .hdtag{display:none}.full .hdtag{display:block}
       :is(.full,.exp,.zoom) .st{right:auto;left:8px;bottom:calc(var(--pnl,0px) + 8px)}   /* open views: bottom-left corner of the picture, just above the timeline (the right corner holds zoom ± and PTZ) */
       .noevents [data-a=media]{display:none}
@@ -1398,7 +1401,7 @@ class FastCameraCard extends HTMLElement {
       if (on) { this._busyStop = true; this._stopAll(); clearInterval(this._hdChk); this._snapshot(false); this.box.classList.remove('wait', 'hdwait'); } else if (this._busyStop) { this._busyStop = false;   // resume: cards on screen at once, the rest spread out (nine streams at once choke a 4G link)
         const r = this.getBoundingClientRect(), vis = r.bottom > 0 && r.top < innerHeight; clearTimeout(this._busyT);
         this._busyT = setTimeout(() => { if (!this._busyStop && !this._pb && !fccOther(this) && this.isConnected && document.visibilityState === 'visible') this._start(); }, vis ? 0 : 1500 + Math.random() * 3000); } };
-    window.addEventListener('fcc-busy', this._busy); document.addEventListener('visibilitychange', this._vis); this._layWait(); this._start(); clearInterval(this._ozIv); this._ozIv = setInterval(() => this._ozTone(), 700);
+    window.addEventListener('fcc-busy', this._busy); document.addEventListener('visibilitychange', this._vis); this._layWait(); this._start(); clearInterval(this._ozIv); this._ozIv = setInterval(() => this._ozTone(), 700); clearInterval(this._fpsIv); this._fpsIv = setInterval(() => this._fpsTick(), 1000);
     // phone rotation (like YouTube): an open view (expanded / pinch popup) goes fullscreen in landscape and comes back in portrait;
     // any viewport change re-fits the popup
     this._mq = this._mq || matchMedia('(orientation: landscape)');
@@ -1448,7 +1451,7 @@ class FastCameraCard extends HTMLElement {
       this._stlF = requestAnimationFrame(tick); };
     this._stlF = requestAnimationFrame(tick); }
   _layShow(now) { cancelAnimationFrame(this._stlF); this._stlF = 0; const c = this.card; if (c?.classList.contains('settle')) { c.classList.remove('settle'); if (!now) c.classList.add('settled'); } }   // now: a view opens — no fade
-  disconnectedCallback() { cancelAnimationFrame(this._stlF); if (this._recR) this._rec(false); clearTimeout(this._fpT); this._fpT = null; if (FCC_BUSY === this) fccBusy(this, false); window.removeEventListener('fcc-busy', this._busy); clearInterval(this._ozIv); if (this._hist) { this._hist = null; this._histUnwait(); removeEventListener('popstate', this._onPop); } document.removeEventListener('visibilitychange', this._vis); this._mq?.removeEventListener?.('change', this._orient); removeEventListener('resize', this._refit); window.visualViewport?.removeEventListener('resize', this._refit); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._vvKey = null; this._vvHls?.destroy(); this._vvHls = null; this._stopAll(); }
+  disconnectedCallback() { cancelAnimationFrame(this._stlF); if (this._recR) this._rec(false); clearTimeout(this._fpT); this._fpT = null; if (FCC_BUSY === this) fccBusy(this, false); window.removeEventListener('fcc-busy', this._busy); clearInterval(this._ozIv); clearInterval(this._fpsIv); if (this._hist) { this._hist = null; this._histUnwait(); removeEventListener('popstate', this._onPop); } document.removeEventListener('visibilitychange', this._vis); this._mq?.removeEventListener?.('change', this._orient); removeEventListener('resize', this._refit); window.visualViewport?.removeEventListener('resize', this._refit); if (this.mode && this.mode !== 'tile') this._setMode('tile'); this._vvKey = null; this._vvHls?.destroy(); this._vvHls = null; this._stopAll(); }
 
   _start() { if (!this.c || !this._hass || document.visibilityState !== 'visible') return; if (!this._kind) { this._resolve(); if (this.c.muted === false && this.muted) this._act('mute'); }
     this._snapshot(false); this._startSub(); if (this._wantHd()) this._startHd(); }
@@ -1510,9 +1513,18 @@ class FastCameraCard extends HTMLElement {
   // loading state: .wait = no live video yet (only the progress bar over the snapshot / skeleton, no spinner), .hdwait = live sub, HD still loading
   _ld() { if (!this.box) return; const live = this.sub?.live || this.hd?.live;
     this.box.classList.toggle('wait', !live); this.box.classList.toggle('hdwait', false); this._st(); }   // HD loading over a live SD picture: only the status text ("Original…"), no progress bar over a picture that plays   // always a boolean: toggle(x, undefined) would flip
-  // the badge: only the resolution of the picture that plays now (live SD / original / server copy / recording), at the bottom; empty while nothing plays
-  _st() { if (!this.st) return; const v = this._curVideo(), on = v?.videoWidth && !(this._pb ? !this._pbSt?.frame : !(this.sub?.live || this.hd?.live)), t = on ? `${v.videoWidth}×${v.videoHeight}` : '';
+  // the badge: the resolution of the picture that plays now (live SD / original / server copy / recording) and its measured frame rate, at the bottom; empty while nothing plays
+  _st() { if (!this.st) return; const v = this._curVideo(), on = v?.videoWidth && !(this._pb ? !this._pbSt?.frame : !(this.sub?.live || this.hd?.live)), t = on ? `${v.videoWidth}×${v.videoHeight}${this._fps && this._fpsV === v && this._fpsFit() ? ` · ${this._fps} fps` : ''}` : '';
     if (this.st.textContent !== t) this.st.textContent = t; this.st.style.display = t ? '' : 'none'; }
+  // a narrow tile has no room for the camera name, the resolution and the FPS in one row: the FPS waits for the opened view
+  _fpsFit() { const n = this._nameEl ||= this.shadowRoot.querySelector('.name'); return this.mode !== 'tile' || !n?.offsetWidth || this.box.clientWidth >= n.offsetWidth + 135; }
+  // frames really shown per second over the last 4 s (dropped ones do not count); no number until 2 s are measured, on pause, or where the browser does not count frames
+  _fpsTick() { const v = this._curVideo(), n = fccFrames(v), now = performance.now(), l = this._fpsL ||= [];
+    if (this._fpsV !== v || v.paused || v.seeking || document.hidden || n < 0 || (l.length && n < l[l.length - 1][1])) { l.length = 0; this._fps = 0; this._fpsV = v; }
+    if (!v.paused && !v.seeking && !document.hidden && n >= 0) { l.push([now, n]); while (l.length > 2 && now - l[1][0] >= 4000) l.shift();
+      const dt = (now - l[0][0]) / 1000, f = dt >= 1.9 ? (n - l[0][1]) / dt : 0;
+      if (!f || Math.abs(f - this._fps) > .7) this._fps = Math.round(f); }   // 14.6 ↔ 15.4 must not make the number flicker
+    this._st(); }
   // While the video starts, the still is asked for again and again — the next one when the last has come — so the tile shows what happens now from the
   // first moment on any transport. MSE and WebRTC start within a second or so: they get 1.5 s first (on a slow link the stills would take it from them).
   _snapRun() { clearTimeout(this._snT); if (!this.c.snapshot) return; const sub = this.sub, t0 = performance.now();
