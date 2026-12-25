@@ -1143,6 +1143,7 @@ class FastCameraCard extends HTMLElement {
       .zoomv button{pointer-events:auto}
       .name{position:absolute;left:8px;bottom:8px;z-index:2;color:#fff;background:#0008;padding:2px 8px;border-radius:10px;font:500 12px Roboto,sans-serif}
       .ui.on ~ .name{display:none}.ui.on ~ .st{right:auto;left:8px}   /* tile with controls up: the badge takes the name's corner (zoom ± / PTZ use the right one) */
+      .box:is(.full,.exp,.zoom):is(.norec,.notl) .name{bottom:calc(30px + var(--gb,0px))}   /* open view without a timeline: the badge takes the bottom-left corner, the name stands above it */
       .st{position:absolute;white-space:nowrap;right:8px;bottom:8px;z-index:2;color:#fff;font:11px Roboto,sans-serif;font-variant-numeric:tabular-nums;background:#0008;padding:1px 6px;border-radius:8px;opacity:.8;pointer-events:none}
       .hdtag{display:none}.full .hdtag{display:block}
       :is(.full,.exp,.zoom) .st{right:auto;left:8px;bottom:calc(var(--pnl,0px) + 8px)}   /* open views: bottom-left corner of the picture, just above the timeline (the right corner holds zoom ± and PTZ) */
