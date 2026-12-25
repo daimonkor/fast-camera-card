@@ -12,7 +12,7 @@ which Home Assistant and HACS show in the update dialog.
 A frozen picture comes back sooner.
 
 ### Fixed
-- When the picture froze while the sound went on, the card waited about 5 seconds before reconnecting. Now it waits about 2.
+- When the picture froze while the sound went on, the card waited about 5 seconds before reconnecting. Now it waits about 3.
 
 ## 1.37.3 — 25.12.2026
 
