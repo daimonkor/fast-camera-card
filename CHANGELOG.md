@@ -7,6 +7,19 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.39.0 — 25.12.2026
+
+An optional middle stream for weak links, and the quality button tells the truth.
+
+### Added
+- A new `mid` option: a middle stream between the original and the light one. In Auto an opened camera steps down original → middle → light and climbs back by itself. It is also a choice in the quality menu.
+
+### Fixed
+- The quality button under a live camera showed the quality a recording would get, not what was playing.
+
+### Changed
+- With "Original" chosen by hand, the light stream under it stops, so it does not take from the link.
+
 ## 1.38.2 — 25.12.2026
 
 A recording starts sooner after a tap on the timeline.
