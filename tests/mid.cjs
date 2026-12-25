@@ -18,11 +18,13 @@ const srv = http.createServer((q, r) => { if (q.url === '/card.js') { r.setHeade
       card._setMode('zoom'); await sleep(300); out.open = now(); out.openLab = lab();
       card._hdGiveUp('test'); await sleep(200); out.down1 = now(); out.lab1 = lab();
       card._hdGiveUp('test'); await sleep(200); out.down2 = now(); out.lab2 = lab();
+      card._midSlowUntil = card._hdSlowUntil = 0; card._hdUp(); await sleep(200); out.up = now();
       card._setQ('hd'); card._hdSlowUntil = 0; card.hd.stop(); card._startHd(); await sleep(200); out.orig = now();
       card._setMode('tile'); await sleep(200); out.closed = now(); return out; });
     const j = JSON.stringify;
     if (type === 'wifi') { res('wifi: Auto opens the original', j(x.open) === j(['full', false, true, true]), j(x.open)); res('one step down: the middle stream', j(x.down1) === j(['mid', true, false, true]), j(x.down1));
       res('labels', x.lab1 === 'A · 768p' && x.lab2 === 'A · SD', j([x.openLab, x.lab1, x.lab2])); res('two steps down: the light stream', !x.down2[1] && !x.down2[2] && x.down2[3], j(x.down2)); }
+    if (type === 'wifi') res('climbs back to the original', j(x.up) === j(['full', false, true, true]), j(x.up));
     else res('mobile: Auto starts at the middle stream', j(x.open) === j(['mid', true, false, true]), j(x.open));
     res(type + ': Original by hand stops the light stream', j(x.orig) === j(['full', false, true, false]), j(x.orig)); res(type + ': closing brings it back', x.closed[3] && !x.closed[1] && !x.closed[2], j(x.closed)); await p.close(); }
   await b.close(); srv.close(); process.exit(ok ? 0 : 1); })();

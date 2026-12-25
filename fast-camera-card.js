@@ -1118,6 +1118,7 @@ class FastCameraCard extends HTMLElement {
       .bar ha-icon{--mdc-icon-size:22px}
       .box[data-pip=no] [data-a=pip],.bar [data-a=more].empty{display:none}
       .menu{position:absolute;top:46px;right:8px;z-index:6;display:none;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;flex-direction:column;gap:2px;min-width:200px;padding:6px;border-radius:12px;background:#1d1d1fee;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 8px 28px #000b;animation:fcc-in .12s}
+      .mq [hidden]{display:none!important}.mq:has([data-a=qmid]:not([hidden])) button{padding:0 7px;min-width:0}
       .menu>*{flex:none}.menu.on{display:flex}.ui.on .menu.on{pointer-events:auto}
       .menu .mi{background:transparent;justify-content:flex-start;gap:14px;width:100%;height:42px;border-radius:8px;padding:0 12px;font:500 14px Roboto,sans-serif}
       .menu .mi:hover,.menu .mi:active{background:#ffffff1c}
@@ -1479,7 +1480,7 @@ class FastCameraCard extends HTMLElement {
   _startHd() {
     if (!this.hd || this._noFrigate || this._pb || fccOther(this)) return;   // a recording is on screen: live stays off (it would eat the link the recording needs)
     if (this._qual === 'sd' || this._lightOnly()) { this._subBack(); this._st(); this._ld(); return; }
-    const lv = this._level(); if (lv !== this._hdLv) { this.hd.stop(); this._hdLv = lv; this.hd = lv === 'mid' ? this.hdMid : this.hdFull; this.hdSrc = lv === 'mid' ? this.c.mid : this.hdFullSrc; }
+    const lv = this._level(); if (this.hdMid && lv !== this._hdLv) { this.hd.stop(); this._hdLv = lv; this.hd = lv === 'mid' ? this.hdMid : this.hdFull; this.hdSrc = lv === 'mid' ? this.c.mid : this.hdFullSrc; }
     if (this._qual !== 'hd') this._subBack();
     if (this._qual === 'auto' && this.c.slow_link && (lv === 'mid' ? this._midSlowUntil : this._hdSlowUntil) > Date.now()) { this._subBack(); this._st(); this._ld(); return; }
     // a camera reached through HA (no Frigate): HD waits for the SD picture — both at once overload HA and the link, and SD took 30 s
@@ -1510,9 +1511,14 @@ class FastCameraCard extends HTMLElement {
   // live HD status: the original with its size when known (Original 2560×1920), or 720p for our server's copy
   // Auto, one step down: original → middle stream (where there is one) → the light stream; the step left is tried again after 2 min
   _hdGiveUp(why) { clearTimeout(this._hdFirst); clearInterval(this._hdChk); const mid = this._hdLv === 'mid';
-    if (mid) this._midSlowUntil = Date.now() + 120000; else this._hdSlowUntil = Date.now() + 120000;
+    // back up by itself while the camera stays open: after 2 min, then 4, then 8 if the step keeps failing
+    const wait = 120000 * 2 ** Math.min(2, this._upN || 0); this._upN = (this._upN || 0) + 1;
+    if (mid) this._midSlowUntil = Date.now() + wait; else this._hdSlowUntil = Date.now() + wait;
+    clearTimeout(this._upT); this._upT = setTimeout(() => this._hdUp(), wait + 500);
     const next = !mid && this.hdMid && !(this._midSlowUntil > Date.now());
-    console.info(`[fcc] ${mid ? 'middle stream' : 'HD'}: ${why} — ${next ? 'the middle stream' : 'SD'} for 2 min`); this.hd?.stop(); this._subBack(); if (next) this._startHd(); this._st(); this._ld(); }
+    console.info(`[fcc] ${mid ? 'middle stream' : 'HD'}: ${why} — ${next ? 'the middle stream' : 'SD'} for ${wait / 60000} min`); this.hd?.stop(); this._subBack(); if (next) this._startHd(); this._st(); this._ld(); }
+  _hdUp() { if (this._qual !== 'auto' || this._pb || !this._wantHd() || document.visibilityState !== 'visible') return;
+    if (this.hd?.live && (!this.hdMid || this._level() === this._hdLv)) return; this._startHd(); }
   // which stream fills the HD slot
   _level() { if (!this.hdMid) return 'full'; if (this._qual === 'mid') return 'mid';
     return this._qual === 'auto' && this.c.slow_link && (fccCellular() || this._hdSlowUntil > Date.now()) ? 'mid' : 'full'; }
@@ -2139,7 +2145,7 @@ class FastCameraCard extends HTMLElement {
     this._tinyChk();
     if (m === 'tile' && this._pb) this._goLive(true);
     if (m !== 'tile' && prev === 'tile') this._tlLoad();
-    if (m === 'tile') { if (this._subOff) { this._snapshot(true); this._subBack(); } this._qReset(); clearInterval(this._hdChk); clearInterval(this._tlIv); clearInterval(this._tlSl); this._tlC = null; this._tlPend = 0; if (!this._wantHd()) this.hd?.stop(); /* HD in picture-in-picture keeps going */ this._st(); this._ld(); document.removeEventListener('keydown', this._esc || (() => {})); return; }
+    if (m === 'tile') { clearTimeout(this._upT); this._upN = 0; if (this._subOff) { this._snapshot(true); this._subBack(); } this._qReset(); clearInterval(this._hdChk); clearInterval(this._tlIv); clearInterval(this._tlSl); this._tlC = null; this._tlPend = 0; if (!this._wantHd()) this.hd?.stop(); /* HD in picture-in-picture keeps going */ this._st(); this._ld(); document.removeEventListener('keydown', this._esc || (() => {})); return; }
     this._esc = this._esc || (e => { if (e.key !== 'Escape') return; if (this.view.classList.contains('on')) this._closeView(); else if (this.gal.classList.contains('on')) this._closeMedia(); else this._setMode('tile'); }); document.addEventListener('keydown', this._esc);
     if (prev === 'tile' && !this.hd?.live) this._startHd();   // sub keeps playing until HD has a frame (forced HD is already on)
   }

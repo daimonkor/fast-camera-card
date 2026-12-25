@@ -208,6 +208,7 @@ Entities that report no state (a Reolink siren, buttons, scripts) are lit by the
 | **Video** | | |
 | `sd` | Frigate: `<camera>_sub`; otherwise `entity` | Source for the tile |
 | `hd` | Frigate: the entity; otherwise its `*_clear` / `*_main` sibling, else `entity` | Source for expanded / fullscreen / HD |
+| `mid` | — | Optional middle stream (a go2rtc name, e.g. `front_mid`): in Auto an opened camera steps original → middle → `sd` on a weak link and climbs back; also a choice in the quality menu |
 | `quality` | `auto` | `auto`, `hd` (shown as Original: the camera's own full quality), `720` (a 720p copy encoded by the Fast Camera server, for cameras not in Frigate) or `sd`; a quality picked in the ⋮ menu or on the timeline lasts while the view is open; closing it goes back to this one. A quality chosen by hand is kept, with no automatic fallback |
 | `slow_link` | `true` | In `auto`, drop HD to SD when the connection can't keep up (retries after 2 minutes) |
 | `snapshot` / `snapshot_height` | `true` / `360` | Show a still picture before live video; its height in px (`0` = full size) |
