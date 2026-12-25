@@ -737,7 +737,7 @@ class FccEngineFrigate extends FccEngineHA {
     return r.sid ? { url: this.h.hassUrl(r.url), kind: 'hls', t, offset: 0, map, lv, sid: r.sid, live: true } : { url: this.h.hassUrl(r.path), kind: 'hls', t, offset: 0, map, lv: 'hd' }; }
   async events(limit) {
     const ev = fccJ(await this.h.callWS({ type: 'frigate/events/get', instance_id: this.card.inst, cameras: [this.card.cam], limit }));
-    return (ev || []).map(e => ({ id: e.id, start: e.start_time, label: e.label || '', sub: Array.isArray(e.sub_label) ? e.sub_label[0] : e.sub_label || '', clip: !!e.has_clip, thumb: true, raw: e })); }
+    return (ev || []).map(e => ({ id: e.id, start: e.start_time, end: e.end_time, label: e.label || '', sub: Array.isArray(e.sub_label) ? e.sub_label[0] : e.sub_label || '', clip: !!e.has_clip, thumb: true, raw: e })); }
   async media(e, kind) {
     const id = encodeURIComponent(e.id), b = this.card.base;
     if (b) return { url: `${b.http}/api/events/${id}/${kind === 'thumb' ? 'thumbnail.webp' : kind === 'clip' ? 'clip.mp4' : 'snapshot.jpg'}`, kind: 'mp4' };
@@ -806,7 +806,7 @@ class FccEngineReolink extends FccEngineHA {
     return { url: this.h.hassUrl(r.url), kind: /\.m3u8/.test(r.url) ? 'hls' : 'mp4', t: s, offset: s - x.start, map: [[x.start, 0, x.end - x.start]], lv: 'hd' }; }
   async events(limit) { const days = (await this._days()).slice().reverse(); let out = [];
     for (const d of days) { out = out.concat((await this._files(d)).slice().reverse()); if (out.length >= limit) break; }
-    return out.slice(0, limit).map(x => ({ id: x.id, start: x.start, label: x.label || 'motion', sub: '', clip: true, thumb: false })); }
+    return out.slice(0, limit).map(x => ({ id: x.id, start: x.start, end: x.end, label: x.label || 'motion', sub: '', clip: true, thumb: false })); }
   async media(e, kind) { if (kind !== 'clip') return null; const r = await this.h.callWS({ type: 'media_source/resolve_media', media_content_id: e.id });
     return { url: this.h.hassUrl(r.url), kind: /\.m3u8/.test(r.url) ? 'hls' : 'mp4' }; }
   _zoomEnt() { const dev = this.h.entities?.[this.card.c.entity]?.device_id; if (!dev) return null;
