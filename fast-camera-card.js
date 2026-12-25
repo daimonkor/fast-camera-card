@@ -1,4 +1,4 @@
-const FCC_VERSION = '1.37.4';
+const FCC_VERSION = '1.37.5';
 /* fast-camera-card — instant snapshot → live sub-stream → HD stream when expanded.
    Minimal config: { type: custom:fast-camera-card, entity: camera.<name> } — everything goes through Home Assistant:
    - Frigate camera entities: MSE via the Frigate integration proxy (signed WebSocket), events + PTZ;
@@ -659,6 +659,11 @@ class FccEngineFrigate extends FccEngineHA {
   get abr() { return true; }   // with the server part: one multi-quality playlist per hour (playback(…, 'abr'))
   async check() { return this.card._noFrigate ? T('noFrigate') : null; }
   get q() { return { instance_id: this.card.inst, camera: this.card.cam }; }
+  // Frigate 0.17+: a playlist with an init segment for each recorded clip. The plain one has the last clip's for the whole span: what was
+  // recorded before a change of the camera's encoder decodes to grey or stripes. The version is in the device: "<integration>/<Frigate>"
+  get _vod() { const ver = d => { const m = d?.manufacturer === 'Frigate' && /^(\d+)\.(\d+)/.exec(String(d.model || '').split('/').pop()); return m ? +m[1] * 1000 + +m[2] : 0; }, D = this.h.devices || {};
+    const own = ver(D[this.h.entities?.[this.card.c.entity]?.device_id]), all = own ? [own] : Object.values(D).map(ver).filter(Boolean);
+    return all.length && Math.min(...all) >= 17 ? 'vod/clip' : 'vod'; }
   // per-day / per-hour summary (one small request; cached 10 min): the archive start and the wide (> 1.5 day) timeline
   async _summary() { const c = this._sum; if (c && Date.now() - c.at < 600000) return c.p;
     const p = this.h.callWS({ type: 'frigate/recordings/summary', ...this.q, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }).then(fccJ).then(r => r || []);
@@ -705,7 +710,7 @@ class FccEngineFrigate extends FccEngineHA {
     const abr = lv === 'abr'; let tc = !!lv && lv !== 'hd' && !abr;
     t = Math.round(t * 100) / 100; end = Math.round(end * 100) / 100;   // exact times (Frigate takes fractions): pieces of a chain must meet
     const span = end - t, now = Math.floor(Date.now() / 1000);   // span: 4 s starter or up to 1 h
-    const path = (s, e) => `/api/frigate/${encodeURIComponent(this.card.inst)}/vod/${encodeURIComponent(this.card.cam)}/start/${s}/end/${e}/index.m3u8`;
+    const path = (s, e) => `/api/frigate/${encodeURIComponent(this.card.inst)}/${this._vod}/${encodeURIComponent(this.card.cam)}/start/${s}/end/${e}/index.m3u8`;
     const sign = (s, e) => abr ? this.h.callWS({ type: 'fast_camera/vod', instance_id: this.card.inst, camera: this.card.cam, start: s, end: e })
       .catch(e => { console.warn('fast-camera-card: multi-quality playlist failed, original recording', e); lv = 'hd'; return this.h.callWS({ type: 'auth/sign_path', path: path(s, e), expires: 3600 }); })
       : tc ? this.h.callWS({ type: 'fast_camera/transcode', instance_id: this.card.inst, camera: this.card.cam, start: s, end: e, level: lv })

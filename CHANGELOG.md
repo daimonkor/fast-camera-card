@@ -7,6 +7,14 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.37.5 — 25.12.2026
+
+Recordings stay clear across a change of the camera's encoder settings.
+
+### Fixed
+- Recordings no longer turn grey or striped where the camera's encoder or its settings changed (Frigate 0.17+).
+- A recording no longer freezes after a step from the original down to 720p and lower.
+
 ## 1.37.4 — 25.12.2026
 
 A frozen picture comes back sooner.
