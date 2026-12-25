@@ -57,6 +57,9 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
   await sleep(400); tap(3); await sleep(120); tap(4); c.backEl.click();
   await sleep(100); ok('double-tap opens the popup (ghost click ignored)', c.mode === 'zoom', c.mode);
   ok('sub keeps playing while HD loads', c.sub.live);
+  const light = () => !!c._lightOnly?.();   // Auto on a mobile / weak link: the light stream only, HD is not started on purpose
+  if (light()) { await sleep(3000); ok('mobile / weak link: the light stream plays, HD is not started', light() && c.sub.live && !c.hd.live, 'HD checks skipped'); }
+  else {
   const tHd = await until(() => c.hd.live, 10000);
   ok('HD live < 6 s', tHd >= 0 && tHd < 6000, tHd + ' ms');
   const lagAt = () => hd.buffered.length ? hd.buffered.end(hd.buffered.length - 1) - hd.currentTime : 0;
@@ -76,6 +79,7 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
     ok('slow link → HD stopped, SD shown', !c.hd.live && c.st.textContent === 'SD' && c.sub.live, c.st.textContent);
     ok('no HD loader in SD fallback', !box.classList.contains('hdwait'));
     c.hd.rate = real; c._hdSlowUntil = 0; }
+  }
   // 5. close → instant hide, no placeholder
   if (box.classList.contains('zpc')) c.backEl.click(); else R.querySelector('[data-a=close]').click(); await sleep(30);   // a phone's popup covers the whole screen: ✕ only
   ok('backdrop click (phone: ✕) closes', c.mode === 'tile', c.mode);
@@ -108,7 +112,7 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
     ok('the opening pinch only opens the popup (whole frame at 1×)', c.z.s === 1, c.z.s.toFixed(2));
     { const r = box.getBoundingClientRect(), st = c.stage.getBoundingClientRect();
       ok('zoomed picture is clipped by the popup', (getComputedStyle(box).overflow === 'hidden' || getComputedStyle(box).clipPath.startsWith('inset(')) &&   /* desktop popup: clip-path, so that its header can stand above the box */ st.left <= r.left + 1 && st.right >= r.right - 1, `popup ${Math.round(r.width)} px, picture ${Math.round(st.width)} px`); }
-    const tHdZ = await until(() => c.hd.live, 10000); ok('HD in zoom view < 6 s', tHdZ >= 0 && tHdZ < 6000, tHdZ + ' ms');
+    if (!light()) { const tHdZ = await until(() => c.hd.live, 10000); ok('HD in zoom view < 6 s', tHdZ >= 0 && tHdZ < 6000, tHdZ + ' ms'); }
     for (let i = 1; i <= 12; i++) { pe('pointermove', 31, -110 + i * 9, 0); pe('pointermove', 32, 110 - i * 9, 0); }
     pe('pointerup', 31, -2, 0); pe('pointerup', 32, 2, 0); await sleep(400);
     ok('pinch back under 1× springs back to 1×, popup stays open', c.mode === 'zoom' && c.z.s === 1, c.mode + ' z=' + c.z.s.toFixed(2));
@@ -165,7 +169,7 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
     c._setMode('tile'); ok('no timeline on the tile', getComputedStyle(tl).display === 'none'); c._setMode('exp'); await until(() => c._tl, 6000);
     const trk = c.trk.getBoundingClientRect(), x = trk.left + trk.width * 0.25, pe = (t, cx) => c.trk.dispatchEvent(new PointerEvent(t, { pointerId: 51, pointerType: 'touch', clientX: cx, clientY: trk.top + trk.height / 2, bubbles: true }));
     const asked = c._tlT(x), t0 = performance.now(); pe('pointerdown', x); pe('pointerup', x);   // the scale then glides under the playhead: remember the moment now
-    const tp = await until(() => c._pb && c.pbV.currentTime > 0.2 && !c.pbV.paused, 10000);
+    const tp = await until(() => c._pb && c.pbV.currentTime > 0.2 && !c.pbV.paused, 25000);
     const evc = R.querySelector('.evc'), snapped = evc.classList.contains('on') && evc._ev;   // the tap landed on an event mark → that event, 2 s before it
     const want = snapped ? +snapped.start - 2 : asked, got = c._pbNow();
     ok('tap on the timeline → recording plays < 6 s', tp >= 0 && tp < 6000 && c.box.classList.contains('pb'), tp + ' ms, ' + (c.pbV.videoWidth + '×' + c.pbV.videoHeight));
@@ -194,8 +198,8 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
   if (frigate) {
   await c._openMedia(); const n = R.querySelectorAll('.grid .it').length;
   ok('gallery loads events', n > 0 || /msg/.test(c.grid.innerHTML), n + ' events');
-  if (n) { R.querySelector('.grid .it').click(); const tClip = await until(() => c.vv.readyState >= 2 || (c.vi.complete && c.vi.naturalWidth), 8000);
-    ok('event opens (clip / snapshot)', tClip >= 0, tClip + ' ms'); ok('live paused during clip', !c.sub.live); c._closeView(); }
+  if (n) { R.querySelector('.grid .it').click(); const tClip = await until(() => c.vv.readyState >= 2 || (c.vi.complete && c.vi.naturalWidth), 25000);
+    ok('event opens (clip / snapshot) < 8 s', tClip >= 0 && tClip < 8000, tClip + ' ms'); ok('live paused during clip', !c.sub.live); c._closeView(); }
   c._closeMedia(); const tBack = await until(() => c.sub.live, 6000); ok('live resumes after gallery', tBack >= 0, tBack + ' ms');
   }
 
