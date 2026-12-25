@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.37.3 — 25.12.2026
+
+A picture frozen in Firefox now comes back by itself.
+
+### Fixed
+- In Firefox the picture could freeze for good, for example after the camera's resolution changed. The card now notices it and reconnects.
+
 ## 1.37.2 — 25.12.2026
 
 Firefox now keeps showing the frame rate in an opened camera.
