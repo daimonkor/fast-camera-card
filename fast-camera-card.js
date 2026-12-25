@@ -737,7 +737,7 @@ class FccEngineFrigate extends FccEngineHA {
     return r.sid ? { url: this.h.hassUrl(r.url), kind: 'hls', t, offset: 0, map, lv, sid: r.sid, live: true } : { url: this.h.hassUrl(r.path), kind: 'hls', t, offset: 0, map, lv: 'hd' }; }
   async events(limit) {
     const ev = fccJ(await this.h.callWS({ type: 'frigate/events/get', instance_id: this.card.inst, cameras: [this.card.cam], limit }));
-    return (ev || []).map(e => ({ id: e.id, start: e.start_time, label: e.label || '', sub: Array.isArray(e.sub_label) ? e.sub_label[0] : e.sub_label || '', clip: !!e.has_clip, thumb: true, raw: e })); }
+    return (ev || []).map(e => ({ id: e.id, start: e.start_time, end: e.end_time, label: e.label || '', sub: Array.isArray(e.sub_label) ? e.sub_label[0] : e.sub_label || '', clip: !!e.has_clip, thumb: true, raw: e })); }
   async media(e, kind) {
     const id = encodeURIComponent(e.id), b = this.card.base;
     if (b) return { url: `${b.http}/api/events/${id}/${kind === 'thumb' ? 'thumbnail.webp' : kind === 'clip' ? 'clip.mp4' : 'snapshot.jpg'}`, kind: 'mp4' };
@@ -806,7 +806,7 @@ class FccEngineReolink extends FccEngineHA {
     return { url: this.h.hassUrl(r.url), kind: /\.m3u8/.test(r.url) ? 'hls' : 'mp4', t: s, offset: s - x.start, map: [[x.start, 0, x.end - x.start]], lv: 'hd' }; }
   async events(limit) { const days = (await this._days()).slice().reverse(); let out = [];
     for (const d of days) { out = out.concat((await this._files(d)).slice().reverse()); if (out.length >= limit) break; }
-    return out.slice(0, limit).map(x => ({ id: x.id, start: x.start, label: x.label || 'motion', sub: '', clip: true, thumb: false })); }
+    return out.slice(0, limit).map(x => ({ id: x.id, start: x.start, end: x.end, label: x.label || 'motion', sub: '', clip: true, thumb: false })); }
   async media(e, kind) { if (kind !== 'clip') return null; const r = await this.h.callWS({ type: 'media_source/resolve_media', media_content_id: e.id });
     return { url: this.h.hassUrl(r.url), kind: /\.m3u8/.test(r.url) ? 'hls' : 'mp4' }; }
   _zoomEnt() { const dev = this.h.entities?.[this.card.c.entity]?.device_id; if (!dev) return null;
@@ -2643,7 +2643,7 @@ class FastCameraCard extends HTMLElement {
   }
   async _openMedia() { this.gal.classList.add('on'); this.ui.classList.remove('on'); await this._loadEvents(); }
   _closeMedia() { this._closeView(); this.gal.classList.remove('on'); }
-  _closeView() { this._vvKey = null; this._vvHls?.destroy(); this._vvHls = null; this.vv.pause(); this.vv.removeAttribute('src'); this.vv.load(); this.vi.removeAttribute('src'); this.view.classList.remove('on');
+  _closeView() { this._vvKey = null; this._vvHls?.destroy(); this._vvHls = null; this._vvDrop(); this.vv.onloadedmetadata = this.vv.onerror = null; this.vv.pause(); this.vv.removeAttribute('src'); this.vv.load(); this.vi.removeAttribute('src'); this.view.classList.remove('on');
     if (this._pausedLive) { this._pausedLive = false; this._start(); } }
   async _loadEvents() {
     const g = this.grid, msg = t => { g.innerHTML = ''; const m = document.createElement('div'); m.className = 'msg'; m.textContent = t; g.appendChild(m); };
@@ -2668,10 +2668,28 @@ class FastCameraCard extends HTMLElement {
       }
     } catch (err) { msg(`${T('error')}: ${err.message || err.code || err}`); }
   }
-  async _play(e, title) {
+  _vvDrop() { const p = this._vvPb; this._vvPb = null; if (p) this.eng?.drop(p); }   // the server stops encoding the event
+  // an event of the gallery as the light stream: SD chosen, or Auto on a mobile / measured slow link (the clip is the original, several MB).
+  // null = play the original clip
+  async _evLight(e) {
+    const m = this._qMode(), sure = fccBwSure(); if (!e.clip || !this.eng?.abr || !(m === 'sd' || (m === 'auto' && (fccCellular() || (sure && sure < FCC_LV.hd * 1500))))) return null;
+    const now = Date.now() / 1000 - 1, t = +e.start - (this.eng.serial ? 0 : 2), end = Math.min(now, (e.end > e.start ? +e.end : now) + 3);
+    try { if (!await this.eng.tcLevels()) return null;
+      const pb = await this.eng.playback(t, Math.min(end, t + 3600), null, 'abr'); if (pb && pb.lv !== 'hd') return pb; if (pb) this.eng.drop(pb); } catch (x) { console.warn('fast-camera-card: light stream of an event failed, original clip', x); }
+    return null; }
+  async _play(e, title, orig) {
     this.view.querySelector('.t').textContent = title; this.view.classList.add('on');
     this._stopAll(); this._pausedLive = true;           // free the live connection while a clip is playing
-    const k = this._vvKey = {}; this._vvHls?.destroy(); this._vvHls = null;
+    const k = this._vvKey = {}, v = this.vv; this._vvHls?.destroy(); this._vvHls = null; this._vvDrop(); v.onloadedmetadata = v.onerror = null;
+    const pb = orig ? null : await this._evLight(e); if (this._vvKey !== k) { if (pb) this.eng?.drop(pb); return; }
+    if (pb) { this._vvPb = pb; this.vi.style.display = 'none'; v.style.display = ''; v.muted = this.muted;
+      const off = Math.max(0, pb.offset || 0), fail = why => { if (this._vvKey !== k) return; console.warn(`fast-camera-card: light stream of an event: ${why}, original clip`); this._play(e, title, true); };
+      const Hls = pb.kind !== 'hls' || fccNativeHls(v) ? null : await loadHls().catch(() => null); if (this._vvKey !== k) return;
+      if (Hls && Hls.isSupported()) { const lo = (pb.levels || []).filter(x => x !== 'hd'), i = Math.max(0, lo.indexOf(fccBwSure() == null ? lo[0] : fccLvPick(this._qMode() === 'sd' ? 'sd' : 'auto', lo)));   // one level for the whole event: a step up would start the encoder again
+        const hls = this._vvHls = new Hls({ ...FCC_HLS, startLevel: i, startPosition: off }); hls.on(Hls.Events.MANIFEST_PARSED, () => { hls.autoLevelCapping = i; });   // (hls.js clears a cap that is set before)
+        hls.on(Hls.Events.FRAG_LOADED, (_, d) => fccFragBw(d)); hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) fail('hls.js ' + d.details); }); hls.loadSource(pb.url); hls.attachMedia(v); }
+      else { v.onerror = () => fail('media ' + (v.error?.code || '')); v.onloadedmetadata = () => { if (off > 0.5) v.currentTime = Math.min(off, Math.max(0, (v.duration || off) - 0.5)); }; v.src = pb.url; }
+      v.play().catch(() => {}); return; }
     const m = await this.eng.media(e, e.clip ? 'clip' : 'snapshot').catch(() => null); if (!m || this._vvKey !== k) return;
     if (e.clip) { this.vi.style.display = 'none'; this.vv.style.display = ''; this.vv.muted = this.muted;
       const Hls = m.kind === 'hls' && !this.vv.canPlayType('application/vnd.apple.mpegurl') ? await loadHls().catch(() => null) : null;
