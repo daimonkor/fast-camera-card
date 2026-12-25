@@ -1516,7 +1516,7 @@ class FastCameraCard extends HTMLElement {
   _ld() { if (!this.box) return; const live = this.sub?.live || this.hd?.live;
     this.box.classList.toggle('wait', !live); this.box.classList.toggle('hdwait', false); this._st(); this._picFit(); }   // HD loading over a live SD picture: only the status text ("Original…"), no progress bar over a picture that plays   // always a boolean: toggle(x, undefined) would flip
   // the badge: the resolution of the picture that plays now (live SD / original / server copy / recording) and its measured frame rate, at the bottom; empty while nothing plays
-  _st() { if (!this.st) return; const v = this._curVideo(), on = v?.videoWidth && !(this._pb ? !this._pbSt?.frame : !(this.sub?.live || this.hd?.live)), t = on ? `${v.videoWidth}×${v.videoHeight}${this._fps && this._fpsV === v && this._fpsFit() ? ` · ${this._fps} fps` : ''}` : '';
+  _st() { if (!this.st) return; const v = this._curVideo(), on = v?.videoWidth && !(this._pb ? !this._pbSt?.frame : !(this.sub?.live || this.hd?.live)), t = on ? `${v.videoWidth}×${v.videoHeight}${this._fps && (this._fpsV === v || [v, this._fpsV].every(x => x === this.subV || x === this.hdV)) && this._fpsFit() ? ` · ${this._fps} fps` : ''}` : '';
     if (this.st.textContent !== t) this.st.textContent = t; this.st.style.display = t ? '' : 'none'; }
   // a narrow tile has no room for the camera name, the resolution and the FPS in one row: the FPS waits for the opened view
   _fpsFit() { const n = this._nameEl ||= this.shadowRoot.querySelector('.name'); return (this.mode && this.mode !== 'tile') || !n?.offsetWidth || this.box.clientWidth >= n.offsetWidth + 135; }
