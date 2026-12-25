@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.38.2 — 25.12.2026
+
+A recording starts sooner after a tap on the timeline.
+
+### Fixed
+- A tap on the timeline shows the recording sooner: the server starts encoding at the chosen moment, not up to 10 s before it.
+
 ## 1.38.1 — 25.12.2026
 
 Recordings keep playing on a slow link and past a damaged clip.
