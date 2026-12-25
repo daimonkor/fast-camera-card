@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.37.4 — 25.12.2026
+
+A frozen picture comes back sooner.
+
+### Fixed
+- When the picture froze while the sound went on, the card waited about 5 seconds before reconnecting. Now it waits about 2.
+
 ## 1.37.3 — 25.12.2026
 
 A picture frozen in Firefox now comes back by itself.
