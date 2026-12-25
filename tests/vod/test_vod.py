@@ -39,6 +39,18 @@ def media(tmp_path_factory):
                  "-force_key_frames", f"expr:gte(t,n_forced*{CLIP})", "-f", "hls", "-hls_time", str(CLIP), "-hls_list_size", "0",
                  "-hls_segment_type", "fmp4", "-hls_segment_filename", str(out / "%d.m4s"), str(out / "x.m3u8"))[1]
         assert not err
+    # a clip in which the camera changed its resolution (both sizes under one header), 10–15 s, and one that cannot be decoded at all
+    ts = b""
+    for size, start, secs in (("320x240", 10, 2), ("320x180", 12, 3)):
+        assert not ff(*picture(size, start), "-t", str(secs), "-c:v", "libx264", "-bf", "0", "-g", "10", "-output_ts_offset", str(start), str(d / "p.ts"))[1]
+        ts += (d / "p.ts").read_bytes()
+    (d / "m").mkdir()
+    err = ff("-f", "mpegts", "-i", "-", *SOUND, "-map", "0:v", "-map", "1:a", "-t", "5", "-c:v", "copy", "-c:a", "aac", "-f", "hls", "-hls_time", "9", "-hls_segment_type", "fmp4",
+       "-hls_segment_filename", str(d / "m" / "%d.m4s"), str(d / "m" / "x.m3u8"), data=ts)[1]
+    assert (d / "m" / "0.m4s").stat().st_size > 1000, err
+    (d / "b").mkdir()
+    (d / "b" / "init.mp4").write_bytes((d / "1" / "init.mp4").read_bytes())
+    (d / "b" / "0.m4s").write_bytes(b"\0" * 5000)
     assert not ff(*picture("320x240", 0), *SOUND, "-t", "21", "-c:v", "libx264", "-c:a", "aac", str(d / "file.mp4"))[1]
     return d
 
@@ -51,6 +63,14 @@ def playlist(clips, each):
         if each:
             out += (["#EXT-X-DISCONTINUITY"] if i else []) + [f'#EXT-X-MAP:URI="{i // 3}/init.mp4?c={i}"']   # as Frigate: another address for each clip
         out += [f"#EXTINF:{CLIP}.000,", f"{i // 3}/{i % 3}.m4s"]
+    return "\n".join([*out, "#EXT-X-ENDLIST"])
+
+
+def special(kind):
+    """0–10 s one encoder, 10–15 s the odd clip, 15–30 s the next encoder."""
+    out = ["#EXTM3U", "#EXT-X-VERSION:7", "#EXT-X-TARGETDURATION:5"]
+    for i, c in enumerate(["0/0", "0/1", f"{kind}/0", "1/0", "1/1", "1/2"]):
+        out += ["#EXT-X-DISCONTINUITY", f'#EXT-X-MAP:URI="{c[0]}/init.mp4?c={i}"', f"#EXTINF:{CLIP}.000,", f"{c}.m4s"]
     return "\n".join([*out, "#EXT-X-ENDLIST"])
 
 
@@ -71,7 +91,10 @@ def with_server(media, body):
             await runner.cleanup()
 
     async def playlists(request):
-        each = request.match_info["name"] == "each"
+        name = request.match_info["name"]
+        if name in ("m", "b"):
+            return web.Response(text=special(name), content_type="application/vnd.apple.mpegurl")
+        each = name == "each"
         return web.Response(text=playlist(9 if each else 3, each), content_type="application/vnd.apple.mpegurl")
 
     asyncio.run(asyncio.wait_for(run(), 100))
@@ -145,3 +168,33 @@ def test_setup_ignores_bitrate(media):
     i = b.find(b"btrt")
     assert i > 0 and vod.parse_setup(b[:i + 8] + b"\x01\x02\x03\x04\x05\x06\x07\x08" + b[i + 16:]) == a
     assert vod.parse_setup((media / "1" / "init.mp4").read_bytes()).sig != a.sig
+
+
+@pytest.mark.parametrize("kind", ["m", "b"])
+def test_odd_clip_does_not_stop_the_rest(media, kind):
+    async def body(v, url):
+        for order in ([4, 5, 6, 7, 8, 9], [7, 8, 5, 3], [5, 14]):   # through it; a tap on its end; a tap inside
+            s = await v.open(f"{url}/{kind}.m3u8", ["360"])
+            for n in order:
+                if n in (5, 6, 7):
+                    assert pathlib.Path(await v._segment(s, s.lv["360"], n)).stat().st_size > 500, n
+                    assert await v._init(s, s.lv["360"])
+                else:
+                    await check(v, s, "360", [n])
+            assert kind == "b" or not s.tried, s.tried   # both sizes are shown, nothing blank
+            await v.stop(s.sid)
+    with_server(media, body)
+
+
+def test_source_gone_is_an_error(media):
+    async def body(v, url):
+        s = await v.open(f"{url}/each.m3u8", ["360"])
+        await check(v, s, "360", [0])
+        s.hd = [(d, u.replace("m4s", "gone")) for d, u in s.hd]
+        made = 0
+        with pytest.raises(web.HTTPNotFound):
+            for n in range(10, 22):
+                await v._segment(s, s.lv["360"], n)
+                made += 1
+        assert made <= vod.BLANKS
+    with_server(media, body)
