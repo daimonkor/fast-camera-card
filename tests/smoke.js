@@ -169,8 +169,8 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
     c._setMode('tile'); ok('no timeline on the tile', getComputedStyle(tl).display === 'none'); c._setMode('exp'); await until(() => c._tl, 6000);
     const trk = c.trk.getBoundingClientRect(), x = trk.left + trk.width * 0.25, pe = (t, cx) => c.trk.dispatchEvent(new PointerEvent(t, { pointerId: 51, pointerType: 'touch', clientX: cx, clientY: trk.top + trk.height / 2, bubbles: true }));
     const asked = c._tlT(x), t0 = performance.now(); pe('pointerdown', x); pe('pointerup', x);   // the scale then glides under the playhead: remember the moment now
+    await sleep(60); const evc = R.querySelector('.evc'), snapped = evc.classList.contains('on') && evc._ev;   // the tap landed on an event mark → that event, 2 s before it (its card hides after 5 s: look now)
     const tp = await until(() => c._pb && c.pbV.currentTime > 0.2 && !c.pbV.paused, 25000);
-    const evc = R.querySelector('.evc'), snapped = evc.classList.contains('on') && evc._ev;   // the tap landed on an event mark → that event, 2 s before it
     const want = snapped ? +snapped.start - 2 : asked, got = c._pbNow();
     ok('tap on the timeline → recording plays < 6 s', tp >= 0 && tp < 6000 && c.box.classList.contains('pb'), tp + ' ms, ' + (c.pbV.videoWidth + '×' + c.pbV.videoHeight));
     // no recording at `want` (motion-only retention) → the card jumps to the next segment: check that against Frigate itself
