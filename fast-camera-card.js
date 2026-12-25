@@ -78,7 +78,8 @@ const fccOnScreen = v => { if (document.hidden) return false; const r = v.getBou
 const fccStill = v => { let t = -1, f = -1, n = 0; return () => { const q = v.getVideoPlaybackQuality?.();
   let fr = q ? q.totalVideoFrames : -1;
   if (fr === 0 && v.srcObject && v.requestVideoFrameCallback && fccOnScreen(v)) fr = fccShown(v);   // Firefox + WebRTC: a frozen picture keeps the clock running; only the frames handed to the screen stop
-  n = v.currentTime === t || (fr > 0 && fr === f) ? n + 1 : 0; t = v.currentTime; f = fr; return n; }; };
+  // the clock or the sound goes on while the picture stands: no doubt it is broken, each such second counts twice (restart after 2 s, not 4)
+  n = v.currentTime === t ? n + 1 : fr > 0 && fr === f ? n + (v.srcObject ? 2 : 1) : 0; t = v.currentTime; f = fr; return n; }; };
 
 // frames shown so far, −1 = the browser does not say (WebKit without getVideoPlaybackQuality has its own counters)
 // Firefox counts no frames of a WebRTC picture (totalVideoFrames stays 0): there the frames handed to the screen are read from requestVideoFrameCallback
