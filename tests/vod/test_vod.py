@@ -198,3 +198,18 @@ def test_source_gone_is_an_error(media):
                 made += 1
         assert made <= vod.BLANKS
     with_server(media, body)
+
+
+@pytest.mark.parametrize("name", ["each", "one"])
+def test_starts_where_the_player_starts(media, name):
+    """The player asks for the init segment before the piece it will show: the encoder must start at that piece."""
+    async def body(v, url):
+        s = await v.open(f"{url}/{name}.m3u8", ["360"], at=8.8)
+        assert await v._init(s, s.lv["360"])
+        assert s.enc.start == 4
+        await check(v, s, "360", [4, 5])
+        assert s.enc.start == 4
+        await check(v, s, "360", [0])
+        s = await v.open(f"{url}/{name}.m3u8", ["360"], at=9999)   # beyond the end: the last piece
+        assert await v._init(s, s.lv["360"])
+    with_server(media, body)

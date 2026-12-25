@@ -370,9 +370,11 @@ class Vod:
             raise ValueError("not a playable media")
         return int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3])
 
-    async def open(self, src: str, levels: list[str]) -> VodSession:
+    async def open(self, src: str, levels: list[str], at: float = 0) -> VodSession:
         """src: any recording — an HLS VOD playlist (Frigate's span; read once: its segment list = the original and the length) or a
-        media file (an HA media-source item, e.g. a camera's SD-card file: ffmpeg reads it directly; no "hd" level)."""
+        media file (an HA media-source item, e.g. a camera's SD-card file: ffmpeg reads it directly; no "hd" level).
+        at = where the player will start (s): players ask for the init segment first, and the encoder then starts at that moment, not at the
+        start of the span — up to 10 s of video were encoded for nothing before the first picture."""
         async with self.http().get(src) as r:
             r.raise_for_status()
             head = await r.content.read(4096)
@@ -382,7 +384,9 @@ class Vod:
             text = (head + await r.content.read()).decode(errors="replace") if hls else ""
         if not hls:
             dur = await self._duration(src)
-            return await self._new(src, [(dur, src)], [], [-1], set(), dur, [l for l in levels if l in LEVELS], file=True)
+            s = await self._new(src, [(dur, src)], [], [-1], set(), dur, [l for l in levels if l in LEVELS], file=True)
+            s.pos = at
+            return s
         if "#EXT-X-STREAM-INF" in text:   # a master playlist: take its first variant
             uri = next(l for l in text.splitlines() if l and not l.startswith("#"))
             src = urljoin(base, uri)
@@ -409,7 +413,11 @@ class Vod:
         if not segs or total < 0.5:
             raise ValueError("no recording in this span")
         s = await self._new(src, segs, inits, maps, disc, total, [l for l in levels if l in LEVELS or l == "hd"])
-        self._scan(s, 0)   # read while the player fetches its playlists
+        s.pos, cum, i = at, 0.0, 0
+        while i < len(segs) - 1 and cum + segs[i][0] <= at:
+            cum += segs[i][0]
+            i += 1
+        self._scan(s, i)   # read while the player fetches its playlists
         return s
 
     async def _new(self, src: str, segs: list[tuple[float, str]], inits: list[str], maps: list[int], disc: set[int], total: float, names: list[str],

@@ -643,7 +643,7 @@ class FccEngineHA {   // live only
   async playback() { return null; }
   // the server part (fast_camera integration): light-stream levels it can encode to, null = not installed (asked again after 5 min)
   tcLevels() { const c = this._tcl; if (c && (c.ok || Date.now() - c.at < 300000)) return c.p;
-    const p = this.h.callWS({ type: 'fast_camera/info' }).then(r => r?.transcode && r.levels?.length ? r.levels : null, () => null);
+    const p = this.h.callWS({ type: 'fast_camera/info' }).then(r => { this._vodAt = !!r?.vod_at; return r?.transcode && r.levels?.length ? r.levels : null; }, () => null);
     this._tcl = { at: Date.now(), p }; p.then(v => { if (this._tcl?.p === p) this._tcl.ok = !!v; }); return p; }
   drop(pb) { if (pb?.sid) this.h.callWS({ type: 'fast_camera/transcode/stop', sid: pb.sid }).catch(() => {}); }
   async events() { return []; }
@@ -711,7 +711,7 @@ class FccEngineFrigate extends FccEngineHA {
     t = Math.round(t * 100) / 100; end = Math.round(end * 100) / 100;   // exact times (Frigate takes fractions): pieces of a chain must meet
     const span = end - t, now = Math.floor(Date.now() / 1000);   // span: 4 s starter or up to 1 h
     const path = (s, e) => `/api/frigate/${encodeURIComponent(this.card.inst)}/${this._vod}/${encodeURIComponent(this.card.cam)}/start/${s}/end/${e}/index.m3u8`;
-    const sign = (s, e) => abr ? this.h.callWS({ type: 'fast_camera/vod', instance_id: this.card.inst, camera: this.card.cam, start: s, end: e })
+    const sign = (s, e, at) => abr ? this.h.callWS({ type: 'fast_camera/vod', instance_id: this.card.inst, camera: this.card.cam, start: s, end: e, ...(this._vodAt && at > 0 ? { at } : {}) })
       .catch(e => { console.warn('fast-camera-card: multi-quality playlist failed, original recording', e); lv = 'hd'; return this.h.callWS({ type: 'auth/sign_path', path: path(s, e), expires: 3600 }); })
       : tc ? this.h.callWS({ type: 'fast_camera/transcode', instance_id: this.card.inst, camera: this.card.cam, start: s, end: e, level: lv })
       .catch(e => { console.warn('fast-camera-card: light stream failed, original recording', e); tc = false; return sign(s, e); })   // server part broken → the original
@@ -721,7 +721,7 @@ class FccEngineFrigate extends FccEngineHA {
     if (abr) { const sg = await this._segs(Math.floor(t) - 12, Math.min(now, Math.max(end, Math.floor(t) + 3600))).then(x => x.filter(g => g[1] > t));   // a failed lookup (slow link) is an error, not "nothing recorded" (that went live)
       if (st) st.segs = performance.now(); if (!sg.length) return null;
       const s0 = sg[0][0], t1 = Math.max(t, s0), e1 = Math.min(s0 + 3600, Math.max(end, Math.min(now, t1 + span)));   // a span is at most 1 h (HA refuses longer)
-      const r = await sign(Math.round(s0 * 100) / 100, e1); if (st) st.sign = performance.now();
+      const r = await sign(Math.round(s0 * 100) / 100, e1, Math.round((t1 - s0) * 100) / 100); if (st) st.sign = performance.now();
       let acc = 0; const map = sg.filter(g => g[0] < e1).map(([a, b]) => { const x0 = Math.max(a, s0), d = Math.max(0, Math.min(b, e1) - x0), m = [x0, acc, d]; acc += d; return m; });
       if (r.levels) return { url: this.h.hassUrl(r.url), kind: 'hls', t: t1, offset: t1 - s0, map, lv: 'abr', sid: r.sid, abr: true, levels: r.levels };
       return { url: this.h.hassUrl(r.path), kind: 'hls', t: t1, offset: t1 - s0, map, lv: 'hd' }; }   // (no server part after all: the original, same start)
@@ -798,7 +798,7 @@ class FccEngineReolink extends FccEngineHA {
       if (y) { const r = await this.h.callWS({ type: 'media_source/resolve_media', media_content_id: y.id });
         console.info(`[fcc] reolink recording ${new Date(s * 1000).toLocaleTimeString()}: sub-stream file (asked ${lv})`);
         return { url: this.h.hassUrl(r.url), kind: /\.m3u8/.test(r.url) ? 'hls' : 'mp4', t: s, offset: s - y.start, map: [[y.start, 0, y.end - y.start]], lv: 'sub' }; } } catch (e) { console.warn('fast-camera-card: sub-stream file', e); }
-    if (lv === 'abr') try { const q = await this.h.callWS({ type: 'fast_camera/vod', media_id: x.id, levels: ['360', '540', '720'] });   // no sub file: the server's multi-quality player of the file
+    if (lv === 'abr') try { const q = await this.h.callWS({ type: 'fast_camera/vod', media_id: x.id, levels: ['360', '540', '720'], ...(this._vodAt && s > x.start ? { at: s - x.start } : {}) });   // no sub file: the server's multi-quality player of the file
       return { url: this.h.hassUrl(q.url), kind: 'hls', t: s, offset: s - x.start, map: [[x.start, 0, x.end - x.start]], lv: 'abr', sid: q.sid, abr: true, levels: q.levels }; } catch (e) { console.warn('fast-camera-card: multi-quality player failed, original file', e); }
     if (lv && lv !== 'hd' && lv !== 'abr') try { const q = await this.h.callWS({ type: 'fast_camera/transcode', media_id: x.id, seek: s - x.start, level: lv });
       return { url: this.h.hassUrl(q.url), kind: 'hls', t: s, offset: 0, map: [[s, 0, x.end - s]], lv, sid: q.sid, live: true }; } catch (e) { console.warn('fast-camera-card: light stream failed, original file', e); }

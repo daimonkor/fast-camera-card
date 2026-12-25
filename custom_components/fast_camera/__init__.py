@@ -180,7 +180,7 @@ def _tc(hass: HomeAssistant) -> Transcoder | None:
 @websocket_api.websocket_command({vol.Required("type"): "fast_camera/info"})
 @callback
 def ws_info(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    connection.send_result(msg["id"], {"version": VERSION, "transcode": _tc(hass) is not None, "frame": _tc(hass) is not None, "live": _tc(hass) is not None, "copy": _tc(hass) is not None, "vod": _tc(hass) is not None, "levels": list(LEVELS),
+    connection.send_result(msg["id"], {"version": VERSION, "transcode": _tc(hass) is not None, "frame": _tc(hass) is not None, "live": _tc(hass) is not None, "copy": _tc(hass) is not None, "vod_at": True, "levels": list(LEVELS),
                                           "paced": getattr(getattr(_tc(hass), "vod", None), "_burst", None),
                                           "vod": _tc(hass).vod.diag() if _tc(hass) and getattr(_tc(hass), "vod", None) else [],
                                           "streams": _tc(hass).diag() if _tc(hass) else []})   # ffmpeg reads at 2× real time (None: not asked yet)
@@ -308,6 +308,7 @@ async def ws_frame(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
     vol.Required("type"): "fast_camera/vod",
     **SOURCE,
     vol.Optional("levels", default=["360", "540", "720", "hd"]): [vol.In([*LEVELS, "hd"])],
+    vol.Optional("at", default=0): vol.All(vol.Coerce(float), vol.Range(min=0, max=86400)),   # s into the span where the player will start
 })
 @websocket_api.async_response
 async def ws_vod(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
@@ -323,7 +324,7 @@ async def ws_vod(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         return
     try:
         src, _, _ = await _source(hass, msg, each_init=True)
-        s = await tc.vod.open(src, msg["levels"])
+        s = await tc.vod.open(src, msg["levels"], msg["at"])
     except Exception as err:  # noqa: BLE001
         connection.send_error(msg["id"], "invalid" if isinstance(err, ValueError) else "vod", str(err) or type(err).__name__)
         return
