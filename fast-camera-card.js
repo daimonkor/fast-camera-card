@@ -2479,7 +2479,7 @@ class FastCameraCard extends HTMLElement {
       if (pb.live) hls.on(Hls.Events.LEVEL_LOADED, (_, d) => { if (d.details && !d.details.live) pb.fin = true; });
       hls.on(Hls.Events.ERROR, (_, d) => { st.err ||= d.details; if (d.fatal) other('hls.js ' + d.details); });
       hls.on(Hls.Events.MANIFEST_LOADED, () => { st.manifest ??= performance.now(); }); hls.on(Hls.Events.FRAG_LOADING, (_, d) => { this._fl = d.frag; if (!st.frame) st.fl = d.frag; });
-      hls.on(Hls.Events.FRAG_LOADED, (_, d) => { fccFragBw(d); if (st.frag) return; st.frag = performance.now(); st.fragKB = Math.round((d.frag?.stats?.loaded || d.stats?.loaded || 0) / 1024); st.fragS = +(d.frag?.duration || 0).toFixed(1); });
+      hls.on(Hls.Events.FRAG_LOADED, (_, d) => { fccFragBw(d); this._slowHd(k, d); if (st.frag) return; st.frag = performance.now(); st.fragKB = Math.round((d.frag?.stats?.loaded || d.stats?.loaded || 0) / 1024); st.fragS = +(d.frag?.duration || 0).toFixed(1); });
       hls.loadSource(url); hls.attachMedia(v); } else v.src = url;
     v.onloadedmetadata = () => { st.meta ??= performance.now(); if (this._pbKey !== k) return;
       if (!pb.live) fccFitMap(pb.map, v.duration);   // the real length: a file's name can lie, a Frigate piece runs to the next key frame (light stream: still growing)
@@ -2507,6 +2507,7 @@ class FastCameraCard extends HTMLElement {
     v.onwaiting = () => { if (this._pbKey !== k) return; clearTimeout(this._wT); this._wT = setTimeout(() => this._stallLbl(k, v), 1000);   // a stall over 1 s: the loading bar + why (whatever caused it: a quality switch, the link, the camera)
       if (!this._pbSt?.frame || !this._tcLv || this._qMode() === 'hd' || this._pbCur?.abr) return; clearTimeout(this._stallT);   // (the multi-quality player steps down itself)
       this._stallT = setTimeout(() => { if (this._pbKey !== k || v.readyState >= 3 || v.paused || v.ended) return; const cur = this._pbCur?.lv || 'hd'; if (cur === 'sub') return;   // the camera's sub-stream file: nothing lighter to step down to
+        FCC_BWS = [];   // the samples from before the link got slow kept Auto on the original: a stop at every 10 s piece
         fccBwSet(Math.min(fccBw() ?? Infinity, FCC_LV[cur] * 1000) * 0.4); if (this._lvFor() !== cur) { this._pqUi(); this._seek(this._pbNow() ?? this._pb.t0, true); } }, 2000); };
     v.onended = () => { if (this._pbKey === k) this._seek(Math.max(this._pbNow() ?? this._pb.t0, endW() ?? 0) + (this.eng?.starter ? 0 : 1)); };   // Frigate pieces are cut exactly: no 1 s step   // next piece / file, or live once we reach now
     v.play().catch(() => {});
@@ -2553,6 +2554,12 @@ class FastCameraCard extends HTMLElement {
     if (pbt.textContent === x || r < (this._lblRank ?? -1)) return; if (r === this._lblRank && n - this._lblAt < 1500) return;
     pbt.textContent = x; this._lblRank = r; this._lblAt = n; }
   // HD chosen but the link can't carry the original: after 5 s of waiting, the light stream from here (until the quality button is pressed)
+  // Auto on the original as it is: a piece (10 s, 3–5 MB) that takes as long to load as it plays means the picture would soon stop at every
+  // piece. With little buffered, go on in the light player from the playhead, before that happens (Original chosen by hand stays)
+  _slowHd(k, d) { const s = d.frag?.stats?.loading, v = this.pbV, dur = d.frag?.duration || 0; if (this._pbKey !== k || !s || dur < 3 || !this._tcLv || !this.eng?.abr || !this._pbSt?.frame || this._qMode() !== 'auto' || (this._pbCur?.lv || 'hd') !== 'hd') return;
+    const took = (s.end - s.start) / 1000 * (this._rate || 1); if (took < dur * 0.9) return; const b = v.buffered, ct = v.currentTime; let left = 0; for (let i = 0; i < b.length; i++) if (ct >= b.start(i) - 0.1 && ct <= b.end(i)) left = b.end(i) - ct; if (left > 15) return;
+    const now = this._pbNow(); if (now == null) return; FCC_BWS = []; fccBwSet(Math.min(fccBw() ?? Infinity, d.frag.stats.loaded * 8000 / Math.max(1, s.end - s.start), FCC_LV.hd * 1000)); if (this._lvFor() === 'hd') return;
+    console.info(`[fcc] recording: Auto, ${dur.toFixed(0)} s of the original took ${took.toFixed(0)} s to load — light stream`); this._pqUi(); setTimeout(() => { if (this._pbKey === k) this._seek(this._pbNow() ?? now, true); }, 0); }
   _hdCheck(k, since) { return;   // a quality chosen by hand is kept (the user's rule): Original waits as long as it takes; Auto adapts by itself
     if (this._pbKey !== k || this._qOver || this._qMode() !== 'hd' || !this._tcLv?.length || performance.now() - since < 5000) return;
     const bw = this._kbLast ? this._kbLast * 8000 : fccBw(); if (this._pbSt?.frame && bw && bw >= FCC_LV.hd * 1000 * 1.3) return;   // not started in 5 s: SD whatever the speed; a stall later: only when the link is short of HD's bitrate
@@ -2580,7 +2587,7 @@ class FastCameraCard extends HTMLElement {
     q.onprogress = () => { const b = q.buffered; if (!nx.done && q.duration > 0 && b.length && b.end(b.length - 1) >= q.duration - 0.3) nx.done = performance.now(); };
     const Hls = pb.kind !== 'hls' || fccNativeHls(q) ? null : await loadHls().catch(() => null);
     if (this._pbKey !== k || this._pbNext) { this.eng.drop(pb); return; }
-    let hls = null; if (Hls && Hls.isSupported()) { hls = new Hls(pb.live ? { ...FCC_HLS, startPosition: 0 } : FCC_HLS); hls.on(Hls.Events.FRAG_LOADED, (_, d) => fccFragBw(d));
+    let hls = null; if (Hls && Hls.isSupported()) { hls = new Hls(pb.live ? { ...FCC_HLS, startPosition: 0 } : FCC_HLS); hls.on(Hls.Events.FRAG_LOADED, (_, d) => { fccFragBw(d); this._slowHd(k, d); });
       if (pb.live) hls.on(Hls.Events.LEVEL_LOADED, (_, d) => { if (d.details && !d.details.live) pb.fin = true; }); hls.loadSource(pb.url); hls.attachMedia(q); } else q.src = pb.url;
     q.onloadedmetadata = () => { if (!pb.live) fccFitMap(pb.map, q.duration); if (off > 0.5) q.currentTime = Math.min(off, Math.max(0, (q.duration || off) - 0.5)); else if (pb.live && q.currentTime > 1) q.currentTime = 0; };
     q.onplaying = () => q.pause(); q.play().catch(() => {});   // decode the first frames, then wait
