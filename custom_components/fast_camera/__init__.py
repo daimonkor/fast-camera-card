@@ -48,6 +48,17 @@ def _ffmpeg_binary(hass: HomeAssistant) -> str:
         return "ffmpeg"
 
 
+def _frigate_vod(hass: HomeAssistant, url: str) -> str:
+    """"vod/clip" for Frigate 0.17 and newer: its playlist names an init segment for each recorded clip. The plain "vod" gives the last
+    clip's for the whole span, and what was recorded before a change of the camera's encoder decodes to grey or stripes."""
+    for entry in hass.config_entries.async_entries("frigate"):
+        if str(entry.data.get("url", "")).rstrip("/") == url:
+            model = str((hass.data.get("frigate", {}).get(entry.entry_id) or {}).get("model") or "")   # "<integration>/<Frigate version>"
+            if (m := re.match(r"(\d+)\.(\d+)", model.rpartition("/")[2])) and (int(m[1]), int(m[2])) >= (0, 17):
+                return "vod/clip"
+    return "vod"
+
+
 def _frigate_url(hass: HomeAssistant, instance_id: str | None) -> str | None:
     """Frigate's own URL (as set in the Frigate integration) for the card's instance id."""
     entries = hass.config_entries.async_entries("frigate")
@@ -193,8 +204,9 @@ def _local_base(hass: HomeAssistant) -> str:
     return f"{'https' if api and api.use_ssl else 'http'}://127.0.0.1:{api.port if api else 8123}"
 
 
-async def _source(hass: HomeAssistant, msg: dict[str, Any], frame: float | None = None) -> tuple[str, float, bool]:
-    """(input URL, seek s, live) for a request; ValueError if it names nothing usable. frame = the moment of a still."""
+async def _source(hass: HomeAssistant, msg: dict[str, Any], frame: float | None = None, each_init: bool = False) -> tuple[str, float, bool]:
+    """(input URL, seek s, live) for a request; ValueError if it names nothing usable. frame = the moment of a still.
+    each_init: a Frigate span as a playlist with an init segment per clip (vod.py reads such; one ffmpeg over all of it may not)."""
     if "media_id" in msg:
         from homeassistant.components.http.auth import async_sign_path
         from homeassistant.components.media_source import async_resolve_media
@@ -218,11 +230,12 @@ async def _source(hass: HomeAssistant, msg: dict[str, Any], frame: float | None 
     if not base:
         raise ValueError("Frigate instance not found")
     if frame is not None:
-        return f"{base}/vod/{cam}/start/{frame:.2f}/end/{frame + 3:.2f}/index.m3u8", 0, False
+        return f"{base}/{_frigate_vod(hass, base)}/{cam}/start/{frame:.2f}/end/{frame + 3:.2f}/index.m3u8", 0, False
     start, end = msg.get("start"), msg.get("end")
     if start is None or end is None or not 0 < end - start <= MAX_SPAN or start < 1e9:
         raise ValueError("bad time span")
-    return f"{base}/vod/{cam}/start/{start:.2f}/end/{end:.2f}/index.m3u8", 0, False
+    vod = _frigate_vod(hass, base) if each_init else "vod"
+    return f"{base}/{vod}/{cam}/start/{start:.2f}/end/{end:.2f}/index.m3u8", 0, False
 
 
 def _other_stream(hass: HomeAssistant, entity_id: str, src: str, name: str) -> str:
@@ -309,7 +322,7 @@ async def ws_vod(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         connection.send_error(msg["id"], "invalid", "a recording (camera + start/end or media_id), not a live camera")
         return
     try:
-        src, _, _ = await _source(hass, msg)
+        src, _, _ = await _source(hass, msg, each_init=True)
         s = await tc.vod.open(src, msg["levels"])
     except Exception as err:  # noqa: BLE001
         connection.send_error(msg["id"], "invalid" if isinstance(err, ValueError) else "vod", str(err) or type(err).__name__)
