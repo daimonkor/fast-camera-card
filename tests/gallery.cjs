@@ -15,10 +15,11 @@ const srv = http.createServer((q, r) => { if (q.url === '/card.js') { r.setHeade
     const x = await p.evaluate(async ([q, how]) => { const sleep = t => new Promise(r => setTimeout(r, t)), drops = [], asked = []; sessionStorage.setItem('fcc_q', q); card._stopAll(); card._start = () => {};
       card.eng = { abr: true, serial: false, tcLevels: async () => how === 'noserver' ? null : ['360', '540', '720'], drop: p => drops.push(p.sid), media: async () => ({ url: '/clip.mp4', kind: 'mp4' }),
         playback: async (t, end, st, lv) => { asked.push([t, end, lv]); if (how === 'close') await sleep(300); return how === 'none' ? null : { url: '/light.m3u8', kind: 'hls', offset: 7, lv: 'abr', sid: 's1', levels: ['360', '540', '720', 'hd'] }; } };
-      const e = { id: '1', start: 1000, end: 1020, clip: true }; const pl = card._play(e, 'x'); if (how === 'close') { await sleep(100); card._closeView(); } await pl; await sleep(50);
+      const e = { id: '1', start: 1000, end: 1020, clip: true }; const pl = card._play(e, 'x'); if (how === 'close') { await sleep(100); card._closeView(); } await pl; await sleep(50); if (window.hls) { hls.autoLevelCapping = -1; hls.h.MANIFEST_PARSED?.(); }   // hls.js clears an earlier cap
+     
       if (how === 'fatal') { hls.h.ERROR('', { fatal: true, details: 'x' }); await sleep(100); }
       const r = { light: !!card._vvHls && !card._vvHls.dead && card._vvHls.u === '/light.m3u8', src: card.vv.getAttribute('src'), at: window.hls?.c.startPosition, cap: window.hls?.autoLevelCapping, asked: asked[0] }; card._closeView(); r.drops = drops; return r; }, [q, how]);
-    if (light === true) say(name + ': light stream from the event', x.light && !x.src && x.at === 7 && x.cap <= 2 && x.asked[0] === 998 && x.asked[1] === 1023 && x.drops.join() === 's1', x);
+    if (light === true) say(name + ': light stream from the event', x.light && !x.src && x.at === 7 && x.cap >= 0 && x.cap <= 2 && x.asked[0] === 998 && x.asked[1] === 1023 && x.drops.join() === 's1', x);
     else if (light === false) say(name + ': original clip', !x.light && x.src === '/clip.mp4' && (how === 'fatal' ? x.drops.join() === 's1' : !x.drops.length), x);
     else say(name + ': nothing plays, the session is dropped', !x.light && !x.src && x.drops.join() === 's1', x);
     await p.close(); }

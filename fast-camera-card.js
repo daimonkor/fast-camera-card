@@ -2661,7 +2661,7 @@ class FastCameraCard extends HTMLElement {
       const off = Math.max(0, pb.offset || 0), fail = why => { if (this._vvKey !== k) return; console.warn(`fast-camera-card: light stream of an event: ${why}, original clip`); this._play(e, title, true); };
       const Hls = pb.kind !== 'hls' || fccNativeHls(v) ? null : await loadHls().catch(() => null); if (this._vvKey !== k) return;
       if (Hls && Hls.isSupported()) { const lo = (pb.levels || []).filter(x => x !== 'hd'), i = Math.max(0, lo.indexOf(fccBwSure() == null ? lo[0] : fccLvPick(this._qMode() === 'sd' ? 'sd' : 'auto', lo)));   // one level for the whole event: a step up would start the encoder again
-        const hls = this._vvHls = new Hls({ ...FCC_HLS, startLevel: i, startPosition: off }); hls.autoLevelCapping = i;
+        const hls = this._vvHls = new Hls({ ...FCC_HLS, startLevel: i, startPosition: off }); hls.on(Hls.Events.MANIFEST_PARSED, () => { hls.autoLevelCapping = i; });   // (hls.js clears a cap that is set before)
         hls.on(Hls.Events.FRAG_LOADED, (_, d) => fccFragBw(d)); hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) fail('hls.js ' + d.details); }); hls.loadSource(pb.url); hls.attachMedia(v); }
       else { v.onerror = () => fail('media ' + (v.error?.code || '')); v.onloadedmetadata = () => { if (off > 0.5) v.currentTime = Math.min(off, Math.max(0, (v.duration || off) - 0.5)); }; v.src = pb.url; }
       v.play().catch(() => {}); return; }
