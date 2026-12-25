@@ -7,6 +7,17 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.37.0 — 25.12.2026
+
+The card takes the shape of the camera's picture, on the dashboard and when opened, also when the camera's resolution changes.
+
+### Added
+- The card on the dashboard takes the shape of the camera's picture (4:3, 16:9…) instead of always being 4:3 with the edges cut off. When the camera's resolution changes, it follows without a page reload, and it remembers the shape for the next load.
+
+### Fixed
+- An opened camera could get black bands when its original and its SD stream have different shapes.
+- The ⋮ menu fits inside a low card: it moves up, and scrolls when there is still no room.
+
 ## 1.36.0 — 24.12.2026
 
 The badge in the corner of the picture now shows frames per second next to the resolution.
