@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.37.2 — 25.12.2026
+
+Firefox now keeps showing the frame rate in an opened camera.
+
+### Fixed
+- In Firefox the frames-per-second number disappeared a couple of seconds after a camera was opened and did not come back.
+
 ## 1.37.1 — 25.12.2026
 
 The frame rate and camera name stay readable when a camera is opened.
