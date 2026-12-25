@@ -7,6 +7,6 @@ const srv = http.createServer((q, r) => { if (q.url === '/card.js') { r.setHeade
   for (const [type, q, want] of [['cellular', 'auto', 0], ['cellular', 'hd', 1], ['wifi', 'auto', 1]]) { const p = await b.newPage();
     await p.addInitScript(t => Object.defineProperty(navigator, 'connection', { value: { type: t, effectiveType: '4g' } }), type);
     await p.goto('http://localhost:8792/'); await p.waitForFunction(() => window.ready);
-    const n = await p.evaluate(async q => { let n = 0; card._stopAll(); card.hd = { live: false, start() { n++; }, stop() {} }; card.sub = { live: true, start() {}, stop() {} }; card._q = q; card._setMode('zoom'); await new Promise(r => setTimeout(r, 300)); return Math.min(1, n); }, q);
+    const n = await p.evaluate(async q => { let n = 0; card._stopAll(); card.subSrc = 'cam_sub'; card.hdSrc = 'cam'; card.hd = { live: false, start() { n++; }, stop() {} }; card.sub = { live: true, start() {}, stop() {} }; card._q = q; card._setMode('zoom'); await new Promise(r => setTimeout(r, 300)); return Math.min(1, n); }, q);
     console.log(n === want ? 'ok  ' : 'FAIL', type, q, 'original started:', n); ok = ok && n === want; await p.close(); }
   await b.close(); srv.close(); process.exit(ok ? 0 : 1); })();
