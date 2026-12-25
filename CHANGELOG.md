@@ -7,6 +7,14 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.37.1 — 25.12.2026
+
+The frame rate and camera name stay readable when a camera is opened.
+
+### Fixed
+- The frames-per-second number no longer disappears for a couple of seconds when a camera is opened or closed.
+- In an opened camera without a timeline, the camera name no longer lies over the resolution.
+
 ## 1.37.0 — 25.12.2026
 
 The card takes the shape of the camera's picture, on the dashboard and when opened, also when the camera's resolution changes.
