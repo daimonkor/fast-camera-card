@@ -7,6 +7,13 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.38.3 — 25.12.2026
+
+Events of the gallery open sooner on a mobile network.
+
+### Fixed
+- On a mobile or slow link an event of the gallery opens as the light stream, not the full-size clip.
+
 ## 1.38.2 — 25.12.2026
 
 A recording starts sooner after a tap on the timeline.
