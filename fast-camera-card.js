@@ -1488,13 +1488,14 @@ class FastCameraCard extends HTMLElement {
     clearTimeout(this._hdFirst); const hd = this.hd;
     const wait = 12000;   // the whole HD budget in Auto, counted from the SD picture (HD starts only once SD shows)
     if (this._qual === 'auto' && this.c.slow_link) this._hdFirst = setTimeout(() => { if (this.hd !== hd || hd.live || !this._wantHd() || !this.sub?.live) return; this._hdGiveUp(`no picture in ${wait / 1000} s`); }, wait);
-    clearInterval(this._hdChk); let bad = 0, seen = -1, froze = [];
+    clearInterval(this._hdChk); let bad = 0, seen = -1, usual = [], was = false, froze = [];
     this._hdChk = setInterval(() => {
       if (!this._wantHd() || !this.hd) return clearInterval(this._hdChk);
       if (this._qual !== 'auto' || !this.c.slow_link) return;   // a quality chosen by hand / slow_link: false — no fallback
-      // the picture itself keeps stopping (any transport; a mobile network the browser does not report): 3 seconds without a new frame within 30 s
+      // the picture itself keeps stopping (any transport; a mobile network the browser does not report): 3 freezes within 30 s. A freeze = a second with under 40 % of the usual frames (a 1.6 s gap rarely fills a whole tick)
       const n = this.hd.live && this.sub?.live && !document.hidden ? fccFrames(this.hdV) : -1, now = Date.now();
-      froze = froze.filter(t => now - t < 30000); if (n > 0 && n === seen) froze.push(now); seen = n;
+      froze = froze.filter(t => now - t < 30000);
+      if (n >= 0 && seen >= 0 && n >= seen) { const d = n - seen, top = Math.max(0, ...usual), low = top >= 3 && d < top * 0.4; if (low && !was) froze.push(now); was = low; if (!low) { usual.push(d); if (usual.length > 10) usual.shift(); } } seen = n;
       if (froze.length >= 3) return this._hdGiveUp('the picture keeps freezing');
       const r = this.hd.rate?.(); if (r == null) return;
       bad = r < 0.85 ? bad + 1 : 0;
