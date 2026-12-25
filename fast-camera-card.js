@@ -1408,7 +1408,7 @@ class FastCameraCard extends HTMLElement {
       else { const g = (this.c.hide_grace ?? 2.5) * 1000; const stop = () => { this._hidStop = true; this._stopAll(); }; g ? this._hideT = setTimeout(stop, g) : stop(); } };
   }
 
-  connectedCallback() { this._busy ||= e => { const { card, on } = e.detail; if (card === this || this._pb) return;
+  connectedCallback() { this._busy ||= e => { const { card, on } = e.detail; if (card === this || this._pb || !this._kind) return;   // not started yet: nothing to pause
       if (on) { this._busyStop = true; this._stopAll(); clearInterval(this._hdChk); this._snapshot(false); this.box.classList.remove('wait', 'hdwait'); } else if (this._busyStop) { this._busyStop = false;   // resume: cards on screen at once, the rest spread out (nine streams at once choke a 4G link)
         const r = this.getBoundingClientRect(), vis = r.bottom > 0 && r.top < innerHeight; clearTimeout(this._busyT);
         this._busyT = setTimeout(() => { if (!this._busyStop && !this._pb && !fccOther(this) && this.isConnected && document.visibilityState === 'visible') this._start(); }, vis ? 0 : 1500 + Math.random() * 3000); } };
@@ -1483,10 +1483,14 @@ class FastCameraCard extends HTMLElement {
     clearTimeout(this._hdFirst); const hd = this.hd;
     const wait = 12000;   // the whole HD budget in Auto, counted from the SD picture (HD starts only once SD shows)
     if (this._qual === 'auto' && this.c.slow_link) this._hdFirst = setTimeout(() => { if (this.hd !== hd || hd.live || !this._wantHd() || !this.sub?.live) return; this._hdGiveUp(`no picture in ${wait / 1000} s`); }, wait);
-    clearInterval(this._hdChk); let bad = 0;
+    clearInterval(this._hdChk); let bad = 0, seen = -1, froze = [];
     this._hdChk = setInterval(() => {
       if (!this._wantHd() || !this.hd) return clearInterval(this._hdChk);
       if (this._qual !== 'auto' || !this.c.slow_link) return;   // a quality chosen by hand / slow_link: false — no fallback
+      // the picture itself keeps stopping (any transport; a mobile network the browser does not report): 3 seconds without a new frame within 30 s
+      const n = this.hd.live && this.sub?.live && !document.hidden ? fccFrames(this.hdV) : -1, now = Date.now();
+      froze = froze.filter(t => now - t < 30000); if (n > 0 && n === seen) froze.push(now); seen = n;
+      if (froze.length >= 3) return this._hdGiveUp('the picture keeps freezing');
       const r = this.hd.rate?.(); if (r == null) return;
       bad = r < 0.85 ? bad + 1 : 0;
       if (bad >= 3) { clearInterval(this._hdChk); this._hdSlowUntil = Date.now() + 120000;
@@ -2089,6 +2093,8 @@ class FastCameraCard extends HTMLElement {
     const prev = this.mode || 'tile'; if (m === prev && (m === 'tile' || this.box.classList.contains(m))) return; this._stopAnim(); this._zOpen = false;
     if (prev === 'tile') this._tileHt = this.card.getBoundingClientRect().height || this.box.getBoundingClientRect().height;   // before the box leaves the page flow
     this.mode = m; this._openedAt = Date.now();
+    // an opened camera has the link to itself: the other cards of the page wait behind it (as during a recording)
+    if (m !== 'tile') fccBusy(this, true); else if (!this._pb) fccBusy(this, false);
     if (m === 'zoom') { this.card.style.minHeight = (this._tileHt || 0) + 'px'; this._zoomBox(); }   // the tile keeps its place in the page (also after zoom → full → zoom on rotation)
     if (prev === 'zoom') { Object.assign(this.box.style, { left: '', top: '', height: '', width: '' }); this.card.style.minHeight = ''; this.box.classList.remove('zpc'); }
     this.card.classList.toggle('open', m !== 'tile');
@@ -2590,7 +2596,7 @@ class FastCameraCard extends HTMLElement {
   _goLive(quiet) {
     this.shadowRoot.querySelector('.evc')?.classList.remove('on');
     this._pbKey = null; this._pbOldDone(); if (this._pbNext) this._pbDrop(this._pbNext); if (this._pbCur) { this.eng?.drop(this._pbCur); this._pbCur = null; } clearTimeout(this._stallT); this._pbHls?.destroy(); this._pbHls = null; const v = this.pbV; v.onended = v.ontimeupdate = v.onplaying = v.onloadedmetadata = null; v.removeAttribute('src'); v.load();
-    const was = !!this._pb; this._pb = null; if (was) fccBusy(this, false); this.box.classList.remove('pb', 'pbfz', 'pbdim'); this._tlHead(); this._audio();
+    const was = !!this._pb; this._pb = null; if (was) fccBusy(this, !!this.mode && this.mode !== 'tile'); this.box.classList.remove('pb', 'pbfz', 'pbdim'); this._tlHead(); this._audio();
     this._rate = 1; v.playbackRate = v.defaultPlaybackRate = 1; { const rb = this.shadowRoot.querySelector('[data-t=rate]'); if (rb) rb.textContent = '1×'; }   // back to live → playback speed resets to 1×
     if (was && !quiet) { this._start(); this._showUi(); } else if (was) { this._snapshot(false); this._startSub(); this.ui.classList.remove('on'); clearTimeout(this._uit); }   // quiet = closing: don't leave controls pinned
   }
