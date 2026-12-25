@@ -1522,10 +1522,11 @@ class FastCameraCard extends HTMLElement {
   _fpsFit() { const n = this._nameEl ||= this.shadowRoot.querySelector('.name'); return (this.mode && this.mode !== 'tile') || !n?.offsetWidth || this.box.clientWidth >= n.offsetWidth + 135; }
   // frames really shown per second over the last 4 s (dropped ones do not count); no number until 2 s are measured, on pause, or where the browser does not count frames
   _fpsTick() { const v = this._curVideo(), n = fccFrames(v), now = performance.now(), l = this._fpsL ||= [];
-    if (this._fpsV !== v || v.paused || v.seeking || document.hidden || n < 0 || (l.length && n < l[l.length - 1][1])) { l.length = 0; this._fps = 0; this._fpsV = v; }
+    const live = x => x === this.subV || x === this.hdV, swap = this._fpsV !== v && live(v) && live(this._fpsV);   // SD ↔ original on open / close: the last number stays until the new one is measured
+    if (this._fpsV !== v || v.paused || v.seeking || document.hidden || n < 0 || (l.length && n < l[l.length - 1][1])) { l.length = 0; if (!swap || v.paused || document.hidden || n < 0) this._fps = 0; this._fpsV = v; }
     if (!v.paused && !v.seeking && !document.hidden && n >= 0) { l.push([now, n]); while (l.length > 2 && now - l[1][0] >= 4000) l.shift();
       const dt = (now - l[0][0]) / 1000, f = dt >= 1.9 ? (n - l[0][1]) / dt : 0;
-      if (!f || Math.abs(f - this._fps) > .7) this._fps = Math.round(f); }   // 14.6 ↔ 15.4 must not make the number flicker
+      if (dt >= 1.9 && (!f || Math.abs(f - this._fps) > .7)) this._fps = Math.round(f); }   // 14.6 ↔ 15.4 must not make the number flicker
     this._st(); }
   // While the video starts, the still is asked for again and again — the next one when the last has come — so the tile shows what happens now from the
   // first moment on any transport. MSE and WebRTC start within a second or so: they get 1.5 s first (on a slow link the stills would take it from them).
