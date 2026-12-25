@@ -77,7 +77,9 @@ const fccStill = v => { let t = -1, f = -1, n = 0; return () => { const q = v.ge
   n = v.currentTime === t || (fr > 0 && fr === f) ? n + 1 : 0; t = v.currentTime; f = fr; return n; }; };
 
 // frames shown so far, −1 = the browser does not say (WebKit without getVideoPlaybackQuality has its own counters)
-const fccFrames = v => { const q = v?.getVideoPlaybackQuality?.(); return q ? q.totalVideoFrames - q.droppedVideoFrames : v?.webkitDecodedFrameCount >= 0 ? v.webkitDecodedFrameCount - (v.webkitDroppedFrameCount || 0) : -1; };
+// Firefox counts no frames of a WebRTC picture (totalVideoFrames stays 0): there the frames handed to the screen are read from requestVideoFrameCallback
+const fccShown = v => { if (!v._fccRvf) { v._fccRvf = true; const f = (_, m) => { v._fccPF = m.presentedFrames; v.requestVideoFrameCallback(f); }; v.requestVideoFrameCallback(f); } return v._fccPF ?? -1; };
+const fccFrames = v => { const q = v?.getVideoPlaybackQuality?.(); if (v?.srcObject && !q?.totalVideoFrames && v.requestVideoFrameCallback) return fccShown(v); return q ? q.totalVideoFrames - q.droppedVideoFrames : v?.webkitDecodedFrameCount >= 0 ? v.webkitDecodedFrameCount - (v.webkitDroppedFrameCount || 0) : -1; };
 
 // Home Assistant closes the page's connection when it has been hidden for 5 min and opens it again on return — the very moment the streams
 // start: a call that fails because of that waits for the connection instead of costing the stream a whole failed try.
@@ -1523,7 +1525,7 @@ class FastCameraCard extends HTMLElement {
   // frames really shown per second over the last 4 s (dropped ones do not count); no number until 2 s are measured, on pause, or where the browser does not count frames
   _fpsTick() { const v = this._curVideo(), n = fccFrames(v), now = performance.now(), l = this._fpsL ||= [];
     const live = x => x === this.subV || x === this.hdV, swap = this._fpsV !== v && live(v) && live(this._fpsV);   // SD ↔ original on open / close: the last number stays until the new one is measured
-    if (this._fpsV !== v || v.paused || v.seeking || document.hidden || n < 0 || (l.length && n < l[l.length - 1][1])) { l.length = 0; if (!swap || v.paused || document.hidden || n < 0) this._fps = 0; this._fpsV = v; }
+    if (this._fpsV !== v || v.paused || v.seeking || document.hidden || n < 0 || (l.length && n < l[l.length - 1][1])) { l.length = 0; if (!swap || v.paused || document.hidden) this._fps = 0; this._fpsV = v; }
     if (!v.paused && !v.seeking && !document.hidden && n >= 0) { l.push([now, n]); while (l.length > 2 && now - l[1][0] >= 4000) l.shift();
       const dt = (now - l[0][0]) / 1000, f = dt >= 1.9 ? (n - l[0][1]) / dt : 0;
       if (dt >= 1.9 && (!f || Math.abs(f - this._fps) > .7)) this._fps = Math.round(f); }   // 14.6 ↔ 15.4 must not make the number flicker

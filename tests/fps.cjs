@@ -30,6 +30,7 @@ const srv = http.createServer((q, r) => { if (q.url.startsWith('/card.js')) { r.
   const seen = await p.evaluate(async () => { card.hd?.stop?.(); card.hd = { live: true, stop() {}, start() {} }; card.hdV.srcObject = card.subV.srcObject.clone(); card.hdV.classList.add('live'); await card.hdV.play(); const a = [];
     for (let i = 0; i < 20; i++) { await new Promise(r => setTimeout(r, 200)); a.push(card.st.textContent); } card.hd.live = false; for (let i = 0; i < 20; i++) { await new Promise(r => setTimeout(r, 200)); a.push(card.st.textContent); } return a; });
   ok('SD ↔ original: the number never drops out', seen.every(t => / fps$/.test(t)), seen.filter(t => !/ fps$/.test(t)));
+  await p.evaluate(() => { card.subV.getVideoPlaybackQuality = () => ({ totalVideoFrames: 0, droppedVideoFrames: 0 }); }); await p.waitForTimeout(8000); s = await st(); ok('a browser that counts no frames of a live stream (Firefox, WebRTC)', Math.abs(fps(s) - 15) <= 1, s);
   await p.evaluate(() => { window.k = card._fpsTick; window.cnt = 0; card._fpsTick = () => cnt++; card.remove(); }); await p.waitForTimeout(1500); const c = await p.evaluate(() => cnt); ok('removed card stops measuring', c === 0, c);
   await b.close(); srv.close(); process.exit(res.every(Boolean) ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });
