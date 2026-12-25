@@ -71,9 +71,13 @@ const NOPOSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAA
 const fullDate = t => new Date(t * 1000).toLocaleDateString([], { day: '2-digit', month: '2-digit', year: 'numeric' });
 const baseUrl = u => { u = String(u).trim().replace(/\/+$/, ''); if (!/^https?:\/\//.test(u)) u = 'http://' + u; return { http: u, ws: u.replace(/^http/, 'ws') }; };
 
+// a video nobody sees gets no frame callbacks: it must not count as frozen
+const fccOnScreen = v => { if (document.hidden) return false; const r = v.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth; };
 // live watchdog: seconds in a row the picture stood still — the clock stopped, or no new video frame was decoded while the
 // audio kept the clock running (a remote link that drops the video only: the clock in the picture froze, nothing restarted)
-const fccStill = v => { let t = -1, f = -1, n = 0; return () => { const q = v.getVideoPlaybackQuality?.(), fr = q ? q.totalVideoFrames : -1;
+const fccStill = v => { let t = -1, f = -1, n = 0; return () => { const q = v.getVideoPlaybackQuality?.();
+  let fr = q ? q.totalVideoFrames : -1;
+  if (fr === 0 && v.srcObject && v.requestVideoFrameCallback && fccOnScreen(v)) fr = fccShown(v);   // Firefox + WebRTC: a frozen picture keeps the clock running; only the frames handed to the screen stop
   n = v.currentTime === t || (fr > 0 && fr === f) ? n + 1 : 0; t = v.currentTime; f = fr; return n; }; };
 
 // frames shown so far, −1 = the browser does not say (WebKit without getVideoPlaybackQuality has its own counters)
