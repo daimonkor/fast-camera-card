@@ -299,6 +299,8 @@ const fccBw = () => { if (FCC_BW && Date.now() - FCC_BW.at < 600000) return FCC_
   return n && (n.type === 'cellular' || n.saveData || /2g|3g/.test(n.effectiveType || '')) ? (n.downlink || 1) * 1e6 * 0.7 : null; };
 // recording quality: auto (starts with the light stream, goes up to HD when the measured link allows, down when it stalls) | hd (always the original, waits on a slow
 // link) | sd (always the light stream); levels = what the server part offers (null = not installed → always the original)
+// a mobile network, where the browser says so (Android; iOS does not, and a VPN may hide it)
+const fccCellular = () => { const n = navigator.connection; return !!n && (n.type === 'cellular' || !!n.saveData || /(^|-)[23]g$/.test(n.effectiveType || '')); };
 const fccLvPick = (mode, levels) => { if (!levels?.length || mode === 'hd') return 'hd';
   const c = FCC_LVS.filter(l => l === 'hd' ? mode !== 'sd' : levels.includes(l)), bw = fccBw(); if (!c.length) return 'hd';
   if (bw == null) return c.includes('540') ? '540' : c[0];   // link not measured yet: start light (Wi-Fi can be slow too), go up once it is
@@ -1468,7 +1470,7 @@ class FastCameraCard extends HTMLElement {
   // (otherwise HD plays in slow motion, stalls and restarts). Retried after 2 minutes.
   _startHd() {
     if (!this.hd || this._noFrigate || this._pb || fccOther(this)) return;   // a recording is on screen: live stays off (it would eat the link the recording needs)
-    if (this._qual === 'sd') { this._st(); this._ld(); return; }
+    if (this._qual === 'sd' || this._lightOnly()) { this._st(); this._ld(); return; }
     if (this._qual === 'auto' && this.c.slow_link && this._hdSlowUntil > Date.now()) { this._st(); this._ld(); return; }
     // a camera reached through HA (no Frigate): HD waits for the SD picture — both at once overload HA and the link, and SD took 30 s
     if (this.hd instanceof ChainStream && this._qual === 'auto' && this.sub && !this.sub.live) { this._hdAfterSub = true; this._ld(); return; }
@@ -2014,7 +2016,9 @@ class FastCameraCard extends HTMLElement {
   }
   // quality: auto = sub-stream on the tile, HD when opened (drops to SD on a slow link); hd = HD everywhere, no fallback; sd = sub-stream only
   get _qual() { return this._q || 'auto'; }
-  _wantHd() { return this._qual === 'hd' || (this._qual !== 'sd' && (this.isFull || !!this._pipHd)); }   // picture-in-picture counts as an opened view
+  // Auto on a mobile network: the opened camera stays on its light stream (when it has one); "Original" in the menu still plays the original
+  _lightOnly() { return this._qual === 'auto' && !!this.c.slow_link && this.subSrc !== this.hdSrc && fccCellular(); }
+  _wantHd() { if (this._lightOnly()) return false; return this._qual === 'hd' || (this._qual !== 'sd' && (this.isFull || !!this._pipHd)); }   // picture-in-picture counts as an opened view
   // a quality picked by hand lasts while the view is open: closing it goes back to the card's default (Auto unless quality / rec_quality say otherwise)
   _qReset() { this._qOver = null; try { sessionStorage.removeItem('fcc_q'); sessionStorage.removeItem(this._qKey()); } catch (_) {} const q = this._q; this._qInit(); if (q !== this._q && !this._wantHd()) this.hd?.stop(); }
   _qKey() { return 'fcc-quality:' + (this.c.entity || this.c.sd || this.c.rtsp || ''); }
