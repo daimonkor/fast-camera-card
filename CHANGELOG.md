@@ -7,6 +7,15 @@ which Home Assistant and HACS show in the update dialog.
 `python3 tools/changelog.py draft` collects "Unreleased" from commits (feat/fix/change),
 `python3 tools/changelog.py release X.Y.Z` turns it into the version section and sets the version everywhere.
 
+## 1.38.0 — 25.12.2026
+
+On a weak or mobile link an opened camera falls back to its light stream.
+
+### Changed
+- In Auto on a mobile network (where the browser reports it) an opened camera stays on its light stream.
+- In Auto, when the original keeps freezing, the card switches to the light stream.
+- While a camera is open, the other cards on the dashboard pause.
+
 ## 1.37.5 — 25.12.2026
 
 Recordings stay clear across a change of the camera's encoder settings.
