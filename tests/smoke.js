@@ -7,6 +7,7 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const find = (r, acc = []) => { r.querySelectorAll('*').forEach(e => { if (e.tagName === tag.toUpperCase()) acc.push(e); if (e.shadowRoot) find(e.shadowRoot, acc); }); return acc; };
   const until = async (fn, ms = 8000) => { const t0 = performance.now(); while (performance.now() - t0 < ms) { if (fn()) return Math.round(performance.now() - t0); await sleep(20); } return -1; };
+  const headY = () => find(document)[index]?.box.classList.contains('zpc') ? 26 : 0;   // desktop popup: its 52 px header strip is above the box, the two are centred together
   const results = []; const ok = (name, cond, info = '') => results.push({ name, ok: !!cond, info: String(info) });
 
   const cards = find(document); const c = cards[index];
@@ -54,7 +55,7 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
 
   // 3. double-tap → expand, Android ghost click ignored, HD comes up without backlog replay
   await sleep(400); tap(3); await sleep(120); tap(4); c.backEl.click();
-  await sleep(100); ok('double-tap expands (ghost click ignored)', c.mode === 'exp', c.mode);
+  await sleep(100); ok('double-tap opens the popup (ghost click ignored)', c.mode === 'zoom', c.mode);
   ok('sub keeps playing while HD loads', c.sub.live);
   const tHd = await until(() => c.hd.live, 10000);
   ok('HD live < 6 s', tHd >= 0 && tHd < 6000, tHd + ' ms');
@@ -76,8 +77,8 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
     ok('no HD loader in SD fallback', !box.classList.contains('hdwait'));
     c.hd.rate = real; c._hdSlowUntil = 0; }
   // 5. close → instant hide, no placeholder
-  c.backEl.click(); await sleep(30);
-  ok('backdrop click closes', c.mode === 'tile', c.mode);
+  if (box.classList.contains('zpc')) c.backEl.click(); else R.querySelector('[data-a=close]').click(); await sleep(30);   // a phone's popup covers the whole screen: ✕ only
+  ok('backdrop click (phone: ✕) closes', c.mode === 'tile', c.mode);
   ok('HD hidden instantly', getComputedStyle(hd).opacity === '0' && getComputedStyle(hd).transitionDuration === '0s');
   ok('sub still live after close', c.sub.live);
 
@@ -100,18 +101,17 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
       ok('pinch opens a popup — page layout does not move', Math.abs(h1.height - host0.height) < 1 && Math.abs(h1.top - host0.top) < 1 && getComputedStyle(box).position === 'fixed' && c.backEl.classList.contains('on'), `card ${Math.round(host0.height)}→${Math.round(h1.height)} px`);
       ok('popup stays on screen', r.top >= -1 && r.bottom <= vh + 1, `y ${Math.round(r.top)}–${Math.round(r.bottom)} of ${Math.round(vh)}`);
       const vw = window.visualViewport?.width || innerWidth, full = r.height >= vh * 0.9 - 2 || r.width >= vw * 0.96 - 2;
-      ok('popup is centred on screen', (Math.abs(r.left + r.width / 2 - vw / 2) < 3 && Math.abs(r.top + r.height / 2 - vh / 2) < 3), `centre ${Math.round(r.left + r.width / 2)},${Math.round(r.top + r.height / 2)} vs ${Math.round(vw / 2)},${Math.round(vh / 2)}`); }
+      ok('popup is centred on screen', (Math.abs(r.left + r.width / 2 - vw / 2) < 3 && Math.abs(r.top + r.height / 2 - vh / 2 - headY()) < 3), `centre ${Math.round(r.left + r.width / 2)},${Math.round(r.top + r.height / 2)} vs ${Math.round(vw / 2)},${Math.round(vh / 2)}`); }
     await sleep(250);   // the popup's opening animation (scale .96 → 1, 180 ms) is over
     { const r = box.getBoundingClientRect(), vw = window.visualViewport?.width || innerWidth, vh = window.visualViewport?.height || innerHeight, phone = vw <= 600 && vh > vw;
-      ok('popup is a player over the page (phone: the whole screen; else a window ≤ 70% × 80%)', phone ? Math.abs(r.width - vw) < 2 && Math.abs(r.height - vh) < 2 : r.width <= Math.min(vw * 0.7, 1000) + 2 && r.height <= vh * 0.8 + 2, `${Math.round(r.width)}×${Math.round(r.height)} of ${Math.round(vw)}×${Math.round(vh)}`); }
+      ok('popup is a player over the page (phone: the whole screen; else a window inside 32 px margins)', phone ? Math.abs(r.width - vw) < 2 && Math.abs(r.height - vh) < 2 : r.width <= vw - 62 && r.height + 52 <= vh - 62, `${Math.round(r.width)}×${Math.round(r.height)} of ${Math.round(vw)}×${Math.round(vh)}`); }
     ok('the opening pinch only opens the popup (whole frame at 1×)', c.z.s === 1, c.z.s.toFixed(2));
     { const r = box.getBoundingClientRect(), st = c.stage.getBoundingClientRect();
-      ok('zoomed picture is clipped by the popup', getComputedStyle(box).overflow === 'hidden' && st.left <= r.left + 1 && st.right >= r.right - 1, `popup ${Math.round(r.width)} px, picture ${Math.round(st.width)} px`); }
+      ok('zoomed picture is clipped by the popup', (getComputedStyle(box).overflow === 'hidden' || getComputedStyle(box).clipPath.startsWith('inset(')) &&   /* desktop popup: clip-path, so that its header can stand above the box */ st.left <= r.left + 1 && st.right >= r.right - 1, `popup ${Math.round(r.width)} px, picture ${Math.round(st.width)} px`); }
     const tHdZ = await until(() => c.hd.live, 10000); ok('HD in zoom view < 6 s', tHdZ >= 0 && tHdZ < 6000, tHdZ + ' ms');
     for (let i = 1; i <= 12; i++) { pe('pointermove', 31, -110 + i * 9, 0); pe('pointermove', 32, 110 - i * 9, 0); }
     pe('pointerup', 31, -2, 0); pe('pointerup', 32, 2, 0); await sleep(400);
     ok('pinch back under 1× springs back to 1×, popup stays open', c.mode === 'zoom' && c.z.s === 1, c.mode + ' z=' + c.z.s.toFixed(2));
-    c.backEl.click(); await sleep(50); ok('backdrop tap does not close the popup', c.mode === 'zoom', c.mode);
     R.querySelector('[data-a=close]').click(); await sleep(100); ok('close button → tile, HD stopped', (c.mode || 'tile') === 'tile' && !c.hd.live, c.mode); }
 
   // 7d. one finger over a tile scrolls the page (browser takes the gesture → pointercancel, no tap)
@@ -130,7 +130,7 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
     await sleep(50); ok('scroll gesture is not a tap', c.ui.classList.contains('on') === uiOn && (c.mode || 'tile') === 'tile', c.mode);
     c._setMode('zoom'); await sleep(50); ok('popup blocks page scroll (touch-action none)', getComputedStyle(box).touchAction === 'none');
     { const r = box.getBoundingClientRect(), vw = window.visualViewport?.width || innerWidth, vh = window.visualViewport?.height || innerHeight;
-      ok('popup at 1× is centred too', c.z.s === 1 && Math.abs(r.left + r.width / 2 - vw / 2) < 3 && Math.abs(r.top + r.height / 2 - vh / 2) < 3, `centre ${Math.round(r.left + r.width / 2)},${Math.round(r.top + r.height / 2)} vs ${Math.round(vw / 2)},${Math.round(vh / 2)}`); }
+      ok('popup at 1× is centred too', c.z.s === 1 && Math.abs(r.left + r.width / 2 - vw / 2) < 3 && Math.abs(r.top + r.height / 2 - vh / 2 - headY()) < 3, `centre ${Math.round(r.left + r.width / 2)},${Math.round(r.top + r.height / 2)} vs ${Math.round(vw / 2)},${Math.round(vh / 2)}`); }
     c._setMode('tile'); }
   // 7c. wheel: plain wheel on a tile scrolls the page; a small trackpad pinch (Ctrl+wheel) zooms a little, not to 90% at once
   { const we = (dy, ctrl) => { const r = box.getBoundingClientRect(); const ev = new WheelEvent('wheel', { deltaY: dy, ctrlKey: ctrl, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true, cancelable: true }); box.dispatchEvent(ev); return ev.defaultPrevented; };
@@ -163,12 +163,12 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
     const tl = R.querySelector('.tl'), shown = getComputedStyle(tl).display !== 'none';
     ok('timeline in the expanded view', shown && c._tl && R.querySelectorAll('.rec i').length > 0, (c._tl ? R.querySelectorAll('.rec i').length + ' recorded ranges, ' + c._tl.ev.length + ' events' : 'no data'));
     c._setMode('tile'); ok('no timeline on the tile', getComputedStyle(tl).display === 'none'); c._setMode('exp'); await until(() => c._tl, 6000);
-    const trk = c.trk.getBoundingClientRect(), x = trk.left + trk.width * 0.5, pe = (t, cx) => c.trk.dispatchEvent(new PointerEvent(t, { pointerId: 51, pointerType: 'touch', clientX: cx, clientY: trk.top + trk.height / 2, bubbles: true }));
-    const t0 = performance.now(); pe('pointerdown', x); pe('pointermove', x + 3); pe('pointerup', x + 3);
+    const trk = c.trk.getBoundingClientRect(), x = trk.left + trk.width * 0.25, pe = (t, cx) => c.trk.dispatchEvent(new PointerEvent(t, { pointerId: 51, pointerType: 'touch', clientX: cx, clientY: trk.top + trk.height / 2, bubbles: true }));
+    const asked = c._tlT(x), t0 = performance.now(); pe('pointerdown', x); pe('pointerup', x);   // the scale then glides under the playhead: remember the moment now
     const tp = await until(() => c._pb && c.pbV.currentTime > 0.2 && !c.pbV.paused, 10000);
     const evc = R.querySelector('.evc'), snapped = evc.classList.contains('on') && evc._ev;   // the tap landed on an event mark → that event, 2 s before it
-    const want = snapped ? +snapped.start - 2 : c._tlT(x + 3), got = c._pbNow();
-    ok('drag on the timeline → recording plays < 6 s', tp >= 0 && tp < 6000 && c.box.classList.contains('pb'), tp + ' ms, ' + (c.pbV.videoWidth + '×' + c.pbV.videoHeight));
+    const want = snapped ? +snapped.start - 2 : asked, got = c._pbNow();
+    ok('tap on the timeline → recording plays < 6 s', tp >= 0 && tp < 6000 && c.box.classList.contains('pb'), tp + ' ms, ' + (c.pbV.videoWidth + '×' + c.pbV.videoHeight));
     // no recording at `want` (motion-only retention) → the card jumps to the next segment: check that against Frigate itself
     let gapTo = null; if (got != null && got - want > 15) { const J = r => typeof r === 'string' ? JSON.parse(r) : r;
       const segs = J(await c._hass.callWS({ type: 'frigate/recordings/get', instance_id: c.inst, camera: c.cam, after: Math.floor(want) - 12, before: Math.ceil(got) + 12 }));
@@ -187,7 +187,7 @@ window.fccSmoke = async ({ tag = 'fast-camera-card', index = 0, longRun = 20 } =
     c._onOrient(false, true); ok('rotate back: fullscreen → expanded', c.mode === 'exp', c.mode); c._setMode('tile');
     c._setMode('zoom'); c._zoomTo(1.5); c._onOrient(true, true); ok('rotate: popup → fullscreen', c.mode === 'full', c.mode);
     c._onOrient(false, true); const r = box.getBoundingClientRect(), vw = window.visualViewport?.width || innerWidth, vh = window.visualViewport?.height || innerHeight;
-    ok('rotate back: popup again & centred', c.mode === 'zoom' && Math.abs(r.left + r.width / 2 - vw / 2) < 3 && Math.abs(r.top + r.height / 2 - vh / 2) < 3, `${c.mode} ${Math.round(r.width)}×${Math.round(r.height)}`);
+    ok('rotate back: popup again & centred', c.mode === 'zoom' && Math.abs(r.left + r.width / 2 - vw / 2) < 3 && Math.abs(r.top + r.height / 2 - vh / 2 - headY()) < 3, `${c.mode} ${Math.round(r.width)}×${Math.round(r.height)}`);
     c._setMode('tile'); c._onOrient(true, true); ok('rotate: tile stays a tile', (c.mode || 'tile') === 'tile', c.mode); c._onOrient(false, true); }
 
   // 8. events gallery (Frigate only)
