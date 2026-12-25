@@ -68,6 +68,7 @@ Nothing else to install: the video conversion for slow links uses the ffmpeg tha
 - Sound on / off.
 
 **Opened views**
+- The tile and the opened views take the shape of the camera's picture (4:3, 16:9…) and follow it when the camera's resolution changes, without a page reload.
 - Tap shows or hides the buttons. A double tap or a pinch on the tile opens the camera popup (whole frame, with the timeline). A click on the dimmed page around it or `Esc` closes it.
 - **On a desktop** the popup fills the browser window up to a 32 px margin and follows the picture's shape (no black bands at the sides). Its buttons sit in a header strip above the picture, so they never cover the camera's name and clock; the close button ✕ is the last button of that strip, at the right end, as in Material 3 dialogs.
 - **On a phone** the popup takes the whole screen height; the expanded view held upright is a bottom sheet; turning the phone sideways goes fullscreen. The system Back gesture (Android, also in the Home Assistant app) closes the view.

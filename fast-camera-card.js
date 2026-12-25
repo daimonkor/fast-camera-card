@@ -950,7 +950,7 @@ class FastCameraCard extends HTMLElement {
     this._noFrigate = !this.base && needsFrigate && !hasFrigate;
     this.eng = new FCC_ENGINES[engine](this);   // recorder engine: timeline / playback / events / PTZ
     this._kind = this.base ? 'direct' : ent ? engine : 'streams';
-    this.cam = cam;
+    this.cam = cam; this._tileArInit(`fcc-ar:${c.url || c.instance || ''}|${cam || ''}|${sd || ent || ''}`);
     this.inst = c.instance || a.client_id || Object.values(h.states).find(x => x.attributes && 'camera_name' in x.attributes && 'client_id' in x.attributes)?.attributes.client_id || 'frigate';
     this.shadowRoot.querySelector('.name').textContent = c.title || a.friendly_name || this.cam;
     const b = this.box;
@@ -1015,7 +1015,8 @@ class FastCameraCard extends HTMLElement {
       /* an open view (pinch popup / expanded / full): the scrim and the popup live in ha-card, which must not fade, move or become a stacking context or a
          containing block (the page-load fade, HA's own transition: all, a theme's --ha-card-backdrop-filter): the popup would sit under the scrim = "only blur" */
       ha-card.open{opacity:1!important;animation:none!important;transition:none!important;transform:none!important;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;contain:none!important;will-change:auto!important;isolation:auto!important}   /* page load: hidden (place kept) until the layout around stops moving, see _layWait */
-      .box{position:relative;aspect-ratio:4/3;background:#000;touch-action:pan-y;user-select:none;-webkit-user-select:none}   /* tile: one finger scrolls the page, two fingers pinch */
+      .box{position:relative;aspect-ratio:var(--tar,4/3);background:#000;touch-action:pan-y;user-select:none;-webkit-user-select:none}   /* tile: the shape of the camera's picture (--tar, _tileFit), 4:3 until it is known; one finger scrolls the page, two fingers pinch */
+      .box.odd:not(.zoom,.exp,.full) :is(img,video){object-fit:contain}   /* a very tall / very wide picture: the tile stops at a sane shape, the picture stays whole */
       .box.zoom,.box.exp,.box.full{touch-action:none}
       /* the phone's status bar, camera cutout and home strip: the Home Assistant app draws the page under them and sends their sizes as --app-safe-area-inset-*,
          a browser reports them as env(). .sa is an invisible probe of these sizes: _zoomFit reads them, and a ResizeObserver tells when they arrive after a rotation */
@@ -1099,8 +1100,8 @@ class FastCameraCard extends HTMLElement {
       .bar [data-a=mute].on{background:transparent}
       .bar ha-icon{--mdc-icon-size:22px}
       .box[data-pip=no] [data-a=pip],.bar [data-a=more].empty{display:none}
-      .menu{position:absolute;top:46px;right:8px;z-index:6;display:none;flex-direction:column;gap:2px;min-width:200px;padding:6px;border-radius:12px;background:#1d1d1fee;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 8px 28px #000b;animation:fcc-in .12s}
-      .menu.on{display:flex}.ui.on .menu.on{pointer-events:auto}
+      .menu{position:absolute;top:46px;right:8px;z-index:6;display:none;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;flex-direction:column;gap:2px;min-width:200px;padding:6px;border-radius:12px;background:#1d1d1fee;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 8px 28px #000b;animation:fcc-in .12s}
+      .menu>*{flex:none}.menu.on{display:flex}.ui.on .menu.on{pointer-events:auto}
       .menu .mi{background:transparent;justify-content:flex-start;gap:14px;width:100%;height:42px;border-radius:8px;padding:0 12px;font:500 14px Roboto,sans-serif}
       .menu .mi:hover,.menu .mi:active{background:#ffffff1c}
       .mz{display:flex;align-items:center;gap:4px;height:42px;padding:0 4px 0 12px;color:#fff;font:500 14px Roboto,sans-serif}.mz span{flex:1;margin-left:14px}
@@ -1342,7 +1343,7 @@ class FastCameraCard extends HTMLElement {
     this.card = $('ha-card'); this.box = $('.box'); this.backEl = $('.back'); this.backEl.addEventListener('click', () => { if ((this.mode !== 'zoom' || this.box.classList.contains('zpc')) && Date.now() - (this._openedAt || 0) > 500) this._setMode('tile'); });  /* Android fires a ghost click right after a double-tap — ignore it */
     this.stage = $('.stage'); this.img = $('.stage img'); this.ui = $('.ui'); this.st = $('.st');
     this.subV = $('video.sub'); this.hdV = $('video.hd');
-    [this.subV, this.hdV, $('video.pbv'), $('video.pbq')].forEach(v => ['resize', 'loadedmetadata'].forEach(n => v.addEventListener(n, () => { if (this.mode === 'exp') this._arUpd(); else if (this.mode === 'zoom') this._refit?.(); })))   /* zoom popup: the window follows the aspect of the picture that plays (live SD 16:9 → original 4:3, a recording) */;
+    [this.subV, this.hdV, $('video.pbv'), $('video.pbq')].forEach(v => ['resize', 'loadedmetadata'].forEach(n => v.addEventListener(n, () => this._picFit(true))))   /* zoom popup: the window follows the aspect of the picture that plays (live SD 16:9 → original 4:3, a recording) */;
     this.muted = true; this.z = { s: 1, x: 0, y: 0 };   // real start value comes from `muted` in _start
     r.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); this._act(b.dataset.a); this._showUi(this._menuOn || !!this._popK); }));
     const vPip = !!HTMLVideoElement.prototype.requestPictureInPicture && document.pictureInPictureEnabled !== false;   // Firefox 153+ has the call but may leave pictureInPictureEnabled undefined (seen on 161 over http)
@@ -1512,7 +1513,7 @@ class FastCameraCard extends HTMLElement {
   _stopAll() { clearTimeout(this._snT); clearTimeout(this._hdFirst); clearTimeout(this._hdRt); if (this._talkOn) this._talk(false); clearTimeout(this._rt); clearTimeout(this._offT); clearTimeout(this._ffT); clearInterval(this._cd); clearInterval(this._offSnap); this.sub && this.sub.stop(); this.hd && this.hd.stop(); }
   // loading state: .wait = no live video yet (only the progress bar over the snapshot / skeleton, no spinner), .hdwait = live sub, HD still loading
   _ld() { if (!this.box) return; const live = this.sub?.live || this.hd?.live;
-    this.box.classList.toggle('wait', !live); this.box.classList.toggle('hdwait', false); this._st(); }   // HD loading over a live SD picture: only the status text ("Original…"), no progress bar over a picture that plays   // always a boolean: toggle(x, undefined) would flip
+    this.box.classList.toggle('wait', !live); this.box.classList.toggle('hdwait', false); this._st(); this._picFit(); }   // HD loading over a live SD picture: only the status text ("Original…"), no progress bar over a picture that plays   // always a boolean: toggle(x, undefined) would flip
   // the badge: the resolution of the picture that plays now (live SD / original / server copy / recording) and its measured frame rate, at the bottom; empty while nothing plays
   _st() { if (!this.st) return; const v = this._curVideo(), on = v?.videoWidth && !(this._pb ? !this._pbSt?.frame : !(this.sub?.live || this.hd?.live)), t = on ? `${v.videoWidth}×${v.videoHeight}${this._fps && this._fpsV === v && this._fpsFit() ? ` · ${this._fps} fps` : ''}` : '';
     if (this.st.textContent !== t) this.st.textContent = t; this.st.style.display = t ? '' : 'none'; }
@@ -1742,11 +1743,12 @@ class FastCameraCard extends HTMLElement {
   // the ⋮ menu drops down right under the ⋮ button (right edges aligned), kept inside the picture (4 px margin, like the bar)
   _menuAt() {
     const R = this.shadowRoot, m = R.querySelector('.menu'), b = R.querySelector('[data-a=more]'), u = m?.parentElement;
-    if (!m || !b || !u) return; m.style.top = m.style.right = '';
+    if (!m || !b || !u) return; m.style.top = m.style.right = m.style.maxHeight = '';
     const br = b.getBoundingClientRect(), ur = u.getBoundingClientRect(); if (!br.width || !ur.width) return;
     const mw = m.getBoundingClientRect().width || 200;
     m.style.right = Math.max(4, Math.min(ur.width - mw - 4, ur.right - br.right)) + 'px';
-    m.style.top = Math.max(4, br.bottom - ur.top + 4) + 'px';
+    // a low tile (16:9 on a phone): the card would cut the menu's last rows — it moves up over the bar, and scrolls if even that is not enough
+    m.style.top = Math.max(4, Math.min(br.bottom - ur.top + 4, ur.height - m.offsetHeight - 4)) + 'px'; m.style.maxHeight = Math.max(80, ur.height - 8) + 'px';
   }
   _toast(t, ms = 2200) { const pt = this._dpw?.document.querySelector('.tst'); if (pt) { pt.textContent = t; pt.classList.add('on'); clearTimeout(this._dptt); this._dptt = setTimeout(() => pt.classList.remove('on'), ms); }
     const e = this.shadowRoot.querySelector('.toast'); e.textContent = t; e.classList.add('on'); clearTimeout(this._tt); this._tt = setTimeout(() => e.classList.remove('on'), ms); }
@@ -2027,8 +2029,21 @@ class FastCameraCard extends HTMLElement {
     if (this.img.src) g.src = this.img.src; }
   // picture aspect of the open view (--arh = height / width): the sheet is exactly as tall as the picture plus the controls panel
   _pnl() { return this.box.classList.contains('norec') || this.box.classList.contains('notl') ? 0 : (parseFloat(this.box.style.getPropertyValue('--tlh')) || this.shadowRoot.querySelector('.tl').offsetHeight || 72); }
-  _arUpd() { const v = [this.hdV, this.subV].find(x => x.videoWidth), w = v ? v.videoWidth : this.img.naturalWidth, h = v ? v.videoHeight : this.img.naturalHeight;
-    if (w && h) this.box.style.setProperty('--arh', (h / w).toFixed(4)); }
+  _arUpd() { const ar = this._ar(0); if (ar) this.box.style.setProperty('--arh', (1 / ar).toFixed(4)); }
+  // the shape of the picture may change at any moment (the camera's resolution is switched, live SD 16:9 → original 4:3, a recording): the open view and the
+  // tile follow it. Called when a video gets a new size (sized) and when a stream comes or goes (then only a really different shape re-fits the popup)
+  _picFit(sized) { if (!this.box) return; const m = this.mode;
+    if (m === 'exp') this._arUpd();
+    else if (m === 'zoom') { if (sized || Math.abs(this._ar(16 / 9) / this._zAr - 1) > 0.005) this._refit?.(); }
+    else if (m !== 'full') this._tileFit(); }
+  // the tile takes the shape of its live picture, so nothing is cropped or stretched. The shape is remembered per camera: the next page load
+  // starts with it and the dashboard does not jump. ≤ 3 % off (a sub-stream 896×512 beside 3840×2160) is left alone
+  _tileFit() { const v = this.hd?.live && this.hdV.videoWidth ? this.hdV : this.sub?.live && this.subV.videoWidth ? this.subV : null; if (!v || this._pb) return;
+    const ar = v.videoWidth / v.videoHeight; if (Math.abs(ar / (this._tAr || 4 / 3) - 1) <= 0.03) return;
+    this._tileAr(ar); try { localStorage.setItem(this._tArK, ar.toFixed(4)); } catch (_) {} }
+  _tileAr(ar) { this._tAr = ar; const a = ar && Math.min(4, Math.max(0.75, ar)); this.box.classList.toggle('odd', !!ar && a !== ar);
+    if (ar) this.box.style.setProperty('--tar', a.toFixed(4)); else this.box.style.removeProperty('--tar'); }
+  _tileArInit(k) { if (this._tArK === k) return; this._tArK = k; this._arL = 0; let a = 0; try { a = +localStorage.getItem(k) || 0; } catch (_) {} this._tileAr(a); }   // another camera: its own remembered shape
   // system Back (Android button / gesture, iOS edge swipe, browser back) closes the open view, like Home Assistant's own dialogs:
   // opening pushes a history entry with the same URL (the HA router does not navigate), Back pops it → popstate → tile;
   // closing with ✕ / scrim / Esc pops our entry so it does not stay in the history
@@ -2635,7 +2650,8 @@ class FastCameraCard extends HTMLElement {
   // letterboxed in it at 1× and zooming in fills the black bands (above / below on a phone) before it crops
   // aspect of the picture on screen: the playing video (recording / HD / sub), else the snapshot
   _ar(dflt) { const v = [this._pb ? this.pbV : null, this.hd?.live ? this.hdV : null, this.sub?.live ? this.subV : null, this.hdV, this.subV].find(x => x?.videoWidth && x.videoHeight);
-    return v ? v.videoWidth / v.videoHeight : this.img.naturalWidth ? this.img.naturalWidth / this.img.naturalHeight : dflt; }
+    if (v) return this._arL = v.videoWidth / v.videoHeight;
+    return this._arL || (this.img.naturalWidth ? this.img.naturalWidth / this.img.naturalHeight : dflt); }   // between two streams (a reconnect): the last video's shape — the still may be older
   // the panel's height depends on the window's width (its buttons wrap to a second row below 820 px) and the window's size on the panel's height:
   // settle both at once. Waiting for the ResizeObserver showed the still picture between black side bands until it reported the new row
   _zoomBox() { for (let i = 0; i < 4; i++) { this._zoomFit(); if (!this._tlhUpd()) return; } }
@@ -2644,7 +2660,7 @@ class FastCameraCard extends HTMLElement {
     if (!h || Math.abs(was - h) <= 1) return false;
     this.box.style.setProperty('--tlh', h + 'px'); return true; }
   _zoomFit() { const vv = window.visualViewport, vw = vv?.width || innerWidth, vh = vv?.height || innerHeight, pn = this._pnl();
-    const ar = this._ar(16 / 9);
+    const ar = this._zAr = this._ar(16 / 9);
     // phone: the whole screen, like the Reolink player; desktop / tablet: a window over the page as big as the screen allows (32 px margins) at the picture's aspect
     // desktop: the buttons sit in a strip above the picture (never over the camera's own name / clock stamp), ✕ at the strip's right end (Material 3 windowed dialog)
     const phone = vw <= 600 && vh > vw || this._lowLand(), hd = phone ? 0 : 52, sa = getComputedStyle(this.shadowRoot.querySelector('.sa')), m = s => Math.max(32, (parseFloat(sa['padding' + s]) || 0) + 8);   // margins: 32 px, more where a system bar is wider
